@@ -1,0 +1,50 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+
+namespace AeroChat.Models;
+
+/// <summary>
+/// A conversation shown in the chat list and in the active chat panel.
+/// </summary>
+public partial class Chat : ObservableObject
+{
+    [ObservableProperty]
+    private string _id = Guid.NewGuid().ToString("N");
+
+    [ObservableProperty]
+    private string _displayName = string.Empty;
+
+    [ObservableProperty]
+    private string _avatarInitials = string.Empty;
+
+    /// <summary>Base avatar colour as a HEX string, e.g. "#4FA8E8".</summary>
+    [ObservableProperty]
+    private string? _avatarColor;
+
+    [ObservableProperty]
+    private bool _isOnline;
+
+    [ObservableProperty]
+    private string _previewText = string.Empty;
+
+    [ObservableProperty]
+    private string _lastMessageTime = string.Empty;
+
+    [ObservableProperty]
+    private int _unreadCount;
+
+    [ObservableProperty]
+    private ObservableCollection<Message> _messages = new();
+
+    [ObservableProperty]
+    private bool _isMuted;
+
+    [ObservableProperty]
+    private bool _isPinned;
+
+    [ObservableProperty]
+    private string? _customTheme;
+
+    [ObservableProperty]
+    private bool _notificationSoundEnabled = true;
+}

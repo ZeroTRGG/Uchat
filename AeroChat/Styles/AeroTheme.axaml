@@ -1,0 +1,515 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+  <Styles.Resources>
+    <!-- ============================ Typography ============================ -->
+    <FontFamily x:Key="AeroFontFamily">avares://AeroChat/Assets/Fonts#Open Sans</FontFamily>
+
+    <!-- ============================ Palette =============================== -->
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#142B40" />
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#5A7A96" />
+    <SolidColorBrush x:Key="OnlineBrush" Color="#49D133" />
+    <SolidColorBrush x:Key="GlassBorderBrush" Color="#8064A6D8" />
+    <SolidColorBrush x:Key="GlassHighlightBrush" Color="#CCFFFFFF" />
+    <SolidColorBrush x:Key="SelectedChatBrush" Color="#B3CBEBFF" />
+    <SolidColorBrush x:Key="IncomingBubbleBorderBrush" Color="#E6FFFFFF" />
+    <SolidColorBrush x:Key="OutgoingBubbleBorderBrush" Color="#C2D6F7A0" />
+    <SolidColorBrush x:Key="WindowButtonBrush" Color="#2EFFFFFF" />
+    <SolidColorBrush x:Key="WindowButtonBorderBrush" Color="#66FFFFFF" />
+
+    <!-- ============================ Gradients ============================= -->
+    <LinearGradientBrush x:Key="TitleBarBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#4BB6F7" Offset="0" />
+      <GradientStop Color="#2D97E6" Offset="0.52" />
+      <GradientStop Color="#0E71CE" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="NavBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#5BC2F9" Offset="0" />
+      <GradientStop Color="#2E96E4" Offset="0.52" />
+      <GradientStop Color="#1B7ED9" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="GreenJellyBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#9AF06C" Offset="0" />
+      <GradientStop Color="#65CF3E" Offset="0.49" />
+      <GradientStop Color="#42B82C" Offset="0.5" />
+      <GradientStop Color="#5ED442" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="BlueJellyBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#48C6F7" Offset="0" />
+      <GradientStop Color="#249FE9" Offset="0.5" />
+      <GradientStop Color="#0A78D6" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="RedJellyBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#FF7B6B" Offset="0" />
+      <GradientStop Color="#F04B3C" Offset="0.5" />
+      <GradientStop Color="#D92B20" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="UnreadBadgeBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#78EC63" Offset="0" />
+      <GradientStop Color="#49D133" Offset="0.5" />
+      <GradientStop Color="#2FAE1F" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="IncomingBubbleBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#F7FFFFFF" Offset="0" />
+      <GradientStop Color="#EBFFFFFF" Offset="0.5" />
+      <GradientStop Color="#E6F6FCFF" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="OutgoingBubbleBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#F2A7F27A" Offset="0" />
+      <GradientStop Color="#F27BD653" Offset="0.49" />
+      <GradientStop Color="#F25BC43C" Offset="0.5" />
+      <GradientStop Color="#F284E262" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="ChatListBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#EAF8FFFF" Offset="0" />
+      <GradientStop Color="#D9EBF8FF" Offset="0.45" />
+      <GradientStop Color="#CBE4F6FF" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="ChatHeaderBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#EAF8FFFF" Offset="0" />
+      <GradientStop Color="#D9EBF8FF" Offset="0.55" />
+      <GradientStop Color="#CFE9FAFF" Offset="1" />
+    </LinearGradientBrush>
+
+    <LinearGradientBrush x:Key="InputBarBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+      <GradientStop Color="#F2FBFFFF" Offset="0" />
+      <GradientStop Color="#E6F4FAFF" Offset="0.5" />
+      <GradientStop Color="#D9EDFAFF" Offset="1" />
+    </LinearGradientBrush>
+
+    <!-- ============================ Icon geometry ========================= -->
+    <StreamGeometry x:Key="IconChat">M20 2H4C2.9 2 2 2.9 2 4v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z</StreamGeometry>
+    <StreamGeometry x:Key="IconPhone">M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z</StreamGeometry>
+    <StreamGeometry x:Key="IconContacts">M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z</StreamGeometry>
+    <StreamGeometry x:Key="IconSettings">M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58c.18-.14.23-.41.12-.61l-1.92-3.32c-.12-.22-.37-.29-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54c-.04-.24-.24-.41-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58c-.18.14-.23.41-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z</StreamGeometry>
+    <StreamGeometry x:Key="IconSearch">M15.5 14h-.79l-.28-.27C15.41 12.59 16 11.11 16 9.5 16 5.91 13.09 3 9.5 3S3 5.91 3 9.5 5.91 16 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z</StreamGeometry>
+    <StreamGeometry x:Key="IconSmile">M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm3.5-9c.83 0 1.5-.67 1.5-1.5S16.33 8 15.5 8 14 8.67 14 9.5s.67 1.5 1.5 1.5zm-7 0c.83 0 1.5-.67 1.5-1.5S9.33 8 8.5 8 7 8.67 7 9.5 7.67 11 8.5 11zm3.5 6.5c2.33 0 4.31-1.46 5.11-3.5H6.89c.8 2.04 2.78 3.5 5.11 3.5z</StreamGeometry>
+    <StreamGeometry x:Key="IconSend">M2.01 21L23 12 2.01 3 2 10l15 2-15 2z</StreamGeometry>
+    <StreamGeometry x:Key="IconVideo">M17 10.5V7c0-.55-.45-1-1-1H4c-.55 0-1 .45-1 1v10c0 .55.45 1 1 1h12c.55 0 1-.45 1-1v-3.5l4 4v-11l-4 4z</StreamGeometry>
+    <StreamGeometry x:Key="IconMore">M12 8c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm0 2c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2zm0 6c-1.1 0-2 .9-2 2s.9 2 2 2 2-.9 2-2-.9-2-2-2z</StreamGeometry>
+    <StreamGeometry x:Key="IconCheckDouble">M18 7l-1.41-1.41-6.34 6.34 1.41 1.41L18 7zm4.24-1.41L11.66 16.17 7.48 12l-1.41 1.41L11.66 19l12-12-1.42-1.41zM.41 13.41L6 19l1.41-1.41L1.83 12 .41 13.41z</StreamGeometry>
+    <StreamGeometry x:Key="IconClose">M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z</StreamGeometry>
+    <StreamGeometry x:Key="IconMinimize">M6 19h12v2H6z</StreamGeometry>
+    <StreamGeometry x:Key="IconMaximize">M5 5h14v14H5V5zm2 2v10h10V7H7z</StreamGeometry>
+    <StreamGeometry x:Key="IconRestore">M7 3h12v12h-2V5H7V3zm-2 4h12v14H5V7zm2 2v10h8V9H7z</StreamGeometry>
+    <StreamGeometry x:Key="IconSparkle">M12 2l1.9 5.7L19.5 9l-5.6 1.3L12 16l-1.9-5.7L4.5 9l5.6-1.3L12 2zm6.5 12l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6z</StreamGeometry>
+    <StreamGeometry x:Key="IconUser">M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z</StreamGeometry>
+    <StreamGeometry x:Key="IconLock">M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z</StreamGeometry>
+    <StreamGeometry x:Key="IconKey">M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z</StreamGeometry>
+    <StreamGeometry x:Key="IconVolume">M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z</StreamGeometry>
+    <StreamGeometry x:Key="IconBell">M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z</StreamGeometry>
+    <StreamGeometry x:Key="IconMic">M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z</StreamGeometry>
+    <StreamGeometry x:Key="IconMicOff">M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3L3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l4.07 4.07c-1.42.71-3.02 1.1-4.72 1.01-3.28-.49-6-3.31-6-6.72H4.3c0 3.84 2.89 6.99 6.7 7.42V22h2v-2.3c1.78-.2 3.41-.95 4.73-2.08l2.97 2.97 1.27-1.27L4.27 3z</StreamGeometry>
+    <StreamGeometry x:Key="IconHangup">M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08c-.18-.17-.29-.42-.29-.7 0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.5-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z</StreamGeometry>
+    <StreamGeometry x:Key="IconPin">M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z</StreamGeometry>
+    <StreamGeometry x:Key="IconShield">M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z</StreamGeometry>
+  </Styles.Resources>
+
+  <!-- ============================ Base text ============================= -->
+  <Style Selector="Window">
+    <Setter Property="FontFamily" Value="{StaticResource AeroFontFamily}" />
+    <Setter Property="FontSize" Value="13" />
+  </Style>
+
+  <Style Selector="TextBlock">
+    <Setter Property="FontFamily" Value="{StaticResource AeroFontFamily}" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="TextWrapping" Value="NoWrap" />
+  </Style>
+
+  <Style Selector="TextBox">
+    <Setter Property="FontFamily" Value="{StaticResource AeroFontFamily}" />
+  </Style>
+
+  <Style Selector="TextBlock.titleBrand">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+
+  <Style Selector="TextBlock.titleSub">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="#D9FFFFFF" />
+  </Style>
+
+  <Style Selector="TextBlock.chatName">
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+  </Style>
+
+  <Style Selector="TextBlock.preview">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+    <Setter Property="MaxLines" Value="1" />
+  </Style>
+
+  <Style Selector="TextBlock.time">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.headerName">
+    <Setter Property="FontSize" Value="16" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.online">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="#2FAE1F" />
+  </Style>
+
+  <Style Selector="TextBlock.offline">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.badgeText">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="TextBlock.callName">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+
+  <Style Selector="TextBlock.callType">
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="#BDE3FF" />
+  </Style>
+
+  <Style Selector="TextBlock.callStatus">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="#7AE667" />
+  </Style>
+
+  <Style Selector="TextBlock.bubbleText">
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+    <Setter Property="LineHeight" Value="19" />
+  </Style>
+
+  <Style Selector="TextBlock.bubbleTime">
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+  </Style>
+
+  <Style Selector="TextBlock.sectionTitle">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+  </Style>
+
+  <!-- ============================ Jelly buttons ========================= -->
+  <Style Selector="Button.jelly">
+    <Setter Property="Height" Value="32" />
+    <Setter Property="Padding" Value="14,0" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="#B3FFFFFF" />
+    <Setter Property="Background" Value="{StaticResource GreenJellyBrush}" />
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid>
+          <Border Name="PART_JellyBorder"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  BoxShadow="0 2 6 0 #33002F55" />
+          <Border Name="PART_JellyGloss"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  Margin="1"
+                  IsHitTestVisible="False">
+            <Border.Background>
+              <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                <GradientStop Color="#70FFFFFF" Offset="0" />
+                <GradientStop Color="#24FFFFFF" Offset="0.46" />
+                <GradientStop Color="#00FFFFFF" Offset="0.5" />
+                <GradientStop Color="#1AFFFFFF" Offset="1" />
+              </LinearGradientBrush>
+            </Border.Background>
+          </Border>
+          <ContentPresenter Name="PART_ContentPresenter"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            Padding="{TemplateBinding Padding}"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.jelly.green">
+    <Setter Property="Background" Value="{StaticResource GreenJellyBrush}" />
+  </Style>
+
+  <Style Selector="Button.jelly.blue">
+    <Setter Property="Background" Value="{StaticResource BlueJellyBrush}" />
+  </Style>
+
+  <Style Selector="Button.jelly.red">
+    <Setter Property="Background" Value="{StaticResource RedJellyBrush}" />
+  </Style>
+
+  <Style Selector="Button.jelly.glass">
+    <Setter Property="Background" Value="#66FFFFFF" />
+    <Setter Property="BorderBrush" Value="#CCFFFFFF" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+  </Style>
+
+  <Style Selector="Button.jelly:pointerover">
+    <Setter Property="Opacity" Value="0.94" />
+  </Style>
+
+  <Style Selector="Button.jelly:pressed">
+    <Setter Property="Opacity" Value="0.82" />
+  </Style>
+
+  <Style Selector="Button.jelly:disabled">
+    <Setter Property="Opacity" Value="0.58" />
+  </Style>
+
+  <!-- Window caption buttons -->
+  <Style Selector="Button.jelly.win">
+    <Setter Property="Width" Value="34" />
+    <Setter Property="Height" Value="22" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="6" />
+    <Setter Property="Background" Value="{StaticResource WindowButtonBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource WindowButtonBorderBrush}" />
+  </Style>
+
+  <Style Selector="Button.jelly.win.close">
+    <Setter Property="Width" Value="40" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Background" Value="{StaticResource RedJellyBrush}" />
+    <Setter Property="BorderBrush" Value="#CCFFD9D4" />
+  </Style>
+
+  <!-- ============================ Navigation ============================ -->
+  <Style Selector="Button.nav">
+    <Setter Property="Width" Value="52" />
+    <Setter Property="Height" Value="54" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="BorderBrush" Value="#80FFFFFF" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Cursor" Value="Hand" />
+    <Setter Property="FocusAdorner" Value="{x:Null}" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Grid>
+          <Border Name="PART_NavBorder"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="10" />
+          <Border Name="PART_NavGloss"
+                  CornerRadius="9"
+                  Margin="1"
+                  Opacity="0"
+                  IsHitTestVisible="False">
+            <Border.Background>
+              <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                <GradientStop Color="#8CFFFFFF" Offset="0" />
+                <GradientStop Color="#2EFFFFFF" Offset="0.47" />
+                <GradientStop Color="#00FFFFFF" Offset="0.5" />
+                <GradientStop Color="#22FFFFFF" Offset="1" />
+              </LinearGradientBrush>
+            </Border.Background>
+          </Border>
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            Padding="{TemplateBinding Padding}"
+                            HorizontalContentAlignment="Center"
+                            VerticalContentAlignment="Center" />
+        </Grid>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="Button.nav TextBlock">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="#EAF8FF" />
+    <Setter Property="HorizontalAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="Button.nav PathIcon">
+    <Setter Property="Foreground" Value="#EAF8FF" />
+  </Style>
+
+  <Style Selector="Button.nav:pointerover">
+    <Setter Property="Background" Value="#26FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.nav.active">
+    <Setter Property="Background" Value="{StaticResource BlueJellyBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="#80FFFFFF" />
+  </Style>
+
+  <Style Selector="Button.nav.active:pointerover">
+    <Setter Property="Background" Value="{StaticResource BlueJellyBrush}" />
+  </Style>
+
+  <Style Selector="Button.nav.active /template/ Border#PART_NavGloss">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+
+  <Style Selector="Button.nav.active TextBlock">
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+  </Style>
+
+  <Style Selector="Button.nav.active PathIcon">
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+
+  <!-- ============================ Inputs ================================ -->
+  <Style Selector="TextBox.search">
+    <Setter Property="Height" Value="36" />
+    <Setter Property="MinHeight" Value="36" />
+    <Setter Property="Padding" Value="34,0,12,0" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="#CCFFFFFF" />
+    <Setter Property="Background" Value="#B8FFFFFF" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="TextBox.composer">
+    <Setter Property="Height" Value="38" />
+    <Setter Property="MinHeight" Value="38" />
+    <Setter Property="Padding" Value="14,0,14,0" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="BorderBrush" Value="#99A9CBE3" />
+    <Setter Property="Background" Value="#F2FFFFFF" />
+    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="VerticalContentAlignment" Value="Center" />
+  </Style>
+
+  <Style Selector="TextBox.search:focus">
+    <Setter Property="BorderBrush" Value="#7CC7F2" />
+    <Setter Property="Background" Value="#E6FFFFFF" />
+  </Style>
+
+  <Style Selector="TextBox.composer:focus">
+    <Setter Property="BorderBrush" Value="#7CC7F2" />
+    <Setter Property="Background" Value="#FFFFFFFF" />
+  </Style>
+
+  <!-- ============================ Chat list ============================= -->
+  <Style Selector="ListBox.chatList">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+  </Style>
+
+  <Style Selector="ListBox.chatList ListBoxItem">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Margin" Value="0,2" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Template">
+      <ControlTemplate>
+        <Border Name="PART_Root"
+                Background="{TemplateBinding Background}"
+                CornerRadius="8"
+                Padding="8,7">
+          <ContentPresenter Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}"
+                            HorizontalContentAlignment="Stretch"
+                            VerticalContentAlignment="Center" />
+        </Border>
+      </ControlTemplate>
+    </Setter>
+  </Style>
+
+  <Style Selector="ListBox.chatList ListBoxItem:pointerover /template/ Border#PART_Root">
+    <Setter Property="Background" Value="#4DFFFFFF" />
+  </Style>
+
+  <Style Selector="ListBox.chatList ListBoxItem:selected /template/ Border#PART_Root">
+    <Setter Property="Background" Value="{StaticResource SelectedChatBrush}" />
+  </Style>
+
+  <Style Selector="ListBox.chatList ListBoxItem:selected:pointerover /template/ Border#PART_Root">
+    <Setter Property="Background" Value="#C7DAF5FF" />
+  </Style>
+
+  <!-- ============================ Messages ============================== -->
+  <Style Selector="Border.bubble">
+    <Setter Property="Background" Value="{StaticResource IncomingBubbleBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource IncomingBubbleBorderBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="Padding" Value="14,9,14,8" />
+    <Setter Property="MaxWidth" Value="420" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+    <Setter Property="BoxShadow" Value="0 3 10 0 #26002F55" />
+  </Style>
+
+  <Style Selector="Border.bubble.outgoing">
+    <Setter Property="Background" Value="{StaticResource OutgoingBubbleBrush}" />
+    <Setter Property="BorderBrush" Value="{StaticResource OutgoingBubbleBorderBrush}" />
+    <Setter Property="HorizontalAlignment" Value="Right" />
+  </Style>
+
+  <Style Selector="Border.bubble.outgoing TextBlock.bubbleTime">
+    <Setter Property="Foreground" Value="#2F6F24" />
+  </Style>
+
+  <Style Selector="Border.bubble.outgoing PathIcon.readMark">
+    <Setter Property="Foreground" Value="#2F8F25" />
+  </Style>
+
+  <!-- ============================ Misc ================================== -->
+  <Style Selector="ScrollBar:vertical">
+    <Setter Property="Width" Value="9" />
+    <Setter Property="Background" Value="Transparent" />
+  </Style>
+
+  <Style Selector="ToolTip">
+    <Setter Property="Background" Value="#E61B3A55" />
+    <Setter Property="Foreground" Value="White" />
+    <Setter Property="BorderBrush" Value="#66FFFFFF" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="FontSize" Value="11" />
+  </Style>
+</Styles>
