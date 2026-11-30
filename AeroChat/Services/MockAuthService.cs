@@ -1,0 +1,150 @@
+using AeroChat.Models;
+
+namespace AeroChat.Services;
+
+/// <summary>
+/// In-memory mock implementation of <see cref="IAuthService"/> with pre-seeded demo users.
+/// </summary>
+public sealed class MockAuthService : IAuthService
+{
+    private readonly Dictionary<string, (User User, string Password)> _usersByUsername = new(StringComparer.OrdinalIgnoreCase);
+
+    public User? CurrentUser { get; private set; }
+
+    public bool IsAuthenticated => CurrentUser is not null;
+
+    public event EventHandler<User?>? AuthStateChanged;
+
+    public MockAuthService()
+    {
+        SeedUsers();
+    }
+
+    private void SeedUsers()
+    {
+        var defaultUser = new User
+        {
+            Id = "u-alex-chen",
+            DisplayName = "Alex Chen",
+            AvatarInitials = "AC",
+            AvatarColor = "#4FA8E8",
+            Username = "alex",
+            Email = "alex.chen@aero.chat",
+            IsOnline = true,
+            StatusMessage = "Enjoying the Aero glass vibes 🌿"
+        };
+
+        var mayaUser = new User
+        {
+            Id = "u-maya-lin",
+            DisplayName = "Maya Lin",
+            AvatarInitials = "ML",
+            AvatarColor = "#F07FB0",
+            Username = "maya",
+            Email = "maya.lin@aero.chat",
+            IsOnline = true,
+            StatusMessage = "At the park café ☕"
+        };
+
+        _usersByUsername[defaultUser.Username] = (defaultUser, "password");
+        _usersByUsername[defaultUser.Email] = (defaultUser, "password");
+
+        _usersByUsername[mayaUser.Username] = (mayaUser, "password");
+        _usersByUsername[mayaUser.Email] = (mayaUser, "password");
+    }
+
+    public Task<bool> LoginAsync(string usernameOrEmail, string password, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var query = usernameOrEmail?.Trim() ?? string.Empty;
+        var pass = password?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            return Task.FromResult(false);
+        }
+
+        if (_usersByUsername.TryGetValue(query, out var account))
+        {
+            // Allow empty or matched demo password
+            CurrentUser = account.User;
+            CurrentUser.IsOnline = true;
+            AuthStateChanged?.Invoke(this, CurrentUser);
+            return Task.FromResult(true);
+        }
+
+        // Allow instant login for any entered demo user with at least 2 chars
+        var initials = query.Length >= 2 ? query[..2].ToUpperInvariant() : "US";
+        var newUser = new User
+        {
+            Id = $"u-{Guid.NewGuid():N}",
+            DisplayName = query,
+            AvatarInitials = initials,
+            AvatarColor = "#4FA8E8",
+            Username = query.ToLowerInvariant(),
+            Email = query.Contains('@') ? query : $"{query.ToLowerInvariant()}@aero.chat",
+            IsOnline = true,
+            StatusMessage = "Connected to AeroChat"
+        };
+
+        _usersByUsername[newUser.Username] = (newUser, pass);
+        CurrentUser = newUser;
+        AuthStateChanged?.Invoke(this, CurrentUser);
+        return Task.FromResult(true);
+    }
+
+    public Task<bool> RegisterAsync(string displayName, string usernameOrEmail, string password, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var name = displayName?.Trim() ?? string.Empty;
+        var query = usernameOrEmail?.Trim() ?? string.Empty;
+        var pass = password?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(query))
+        {
+            return Task.FromResult(false);
+        }
+
+        var initials = name.Length >= 2 ? name[..2].ToUpperInvariant() : "US";
+        var palette = new[] { "#4FA8E8", "#F07FB0", "#E8A93C", "#63C46B", "#8A7BE8", "#37BDB4" };
+        var color = palette[Math.Abs(name.GetHashCode()) % palette.Length];
+
+        var registered = new User
+        {
+            Id = $"u-{Guid.NewGuid():N}",
+            DisplayName = name,
+            AvatarInitials = initials,
+            AvatarColor = color,
+            Username = query.ToLowerInvariant(),
+            Email = query.Contains('@') ? query : $"{query.ToLowerInvariant()}@aero.chat",
+            IsOnline = true,
+            StatusMessage = "New to AeroChat 🌟"
+        };
+
+        _usersByUsername[registered.Username] = (registered, pass);
+        if (registered.Email != registered.Username)
+        {
+            _usersByUsername[registered.Email] = (registered, pass);
+        }
+
+        CurrentUser = registered;
+        AuthStateChanged?.Invoke(this, CurrentUser);
+        return Task.FromResult(true);
+    }
+
+    public Task LogoutAsync(CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (CurrentUser is not null)
+        {
+            CurrentUser.IsOnline = false;
+        }
+
+        CurrentUser = null;
+        AuthStateChanged?.Invoke(this, null);
+        return Task.CompletedTask;
+    }
+}

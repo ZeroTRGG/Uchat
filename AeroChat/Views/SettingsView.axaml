@@ -1,0 +1,325 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AeroChat.ViewModels"
+             xmlns:converters="using:AeroChat.Converters"
+             x:Class="AeroChat.Views.SettingsView"
+             x:DataType="vm:SettingsViewModel">
+
+  <UserControl.Resources>
+    <converters:HexToBrushConverter x:Key="HexToBrush" />
+  </UserControl.Resources>
+
+  <Grid>
+    <!-- Background wallpaper -->
+    <Image Source="avares://AeroChat/Assets/bliss.jpg"
+           Stretch="UniformToFill" />
+    <Border Background="#40F0F8FF" />
+
+    <!-- Centered Settings Panel -->
+    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled"
+                  Padding="24,20">
+
+      <Border Width="640"
+              Margin="0,10,0,20"
+              Padding="32,28"
+              CornerRadius="18"
+              Background="#F2FFFFFF"
+              BorderBrush="#E6FFFFFF"
+              BorderThickness="1.5"
+              BoxShadow="0 16 48 0 #4D002F55"
+              HorizontalAlignment="Center">
+
+        <StackPanel Spacing="22">
+
+          <!-- Header -->
+          <Grid ColumnDefinitions="Auto,*,Auto">
+            <Border Width="46"
+                    Height="46"
+                    CornerRadius="23"
+                    Background="{StaticResource BlueJellyBrush}"
+                    BorderBrush="#E6FFFFFF"
+                    BorderThickness="1"
+                    BoxShadow="0 3 10 0 #40002F55">
+              <PathIcon Data="{StaticResource IconSettings}"
+                        Width="22"
+                        Height="22"
+                        Foreground="White"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center" />
+            </Border>
+
+            <StackPanel Grid.Column="1"
+                        Margin="14,0,0,0"
+                        VerticalAlignment="Center"
+                        Spacing="2">
+              <TextBlock Text="AeroChat Settings"
+                         FontSize="20"
+                         FontWeight="Bold"
+                         Foreground="{StaticResource TextPrimaryBrush}" />
+              <TextBlock Text="Preferences, audio volume, notifications &amp; account"
+                         FontSize="12"
+                         Foreground="{StaticResource TextSecondaryBrush}" />
+            </StackPanel>
+
+            <Button Grid.Column="2"
+                    Classes="jelly blue"
+                    Height="30"
+                    Padding="12,0"
+                    Command="{Binding BackToChatsCommand}">
+              <TextBlock Text="Back to Chats"
+                         FontSize="11"
+                         FontWeight="SemiBold"
+                         Foreground="White" />
+            </Button>
+          </Grid>
+
+          <!-- Divider -->
+          <Border Height="1" Background="#26000000" />
+
+          <!-- Section 1: User Profile & Account -->
+          <StackPanel Spacing="10">
+            <TextBlock Text="USER ACCOUNT"
+                       Classes="sectionTitle"
+                       FontWeight="Bold"
+                       Foreground="#0E71CE" />
+
+            <Border CornerRadius="12"
+                    Background="#F0F8FF"
+                    BorderBrush="{StaticResource GlassBorderBrush}"
+                    BorderThickness="1"
+                    Padding="14,12">
+              <Grid ColumnDefinitions="48,*,Auto">
+                <!-- Avatar circle -->
+                <Border Width="46"
+                        Height="46"
+                        CornerRadius="23"
+                        Background="{Binding CurrentUser.AvatarColor, Converter={StaticResource HexToBrush}}"
+                        BorderBrush="#99FFFFFF"
+                        BorderThickness="1"
+                        BoxShadow="0 2 6 0 #33003A66">
+                  <Grid>
+                    <Border CornerRadius="23" IsHitTestVisible="False">
+                      <Border.Background>
+                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                          <GradientStop Color="#66FFFFFF" Offset="0" />
+                          <GradientStop Color="#00FFFFFF" Offset="0.55" />
+                        </LinearGradientBrush>
+                      </Border.Background>
+                    </Border>
+                    <TextBlock Text="{Binding CurrentUser.AvatarInitials}"
+                               FontSize="16"
+                               FontWeight="Bold"
+                               Foreground="White"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                  </Grid>
+                </Border>
+
+                <!-- Profile details -->
+                <StackPanel Grid.Column="1"
+                            Margin="14,0,0,0"
+                            VerticalAlignment="Center"
+                            Spacing="2">
+                  <TextBlock Text="{Binding CurrentUser.DisplayName}"
+                             FontSize="15"
+                             FontWeight="Bold"
+                             Foreground="{StaticResource TextPrimaryBrush}" />
+                  <TextBlock Text="{Binding CurrentUser.Email}"
+                             FontSize="12"
+                             Foreground="{StaticResource TextSecondaryBrush}" />
+                  <TextBlock Text="{Binding CurrentUser.StatusMessage}"
+                             FontSize="11"
+                             Foreground="#2FAE1F"
+                             FontWeight="SemiBold" />
+                </StackPanel>
+
+                <!-- Logout Button -->
+                <Button Grid.Column="2"
+                        Classes="jelly red"
+                        Height="32"
+                        Padding="14,0"
+                        Command="{Binding LogoutCommand}"
+                        VerticalAlignment="Center"
+                        ToolTip.Tip="Sign out of AeroChat">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <PathIcon Data="{StaticResource IconClose}"
+                              Width="12"
+                              Height="12"
+                              Foreground="White"
+                              VerticalAlignment="Center" />
+                    <TextBlock Text="Log Out"
+                               FontSize="12"
+                               FontWeight="SemiBold"
+                               Foreground="White"
+                               VerticalAlignment="Center" />
+                  </StackPanel>
+                </Button>
+              </Grid>
+            </Border>
+          </StackPanel>
+
+          <!-- Section 2: Audio & Sound Levels -->
+          <StackPanel Spacing="12">
+            <TextBlock Text="SOUND &amp; AUDIO"
+                       Classes="sectionTitle"
+                       FontWeight="Bold"
+                       Foreground="#0E71CE" />
+
+            <Border CornerRadius="12"
+                    Background="#F0F8FF"
+                    BorderBrush="{StaticResource GlassBorderBrush}"
+                    BorderThickness="1"
+                    Padding="16,14">
+              <StackPanel Spacing="14">
+                <!-- Volume row -->
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <PathIcon Data="{StaticResource IconVolume}"
+                              Width="16"
+                              Height="16"
+                              Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="Sound Volume"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               VerticalAlignment="Center" />
+                  </StackPanel>
+
+                  <Slider Grid.Column="1"
+                          Margin="20,0"
+                          Minimum="0"
+                          Maximum="100"
+                          Value="{Binding Settings.SoundVolume, Mode=TwoWay}"
+                          VerticalAlignment="Center" />
+
+                  <TextBlock Grid.Column="2"
+                             Text="{Binding VolumeLabel}"
+                             FontSize="13"
+                             FontWeight="Bold"
+                             Foreground="{StaticResource TextPrimaryBrush}"
+                             Width="42"
+                             TextAlignment="Right"
+                             VerticalAlignment="Center" />
+                </Grid>
+
+                <CheckBox IsChecked="{Binding Settings.PlaySoundOnMessage, Mode=TwoWay}">
+                  <TextBlock Text="Play notification sound on new incoming messages"
+                             FontSize="13"
+                             Foreground="{StaticResource TextPrimaryBrush}" />
+                </CheckBox>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- Section 3: Notifications & Presence -->
+          <StackPanel Spacing="12">
+            <TextBlock Text="NOTIFICATIONS &amp; PRESENCE"
+                       Classes="sectionTitle"
+                       FontWeight="Bold"
+                       Foreground="#0E71CE" />
+
+            <Border CornerRadius="12"
+                    Background="#F0F8FF"
+                    BorderBrush="{StaticResource GlassBorderBrush}"
+                    BorderThickness="1"
+                    Padding="16,14">
+              <StackPanel Spacing="12">
+                <CheckBox IsChecked="{Binding Settings.ShowDesktopNotifications, Mode=TwoWay}">
+                  <TextBlock Text="Show toast notifications when AeroChat is in background"
+                             FontSize="13"
+                             Foreground="{StaticResource TextPrimaryBrush}" />
+                </CheckBox>
+
+                <CheckBox IsChecked="{Binding Settings.ShowOnlineStatus, Mode=TwoWay}">
+                  <TextBlock Text="Display online presence dot to contacts"
+                             FontSize="13"
+                             Foreground="{StaticResource TextPrimaryBrush}" />
+                </CheckBox>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- Section 4: Frutiger Aero Theme & Glass -->
+          <StackPanel Spacing="12">
+            <TextBlock Text="AERO APPEARANCE"
+                       Classes="sectionTitle"
+                       FontWeight="Bold"
+                       Foreground="#0E71CE" />
+
+            <Border CornerRadius="12"
+                    Background="#F0F8FF"
+                    BorderBrush="{StaticResource GlassBorderBrush}"
+                    BorderThickness="1"
+                    Padding="16,14">
+              <StackPanel Spacing="14">
+                <Grid ColumnDefinitions="*,Auto">
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="Color Theme Variant"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="Select the glass accent style"
+                               FontSize="11"
+                               Foreground="{StaticResource TextSecondaryBrush}" />
+                  </StackPanel>
+
+                  <ComboBox Grid.Column="1"
+                            ItemsSource="{Binding AvailableThemes}"
+                            SelectedItem="{Binding Settings.ThemeName, Mode=TwoWay}"
+                            Width="200"
+                            VerticalAlignment="Center" />
+                </Grid>
+
+                <CheckBox IsChecked="{Binding Settings.EnableAeroGlass, Mode=TwoWay}">
+                  <TextBlock Text="Enable glossy specular reflections &amp; glass borders"
+                             FontSize="13"
+                             Foreground="{StaticResource TextPrimaryBrush}" />
+                </CheckBox>
+
+                <CheckBox IsChecked="{Binding Settings.StartMinimized, Mode=TwoWay}">
+                  <TextBlock Text="Start minimized to notification area"
+                             FontSize="13"
+                             Foreground="{StaticResource TextPrimaryBrush}" />
+                </CheckBox>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
+          <!-- Action buttons footer -->
+          <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,10,0,0">
+            <Button Classes="jelly glass"
+                    Height="34"
+                    Padding="14,0"
+                    Command="{Binding ResetDefaultsCommand}">
+              <TextBlock Text="Restore Defaults"
+                         FontSize="12"
+                         FontWeight="SemiBold"
+                         Foreground="{StaticResource TextSecondaryBrush}" />
+            </Button>
+
+            <Button Grid.Column="2"
+                    Classes="jelly green"
+                    Height="34"
+                    Padding="22,0"
+                    Command="{Binding SaveCommand}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <PathIcon Data="{StaticResource IconCheckDouble}"
+                          Width="13"
+                          Height="13"
+                          Foreground="White"
+                          VerticalAlignment="Center" />
+                <TextBlock Text="Save Preferences"
+                           FontSize="12"
+                           FontWeight="Bold"
+                           Foreground="White"
+                           VerticalAlignment="Center" />
+              </StackPanel>
+            </Button>
+          </Grid>
+
+        </StackPanel>
+      </Border>
+    </ScrollViewer>
+  </Grid>
+</UserControl>
