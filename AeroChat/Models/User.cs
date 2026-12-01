@@ -35,4 +35,22 @@ public partial class User : ObservableObject
 
     [ObservableProperty]
     private string _statusMessage = string.Empty;
+
+    /// <summary>Builds up to two uppercase initials from a display name.</summary>
+    public static string BuildInitials(string? name)
+    {
+        var words = (name ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length >= 2)
+        {
+            return string.Concat(words[0][0], words[1][0]).ToUpperInvariant();
+        }
+
+        if (words.Length == 1)
+        {
+            var word = words[0];
+            return (word.Length >= 2 ? word[..2] : word).ToUpperInvariant();
+        }
+
+        return "?";
+    }
 }

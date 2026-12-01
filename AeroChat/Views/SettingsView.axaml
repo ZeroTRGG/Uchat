@@ -7,6 +7,7 @@
 
   <UserControl.Resources>
     <converters:HexToBrushConverter x:Key="HexToBrush" />
+    <converters:PathToBitmapConverter x:Key="PathToBitmap" />
   </UserControl.Resources>
 
   <Grid>
@@ -97,8 +98,12 @@
                         Background="{Binding CurrentUser.AvatarColor, Converter={StaticResource HexToBrush}}"
                         BorderBrush="#99FFFFFF"
                         BorderThickness="1"
+                        ClipToBounds="True"
                         BoxShadow="0 2 6 0 #33003A66">
                   <Grid>
+                    <Image Source="{Binding CurrentUser.AvatarUri, Converter={StaticResource PathToBitmap}}"
+                           IsVisible="{Binding CurrentUser.AvatarUri, Converter={x:Static ObjectConverters.IsNotNull}}"
+                           Stretch="UniformToFill" />
                     <Border CornerRadius="23" IsHitTestVisible="False">
                       <Border.Background>
                         <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
@@ -108,6 +113,7 @@
                       </Border.Background>
                     </Border>
                     <TextBlock Text="{Binding CurrentUser.AvatarInitials}"
+                               IsVisible="{Binding CurrentUser.AvatarUri, Converter={x:Static ObjectConverters.IsNull}}"
                                FontSize="16"
                                FontWeight="Bold"
                                Foreground="White"
@@ -156,6 +162,112 @@
                   </StackPanel>
                 </Button>
               </Grid>
+            </Border>
+
+            <!-- Edit profile -->
+            <Border CornerRadius="12"
+                    Background="#F0F8FF"
+                    BorderBrush="{StaticResource GlassBorderBrush}"
+                    BorderThickness="1"
+                    Padding="16,14">
+              <StackPanel Spacing="12">
+                <TextBlock Text="Edit profile"
+                           FontSize="13"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource TextPrimaryBrush}" />
+
+                <Grid ColumnDefinitions="Auto,*">
+                  <Border Width="64"
+                          Height="64"
+                          CornerRadius="32"
+                          ClipToBounds="True"
+                          Background="{Binding CurrentUser.AvatarColor, Converter={StaticResource HexToBrush}}"
+                          BorderBrush="#99FFFFFF"
+                          BorderThickness="1"
+                          BoxShadow="0 2 6 0 #33003A66">
+                    <Grid>
+                      <Image Source="{Binding EditAvatarUri, Converter={StaticResource PathToBitmap}}"
+                             IsVisible="{Binding EditAvatarUri, Converter={x:Static ObjectConverters.IsNotNull}}"
+                             Stretch="UniformToFill" />
+                      <TextBlock Text="{Binding EditInitials}"
+                                 IsVisible="{Binding EditAvatarUri, Converter={x:Static ObjectConverters.IsNull}}"
+                                 FontSize="22"
+                                 FontWeight="Bold"
+                                 Foreground="White"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center" />
+                    </Grid>
+                  </Border>
+
+                  <StackPanel Grid.Column="1"
+                              Margin="16,0,0,0"
+                              VerticalAlignment="Center"
+                              Spacing="6">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                      <Button Classes="jelly blue"
+                              Height="30"
+                              Padding="12,0"
+                              Click="OnChangeAvatarClick">
+                        <TextBlock Text="Change avatar"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="White" />
+                      </Button>
+                      <Button Classes="jelly glass"
+                              Height="30"
+                              Padding="12,0"
+                              Command="{Binding RemoveAvatarCommand}"
+                              IsVisible="{Binding EditAvatarUri, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <TextBlock Text="Remove"
+                                   FontSize="12"
+                                   FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextSecondaryBrush}" />
+                      </Button>
+                    </StackPanel>
+                    <TextBlock Text="PNG or JPG image"
+                               FontSize="11"
+                               Foreground="{StaticResource TextSecondaryBrush}" />
+                  </StackPanel>
+                </Grid>
+
+                <StackPanel Spacing="4">
+                  <TextBlock Text="Display name"
+                             FontSize="11"
+                             Foreground="{StaticResource TextSecondaryBrush}" />
+                  <TextBox Text="{Binding EditDisplayName, Mode=TwoWay}"
+                           MaxLength="32"
+                           CornerRadius="8"
+                           Height="34" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                  <TextBlock Text="Status message"
+                             FontSize="11"
+                             Foreground="{StaticResource TextSecondaryBrush}" />
+                  <TextBox Text="{Binding EditStatusMessage, Mode=TwoWay}"
+                           MaxLength="80"
+                           CornerRadius="8"
+                           Height="34" />
+                </StackPanel>
+
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBlock Text="{Binding ProfileMessage}"
+                             FontSize="12"
+                             FontWeight="SemiBold"
+                             Foreground="#2FAE1F"
+                             VerticalAlignment="Center" />
+                  <Button Grid.Column="1"
+                          Classes="jelly green"
+                          Height="32"
+                          Padding="18,0"
+                          Command="{Binding SaveProfileCommand}">
+                    <TextBlock Text="Save profile"
+                               FontSize="12"
+                               FontWeight="Bold"
+                               Foreground="White" />
+                  </Button>
+                </Grid>
+              </StackPanel>
             </Border>
           </StackPanel>
 
