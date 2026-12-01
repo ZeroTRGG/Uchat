@@ -799,6 +799,43 @@
                   </StackPanel>
                 </Border>
 
+                <!-- Emoji picker -->
+                <Grid IsVisible="{Binding IsEmojiPanelOpen}">
+                  <Border Background="Transparent"
+                          PointerPressed="OnEmojiBackdropPressed" />
+                  <Border Width="344"
+                          Padding="8"
+                          Margin="0,0,14,10"
+                          CornerRadius="14"
+                          Background="#F5FFFFFF"
+                          BorderBrush="#E6FFFFFF"
+                          BorderThickness="1"
+                          BoxShadow="0 10 28 0 #55001E33"
+                          HorizontalAlignment="Right"
+                          VerticalAlignment="Bottom">
+                    <ItemsControl ItemsSource="{Binding Emojis}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Button Classes="jelly glass"
+                                  Width="38"
+                                  Height="38"
+                                  Padding="0"
+                                  Margin="2"
+                                  FontSize="20"
+                                  Content="{Binding}"
+                                  Command="{Binding $parent[ItemsControl].DataContext.InsertEmojiCommand}"
+                                  CommandParameter="{Binding}" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Border>
+                </Grid>
+
                 <!-- New Conversation Dialog Modal -->
                 <Grid IsVisible="{Binding IsNewChatDialogOpen}"
                       Background="#66000000"
@@ -865,8 +902,8 @@
                           Height="38"
                           Padding="0"
                           Margin="10,0,0,0"
-                          Command="{Binding InsertEmojiCommand}"
-                          ToolTip.Tip="Insert emoji">
+                          Command="{Binding ToggleEmojiPanelCommand}"
+                          ToolTip.Tip="Emoji">
                     <PathIcon Data="{StaticResource IconSmile}"
                               Width="18"
                               Height="18"

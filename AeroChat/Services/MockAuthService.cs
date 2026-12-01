@@ -134,6 +134,27 @@ public sealed class MockAuthService : IAuthService
         return Task.FromResult(true);
     }
 
+    public Task UpdateProfileAsync(string displayName, string statusMessage, string? avatarUri, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if (CurrentUser is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        var name = displayName?.Trim() ?? string.Empty;
+        if (name.Length > 0)
+        {
+            CurrentUser.DisplayName = name;
+            CurrentUser.AvatarInitials = User.BuildInitials(name);
+        }
+
+        CurrentUser.StatusMessage = statusMessage?.Trim() ?? string.Empty;
+        CurrentUser.AvatarUri = string.IsNullOrWhiteSpace(avatarUri) ? null : avatarUri;
+        return Task.CompletedTask;
+    }
+
     public Task LogoutAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
