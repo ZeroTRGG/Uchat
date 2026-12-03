@@ -3,6 +3,13 @@
 [Ll]og/
 [Ll]ogs/
 
+bin/
+obj/
+
+.codex/
+.agents/
+.aws/
+
 .vs/
 .vscode/*
 !.vscode/settings.json
@@ -14,7 +21,13 @@
 *.userprefs
 *.suo
 *.DotSettings.user
+*.db
+*.db-wal
+*.db-shm
 
+.uchat.db
+.env
+env
 .DS_Store
 .DS_Store?
 ._*

@@ -24,11 +24,6 @@ public partial class MainViewModel : ObservableObject
     private readonly DispatcherTimer _toastTimer;
     private bool _initialized;
 
-    public MainViewModel(IChatService chatService)
-        : this(chatService, new MockAuthService(), new MockSettingsService(), new MockCallService())
-    {
-    }
-
     public MainViewModel(
         IChatService chatService,
         IAuthService authService,
