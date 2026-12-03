@@ -1,4 +1,7 @@
+using AeroChat.Datainfo;
 using AeroChat.Models;
+using Microsoft.EntityFrameworkCore;
+
 
 namespace AeroChat.Services;
 
@@ -15,9 +18,13 @@ public sealed class MockAuthService : IAuthService
 
     public event EventHandler<User?>? AuthStateChanged;
 
-    public MockAuthService()
+    
+    //блядский депенденси инжекшен есть 3:00
+    private readonly ApplicationDbContext _context;
+    public MockAuthService(ApplicationDbContext context)
     {
         SeedUsers();
+        _context = context;
     }
 
     private void SeedUsers()
@@ -94,44 +101,49 @@ public sealed class MockAuthService : IAuthService
         return Task.FromResult(true);
     }
 
-    public Task<bool> RegisterAsync(string displayName, string usernameOrEmail, string password, CancellationToken cancellationToken = default)
+    public async Task<bool> RegisterAsync(string displayName, string usernameOrEmail, string password, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         var name = displayName?.Trim() ?? string.Empty;
         var query = usernameOrEmail?.Trim() ?? string.Empty;
-        var pass = password?.Trim() ?? string.Empty;
+        var pass = password ?? string.Empty;
 
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(query))
         {
-            return Task.FromResult(false);
+            return false;
+        }
+
+        if (string.IsNullOrWhiteSpace(password))
+        {
+            return false;
         }
 
         var initials = name.Length >= 2 ? name[..2].ToUpperInvariant() : "US";
         var palette = new[] { "#4FA8E8", "#F07FB0", "#E8A93C", "#63C46B", "#8A7BE8", "#37BDB4" };
         var color = palette[Math.Abs(name.GetHashCode()) % palette.Length];
 
-        var registered = new User
+        bool mail_check = await _context.users.AnyAsync(u => u.Email == usernameOrEmail);
+        if (mail_check)
         {
-            Id = $"u-{Guid.NewGuid():N}",
-            DisplayName = name,
-            AvatarInitials = initials,
-            AvatarColor = color,
-            Username = query.ToLowerInvariant(),
-            Email = query.Contains('@') ? query : $"{query.ToLowerInvariant()}@aero.chat",
-            IsOnline = true,
-            StatusMessage = "New to AeroChat 🌟"
+            return false;
+        }
+        
+        string hashed_password = BCrypt.Net.BCrypt.HashPassword(password, workFactor: 12);
+        DateTime localDate = DateTime.Now;
+
+        var new_user = new user
+        {
+            Email = usernameOrEmail,
+            Name = name,
+            PasswordHash = hashed_password,
+            RegistredAt = localDate
         };
 
-        _usersByUsername[registered.Username] = (registered, pass);
-        if (registered.Email != registered.Username)
-        {
-            _usersByUsername[registered.Email] = (registered, pass);
-        }
 
-        CurrentUser = registered;
-        AuthStateChanged?.Invoke(this, CurrentUser);
-        return Task.FromResult(true);
+        _context.users.Add(new_user);
+        await _context.SaveChangesAsync(cancellationToken);
+        return true;
     }
 
     public Task LogoutAsync(CancellationToken cancellationToken = default)
