@@ -114,7 +114,12 @@ public sealed class MockAuthService : IAuthService
             return false;
         }
 
-        if (string.IsNullOrWhiteSpace(password))
+        if (string.IsNullOrWhiteSpace(password) || password.Length < 3)
+        {
+            return false;
+        }
+
+        if (!System.Net.Mail.MailAddress.TryCreate(query, out _))
         {
             return false;
         }
