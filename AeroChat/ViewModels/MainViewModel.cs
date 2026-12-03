@@ -128,6 +128,17 @@ public partial class MainViewModel : ObservableObject
     private bool _isNewChatDialogOpen;
 
     [ObservableProperty]
+    private bool _isEmojiPanelOpen;
+
+    /// <summary>Emoji offered by the picker next to the message box.</summary>
+    public IReadOnlyList<string> Emojis { get; } = new[]
+    {
+        "😀", "😁", "😂", "🤣", "😊", "😍", "😘", "😎",
+        "🤔", "😢", "😭", "😡", "👍", "👎", "👏", "🙏",
+        "🔥", "❤️", "🎉", "✨", "🌿", "☕", "🎵", "💯"
+    };
+
+    [ObservableProperty]
     private string _newChatName = string.Empty;
 
     public bool IsChatsTab => ActiveTab == NavigationTab.Chats;
@@ -292,6 +303,7 @@ public partial class MainViewModel : ObservableObject
         }
 
         MessageText = string.Empty;
+        IsEmojiPanelOpen = false;
         await _chatService.SendMessageAsync(chat.Id, body);
 
         OnPropertyChanged(nameof(ChatCountLabel));
@@ -302,9 +314,24 @@ public partial class MainViewModel : ObservableObject
         SelectedChat is not null && !string.IsNullOrWhiteSpace(MessageText);
 
     [RelayCommand]
-    private void InsertEmoji()
+    private void ToggleEmojiPanel()
     {
-        MessageText += "🙂";
+        IsEmojiPanelOpen = !IsEmojiPanelOpen;
+    }
+
+    [RelayCommand]
+    private void CloseEmojiPanel()
+    {
+        IsEmojiPanelOpen = false;
+    }
+
+    [RelayCommand]
+    private void InsertEmoji(string? emoji)
+    {
+        if (!string.IsNullOrEmpty(emoji))
+        {
+            MessageText += emoji;
+        }
     }
 
     [RelayCommand]

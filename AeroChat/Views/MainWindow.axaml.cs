@@ -220,6 +220,11 @@ public partial class MainWindow : Window
             : WindowState.Maximized;
     }
 
+    private void OnEmojiBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _viewModel?.CloseEmojiPanelCommand.Execute(null);
+    }
+
     private void OnMessageKeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key != Key.Enter)

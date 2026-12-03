@@ -22,6 +22,9 @@ public interface IAuthService
     /// <summary>Registers a new account.</summary>
     Task<bool> RegisterAsync(string displayName, string usernameOrEmail, string password, CancellationToken cancellationToken = default);
 
+    /// <summary>Updates the current user's profile (name, status text and avatar image path; null avatar removes it).</summary>
+    Task UpdateProfileAsync(string displayName, string statusMessage, string? avatarUri, CancellationToken cancellationToken = default);
+
     /// <summary>Logs out the current user.</summary>
     Task LogoutAsync(CancellationToken cancellationToken = default);
 }
