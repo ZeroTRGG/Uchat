@@ -1,0 +1,41 @@
+name: .net uchat_checker
+
+on:
+  push:
+    branches: [ "back-end_Andrey" ]
+  pull_request:
+    branches: [ "back-end_Andrey" ]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+     - name: download repo
+       uses: actions/checkout@v4
+
+     - uses: actions/setup-dotnet@v4
+       with:
+        dotnet-version: '10.0.x'
+
+     - name: Restore dependencies
+       run: |
+          dotnet restore AeroChat/AeroChat.csproj
+          dotnet restore tests/unit/AeroChat.Tests/AeroChat.Tests.csproj
+          dotnet restore tests/integration/AeroChat.Tests/AeroChat.Tests.csproj
+
+     - name: Build
+       run: dotnet build AeroChat/AeroChat.csproj
+
+     - name: white-space
+       run: |
+          dotnet format AeroChat/AeroChat.csproj --no-restore
+          dotnet format tests/unit/AeroChat.Tests/AeroChat.Tests.csproj --no-restore
+          dotnet format tests/integration/AeroChat.Tests/AeroChat.Tests.csproj --no-restore
+
+     - name: Test
+       run: |
+        dotnet test ./tests/unit/AeroChat.Tests/AeroChat.Tests.csproj
+        dotnet test tests/integration/AeroChat.Tests/AeroChat.Tests.csproj
+
+
+      

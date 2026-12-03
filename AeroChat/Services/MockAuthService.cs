@@ -18,7 +18,7 @@ public sealed class MockAuthService : IAuthService
 
     public event EventHandler<user?>? AuthStateChanged;
 
-    
+
     //блядский депенденси инжекшен есть 3:00
     private readonly ApplicationDbContext _context;
     public MockAuthService(ApplicationDbContext context)
@@ -61,7 +61,7 @@ public sealed class MockAuthService : IAuthService
 
         AuthStateChanged?.Invoke(this, account);
         return true;
-        
+
     }
 
     public async Task<bool> RegisterAsync(string displayName, string mail, string password, CancellationToken cancellationToken = default)
@@ -96,7 +96,7 @@ public sealed class MockAuthService : IAuthService
         {
             return false;
         }
-        
+
         string hashed_password = BCrypt.Net.BCrypt.HashPassword(password, workFactor: 12);
         DateTime localDate = DateTime.Now;
 

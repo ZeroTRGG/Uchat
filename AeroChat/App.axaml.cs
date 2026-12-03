@@ -24,7 +24,7 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
 
-             var dbPath = Path.Combine(AppContext.BaseDirectory, "uchat.db");
+            var dbPath = Path.Combine(AppContext.BaseDirectory, "uchat.db");
             var connectionString = $"Data Source={dbPath}";   //потом поменять расположение
 
             //не моки
@@ -37,12 +37,12 @@ public partial class App : Application
             context.Database.Migrate();
 
 
-                        //моки уже нахуй не нужны
+            //моки уже нахуй не нужны
             var authService = new MockAuthService(context);
             var settingsService = new MockSettingsService();
             var callService = new MockCallService();
             var chatService = new MockChatService();
-                        var viewModel = new MainViewModel(chatService, authService, settingsService, callService);
+            var viewModel = new MainViewModel(chatService, authService, settingsService, callService);
 
 
             desktop.MainWindow = new MainWindow
@@ -50,7 +50,7 @@ public partial class App : Application
                 DataContext = viewModel
             };
         }
-        
+
 
         base.OnFrameworkInitializationCompleted();
     }
