@@ -108,7 +108,7 @@ public partial class LoginViewModel : ObservableObject
 
         if (string.IsNullOrWhiteSpace(UsernameOrEmail))
         {
-            ErrorMessage = "Please enter your username or email address.";
+            ErrorMessage = "Please enter your email address.";
             return;
         }
 
@@ -130,6 +130,7 @@ public partial class LoginViewModel : ObservableObject
         }
     }
 
+    
     [RelayCommand]
     private async Task RegisterAsync()
     {
@@ -143,7 +144,7 @@ public partial class LoginViewModel : ObservableObject
 
         if (string.IsNullOrWhiteSpace(UsernameOrEmail))
         {
-            ErrorMessage = "Please enter a valid username or email.";
+            ErrorMessage = "Please enter a valid email.";
             return;
         }
 

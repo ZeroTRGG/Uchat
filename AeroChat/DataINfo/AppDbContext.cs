@@ -8,8 +8,10 @@ public class ApplicationDbContext : DbContext
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
+    if (!optionsBuilder.IsConfigured)
+      {
         optionsBuilder.UseSqlite("Data Source=uchat.db");
-
+      }
     }
 
     //конструктор 
@@ -22,6 +24,10 @@ public class ApplicationDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder) {
     modelBuilder.Entity<user>()
       .HasIndex(x => x.Email)
+      .IsUnique();
+
+        modelBuilder.Entity<user>()
+      .HasIndex(x => x.Username)
       .IsUnique();
   }
     
