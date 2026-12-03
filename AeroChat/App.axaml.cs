@@ -24,10 +24,10 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
 
-
+             var dbPath = Path.Combine(AppContext.BaseDirectory, "uchat.db");
+            var connectionString = $"Data Source={dbPath}";   //потом поменять расположение
 
             //не моки
-            var connectionString = "Filename=uchat.db";
             var optionsBuilder = new DbContextOptionsBuilder<ApplicationDbContext>();
             var options = optionsBuilder
                 .UseSqlite(connectionString)

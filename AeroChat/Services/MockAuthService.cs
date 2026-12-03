@@ -1,5 +1,6 @@
 using AeroChat.Datainfo;
 using AeroChat.Models;
+using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
 
 
@@ -10,111 +11,78 @@ namespace AeroChat.Services;
 /// </summary>
 public sealed class MockAuthService : IAuthService
 {
-    private readonly Dictionary<string, (User User, string Password)> _usersByUsername = new(StringComparer.OrdinalIgnoreCase);
 
-    public User? CurrentUser { get; private set; }
+    public user? CurrentUser { get; private set; }
 
     public bool IsAuthenticated => CurrentUser is not null;
 
-    public event EventHandler<User?>? AuthStateChanged;
+    public event EventHandler<user?>? AuthStateChanged;
 
     
     //блядский депенденси инжекшен есть 3:00
     private readonly ApplicationDbContext _context;
     public MockAuthService(ApplicationDbContext context)
     {
-        SeedUsers();
         _context = context;
     }
 
-    private void SeedUsers()
-    {
-        var defaultUser = new User
-        {
-            Id = "u-alex-chen",
-            DisplayName = "Alex Chen",
-            AvatarInitials = "AC",
-            AvatarColor = "#4FA8E8",
-            Username = "alex",
-            Email = "alex.chen@aero.chat",
-            IsOnline = true,
-            StatusMessage = "Enjoying the Aero glass vibes 🌿"
-        };
-
-        var mayaUser = new User
-        {
-            Id = "u-maya-lin",
-            DisplayName = "Maya Lin",
-            AvatarInitials = "ML",
-            AvatarColor = "#F07FB0",
-            Username = "maya",
-            Email = "maya.lin@aero.chat",
-            IsOnline = true,
-            StatusMessage = "At the park café ☕"
-        };
-
-        _usersByUsername[defaultUser.Username] = (defaultUser, "password");
-        _usersByUsername[defaultUser.Email] = (defaultUser, "password");
-
-        _usersByUsername[mayaUser.Username] = (mayaUser, "password");
-        _usersByUsername[mayaUser.Email] = (mayaUser, "password");
-    }
-
-    public Task<bool> LoginAsync(string usernameOrEmail, string password, CancellationToken cancellationToken = default)
+    public async Task<bool> LoginAsync(string mail, string password, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        var query = usernameOrEmail?.Trim() ?? string.Empty;
-        var pass = password?.Trim() ?? string.Empty;
+        var query = mail?.Trim().ToLower() ?? string.Empty;
+        var pass = password ?? string.Empty;
 
         if (string.IsNullOrWhiteSpace(query))
         {
-            return Task.FromResult(false);
+            return false;
         }
 
-        if (_usersByUsername.TryGetValue(query, out var account))
+        bool mail_check = await _context.users.AnyAsync(u => u.Email == query, cancellationToken);
+        if (!mail_check)
         {
-            // Allow empty or matched demo password
-            CurrentUser = account.User;
-            CurrentUser.IsOnline = true;
-            AuthStateChanged?.Invoke(this, CurrentUser);
-            return Task.FromResult(true);
+            return false;
         }
 
-        // Allow instant login for any entered demo user with at least 2 chars
+
+        var account = await _context.users
+            .FirstOrDefaultAsync(u => u.Email == query, cancellationToken);
+
+        if (!BCrypt.Net.BCrypt.Verify(password, account.PasswordHash))
+        {
+            return false;
+        }
+
         var initials = query.Length >= 2 ? query[..2].ToUpperInvariant() : "US";
-        var newUser = new User
-        {
-            Id = $"u-{Guid.NewGuid():N}",
-            DisplayName = query,
-            AvatarInitials = initials,
-            AvatarColor = "#4FA8E8",
-            Username = query.ToLowerInvariant(),
-            Email = query.Contains('@') ? query : $"{query.ToLowerInvariant()}@aero.chat",
-            IsOnline = true,
-            StatusMessage = "Connected to AeroChat"
-        };
+        var localdata = account.LastSeenAt = DateTime.Now;
+        account.LastSeenAt = localdata;
 
-        _usersByUsername[newUser.Username] = (newUser, pass);
-        CurrentUser = newUser;
-        AuthStateChanged?.Invoke(this, CurrentUser);
-        return Task.FromResult(true);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        AuthStateChanged?.Invoke(this, account);
+        return true;
+        
     }
 
-    public async Task<bool> RegisterAsync(string displayName, string usernameOrEmail, string password, CancellationToken cancellationToken = default)
+    public async Task<bool> RegisterAsync(string displayName, string mail, string password, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
         var name = displayName?.Trim() ?? string.Empty;
-        var query = usernameOrEmail?.Trim() ?? string.Empty;
+        var query = mail?.Trim().ToLower() ?? string.Empty;
         var pass = password ?? string.Empty;
 
         if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(query))
         {
             return false;
         }
+        if (pass.Length < 3)
+        {
+            return false;
+        }
+        var check_email_correct = new EmailAddressAttribute();
 
-        if (string.IsNullOrWhiteSpace(password))
+        if (!check_email_correct.IsValid(mail))
         {
             return false;
         }
@@ -123,7 +91,7 @@ public sealed class MockAuthService : IAuthService
         var palette = new[] { "#4FA8E8", "#F07FB0", "#E8A93C", "#63C46B", "#8A7BE8", "#37BDB4" };
         var color = palette[Math.Abs(name.GetHashCode()) % palette.Length];
 
-        bool mail_check = await _context.users.AnyAsync(u => u.Email == usernameOrEmail);
+        bool mail_check = await _context.users.AnyAsync(u => u.Email == mail);
         if (mail_check)
         {
             return false;
@@ -134,7 +102,7 @@ public sealed class MockAuthService : IAuthService
 
         var new_user = new user
         {
-            Email = usernameOrEmail,
+            Email = mail,
             Name = name,
             PasswordHash = hashed_password,
             RegistredAt = localDate
@@ -143,17 +111,12 @@ public sealed class MockAuthService : IAuthService
 
         _context.users.Add(new_user);
         await _context.SaveChangesAsync(cancellationToken);
-        return true;
+        return await LoginAsync(query, password, cancellationToken);
     }
 
     public Task LogoutAsync(CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
-
-        if (CurrentUser is not null)
-        {
-            CurrentUser.IsOnline = false;
-        }
 
         CurrentUser = null;
         AuthStateChanged?.Invoke(this, null);

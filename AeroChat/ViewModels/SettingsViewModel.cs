@@ -1,5 +1,6 @@
 using AeroChat.Models;
 using AeroChat.Services;
+using AeroChat.Datainfo;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
@@ -34,7 +35,7 @@ public partial class SettingsViewModel : ObservableObject
 
     public AppSettings Settings => _settingsService.Settings;
 
-    public User? CurrentUser => _authService.CurrentUser;
+    public user? CurrentUser => _authService.CurrentUser;
 
     public string VolumeLabel => $"{(int)Settings.SoundVolume}%";
 

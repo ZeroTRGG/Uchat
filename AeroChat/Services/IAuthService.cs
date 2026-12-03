@@ -1,5 +1,5 @@
 using AeroChat.Models;
-
+using AeroChat.Datainfo;
 namespace AeroChat.Services;
 
 /// <summary>
@@ -8,13 +8,13 @@ namespace AeroChat.Services;
 public interface IAuthService
 {
     /// <summary>Currently authenticated user, or null if logged out.</summary>
-    User? CurrentUser { get; }
+    user? CurrentUser { get; }
 
     /// <summary>Whether a user is currently logged in.</summary>
     bool IsAuthenticated { get; }
 
     /// <summary>Raised whenever login/logout state changes.</summary>
-    event EventHandler<User?>? AuthStateChanged;
+    event EventHandler<user?>? AuthStateChanged;
 
     /// <summary>Logs in with username/email and password.</summary>
     Task<bool> LoginAsync(string usernameOrEmail, string password, CancellationToken cancellationToken = default);
