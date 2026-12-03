@@ -1,0 +1,17 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AeroChat.App"
+             RequestedThemeVariant="Light">
+
+  <Application.Resources>
+    <!-- Fluent TextBox resources tuned for the Aero palette. -->
+    <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#5A7A96" />
+    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#7CC7F2" />
+    <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#6648C6F7" />
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme />
+    <StyleInclude Source="avares://AeroChat/Styles/AeroTheme.axaml" />
+  </Application.Styles>
+</Application>
