@@ -71,4 +71,38 @@ public class UnitTest1 : IDisposable
 
         Assert.False(result, "data wrong");
     }
+
+    [Fact]
+    public async Task check_hash_true()
+    {
+        using var context = new ApplicationDbContext(_contextOptions);
+        var controller = new MockAuthService(context);
+
+        var result = await controller.RegisterAsync("test", "test@gmail.com", "123");
+        var prepare_hash = await context.users.FirstOrDefaultAsync(u => u.Email == "test@gmail.com");
+        Assert.NotNull(prepare_hash);
+        var hash_check = prepare_hash.PasswordHash;
+        var decrypt_check = BCrypt.Net.BCrypt.Verify("123", hash_check.ToString());
+
+        Assert.True(result, "user already registred!");
+        Assert.True(decrypt_check, "has is same!");
+
+    }
+
+    [Fact]
+    public async Task check_hash_wrong()
+    {
+        using var context = new ApplicationDbContext(_contextOptions);
+        var controller = new MockAuthService(context);
+
+        var result = await controller.RegisterAsync("test", "test@gmail.com", "123");
+        var prepare_hash = await context.users.FirstOrDefaultAsync(u => u.Email == "test@gmail.com");
+        Assert.NotNull(prepare_hash);
+        var hash_check = prepare_hash.PasswordHash;
+        var decrypt_check = BCrypt.Net.BCrypt.Verify("234324234", hash_check.ToString());
+
+        Assert.True(result, "user already registred!");
+        Assert.False(decrypt_check, "has is same!");
+
+    }
 }

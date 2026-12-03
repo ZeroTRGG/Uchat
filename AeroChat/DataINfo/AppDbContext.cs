@@ -10,7 +10,12 @@ public class ApplicationDbContext : DbContext
     {
     if (!optionsBuilder.IsConfigured)
       {
-        optionsBuilder.UseSqlite("Data Source=uchat.db");
+
+
+        var dbPath = Path.Combine(AppContext.BaseDirectory, "uchat.db");
+        var connectionString = $"Data Source={dbPath}";
+
+        optionsBuilder.UseSqlite(connectionString);//потом поменять расположение
       }
     }
 

@@ -4,6 +4,7 @@ using AeroChat.Services;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using AeroChat.Datainfo;
 
 namespace AeroChat.ViewModels;
 
@@ -66,7 +67,7 @@ public partial class MainViewModel : ObservableObject
     private bool _isAuthenticated;
 
     [ObservableProperty]
-    private User? _currentUser;
+    private user? _currentUser;
 
     /// <summary>All conversations, in the order supplied by the service.</summary>
     public ObservableCollection<Chat> Chats { get; } = new();
@@ -168,7 +169,7 @@ public partial class MainViewModel : ObservableObject
                        ?? Chats.FirstOrDefault();
     }
 
-    private void OnAuthStateChanged(object? sender, User? user)
+    private void OnAuthStateChanged(object? sender, user? user)
     {
         void Update()
         {
