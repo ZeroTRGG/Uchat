@@ -1,32 +1,23 @@
-using AeroChat.Datainfo;
-using AeroChat.Models;
+using server.Datainfo;
+using static AuthOptions;
+using System.Text;
 using System.ComponentModel.DataAnnotations;
 using Microsoft.EntityFrameworkCore;
+using System.Security.Claims;
+using System.IdentityModel.Tokens.Jwt;
+using Microsoft.IdentityModel.Tokens;
 
-
-namespace AeroChat.Services;
-
-/// <summary>
-/// In-memory mock implementation of <see cref="IAuthService"/> with pre-seeded demo users.
-/// </summary>
-public sealed class MockAuthService : IAuthService
+public sealed class AuthService
 {
-
-    public user? CurrentUser { get; private set; }
-
-    public bool IsAuthenticated => CurrentUser is not null;
-
-    public event EventHandler<user?>? AuthStateChanged;
-
 
     //блядский депенденси инжекшен есть 3:00
     private readonly ApplicationDbContext _context;
-    public MockAuthService(ApplicationDbContext context)
+    public AuthService(ApplicationDbContext context)
     {
         _context = context;
     }
 
-    public async Task<bool> LoginAsync(string mail, string password, CancellationToken cancellationToken = default)
+    public async Task<string?> LoginAsync(string mail, string password, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -35,13 +26,13 @@ public sealed class MockAuthService : IAuthService
 
         if (string.IsNullOrWhiteSpace(query))
         {
-            return false;
+            return null;
         }
 
         bool mail_check = await _context.users.AnyAsync(u => u.Email == query, cancellationToken);
         if (!mail_check)
         {
-            return false;
+            return null;
         }
 
 
@@ -50,7 +41,7 @@ public sealed class MockAuthService : IAuthService
 
         if (!BCrypt.Net.BCrypt.Verify(password, account.PasswordHash))
         {
-            return false;
+            return null;
         }
 
         var initials = query.Length >= 2 ? query[..2].ToUpperInvariant() : "US";
@@ -59,9 +50,15 @@ public sealed class MockAuthService : IAuthService
 
         await _context.SaveChangesAsync(cancellationToken);
 
-        AuthStateChanged?.Invoke(this, account);
-        return true;
-
+        var claims = new[] {new Claim("sub", account.Id.ToString()) };
+            var jwt = new JwtSecurityToken(
+            issuer: AuthOptions.ISSUER,
+            audience: AuthOptions.AUDIENCE,
+            claims: claims,
+            expires: DateTime.UtcNow.Add(TimeSpan.FromMinutes(15)),
+            signingCredentials: new SigningCredentials(AuthOptions.GetSymmetricSecurityKey(), SecurityAlgorithms.HmacSha256));
+            
+        return new JwtSecurityTokenHandler().WriteToken(jwt);
     }
 
     public async Task<bool> RegisterAsync(string displayName, string mail, string password, CancellationToken cancellationToken = default)
@@ -87,10 +84,6 @@ public sealed class MockAuthService : IAuthService
             return false;
         }
 
-        var initials = name.Length >= 2 ? name[..2].ToUpperInvariant() : "US";
-        var palette = new[] { "#4FA8E8", "#F07FB0", "#E8A93C", "#63C46B", "#8A7BE8", "#37BDB4" };
-        var color = palette[Math.Abs(name.GetHashCode()) % palette.Length];
-
         bool mail_check = await _context.users.AnyAsync(u => u.Email == mail);
         if (mail_check)
         {
@@ -102,8 +95,8 @@ public sealed class MockAuthService : IAuthService
 
         var new_user = new user
         {
-            Email = mail,
-            Name = name,
+            Email = query,
+            Username = name,
             PasswordHash = hashed_password,
             RegistredAt = localDate
         };
@@ -111,15 +104,16 @@ public sealed class MockAuthService : IAuthService
 
         _context.users.Add(new_user);
         await _context.SaveChangesAsync(cancellationToken);
-        return await LoginAsync(query, password, cancellationToken);
+        return true;
     }
+}
 
-    public Task LogoutAsync(CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
 
-        CurrentUser = null;
-        AuthStateChanged?.Invoke(this, null);
-        return Task.CompletedTask;
-    }
+public class AuthOptions
+{
+    public const string ISSUER = "UchatAuth"; // издатель токена
+    public const string AUDIENCE = "UchatApi"; // потребитель токена
+    const string KEY = "mysupersecret_secretsecretsecretkey!123";   // ключ для шифрации
+    public static SymmetricSecurityKey GetSymmetricSecurityKey() => 
+        new SymmetricSecurityKey(Encoding.UTF8.GetBytes(KEY));
 }

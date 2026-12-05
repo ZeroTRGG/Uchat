@@ -1,4 +1,4 @@
-using AeroChat.Datainfo;
+using server.Datainfo;
 using Microsoft.EntityFrameworkCore;
 
 
