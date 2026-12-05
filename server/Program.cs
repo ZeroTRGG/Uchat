@@ -81,7 +81,7 @@ app.MapPost("/auth/register",async( Reginfo request, AuthService authService, Ca
     var success = await authService.RegisterAsync(request.Name, request.Mail, request.Password,  cancellationToken);
 
     if (!success)
-        return Results.BadRequest(new { message = "unsuccesfull 500" });
+        return Results.BadRequest(new { message = "Registration failed." });
 
     return Results.Ok(new { message = "account created" });
 
@@ -92,7 +92,7 @@ app.MapPost("/auth/Login",async(logininfo request, AuthService authService, Canc
     var success = await authService.LoginAsync(request.Mail, request.Password,  cancellationToken);
 
     if (success is null)
-        return Results.BadRequest(new { message = "unsuccesfull 401" });
+        return Results.Unauthorized();
 
 
     return Results.Ok(new { success });
