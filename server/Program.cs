@@ -1,9 +1,16 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using System.Diagnostics;
 
+int Port = args_parse();
 
-var builder = WebApplication.CreateBuilder(args);
+Check_Daemon();
+
+var builder = WebApplication.CreateBuilder(args.Where(a => a != "--daemon").ToArray());
+builder.Logging.ClearProviders();
+
+builder.WebHost.ConfigureKestrel(options => options.ListenAnyIP(Port));
 
 builder.Services.AddAuthorization();
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -94,6 +101,61 @@ app.MapPost("/auth/Login",async(logininfo request, AuthService authService, Canc
 
 
 app.Run();
+
+void Check_Daemon()
+{
+    bool isDaemon = args.Contains("--daemon");
+    if (isDaemon == false)
+    {
+        string exePath = Environment.ProcessPath
+            ?? throw new InvalidOperationException("Usage: Cannot determine executable path.");
+
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = exePath,
+            WorkingDirectory = Environment.CurrentDirectory,
+            UseShellExecute = false
+        };
+        if (Path.GetFileNameWithoutExtension(exePath)
+            .Equals("dotnet", StringComparison.OrdinalIgnoreCase))
+        {
+            startInfo.ArgumentList.Add(Environment.GetCommandLineArgs()[0]);
+        }
+
+        startInfo.ArgumentList.Add(Port.ToString());
+        startInfo.ArgumentList.Add("--daemon");
+
+        var process = Process.Start(startInfo);
+        if (process is null)
+        {
+            Console.Error.WriteLine("Usage: Failed to start daemon process.");
+            Environment.Exit(1);
+        }
+
+        Console.WriteLine($"Daemon started. PID: {process.Id}");
+        Environment.Exit(0);
+    }
+}
+
+int args_parse()
+{
+    if (args.Length < 1)
+    {
+        Console.Error.WriteLine("Usage: No required port mentioned, the server cannot be aired");
+        Environment.Exit(1);
+    }
+    if (!int.TryParse(args[0], out int port))
+    {
+        Console.Error.WriteLine("Usage: Port Parameter is not a number");
+        Environment.Exit(1);
+    }
+    if (!(2500 <= port && port <= 65000))
+    {
+        Console.Error.WriteLine("Usage: Port is out of range");
+        Environment.Exit(1);
+    }
+    return port;
+}
 
 
 class Reginfo //пока тут будет потом перенесем
