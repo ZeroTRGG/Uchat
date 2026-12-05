@@ -6,12 +6,16 @@ using Microsoft.EntityFrameworkCore;
 using System.Security.Claims;
 using System.IdentityModel.Tokens.Jwt;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.AspNetCore.Identity;
 
 public sealed class AuthService
 {
+    private const int MinPasswordLength = 3;
+    private const int BcryptWorkFactor = 12;
+    private static readonly TimeSpan TokenLifetime = TimeSpan.FromMinutes(15);
 
-    //блядский депенденси инжекшен есть 3:00
     private readonly ApplicationDbContext _context;
+
     public AuthService(ApplicationDbContext context)
     {
         _context = context;
@@ -19,34 +23,25 @@ public sealed class AuthService
 
     public async Task<string?> LoginAsync(string mail, string password, CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
-
         var query = mail?.Trim().ToLower() ?? string.Empty;
         var pass = password ?? string.Empty;
+
+        cancellationToken.ThrowIfCancellationRequested();
 
         if (string.IsNullOrWhiteSpace(query))
         {
             return null;
         }
 
-        bool mail_check = await _context.users.AnyAsync(u => u.Email == query, cancellationToken);
-        if (!mail_check)
-        {
-            return null;
-        }
-
-
         var account = await _context.users
             .FirstOrDefaultAsync(u => u.Email == query, cancellationToken);
 
-        if (!BCrypt.Net.BCrypt.Verify(password, account.PasswordHash))
+        if (account is null || !BCrypt.Net.BCrypt.Verify(pass, account.PasswordHash))
         {
             return null;
         }
 
-        var initials = query.Length >= 2 ? query[..2].ToUpperInvariant() : "US";
-        var localdata = account.LastSeenAt = DateTime.Now;
-        account.LastSeenAt = localdata;
+        account.LastSeenAt = DateTime.Now;
 
         await _context.SaveChangesAsync(cancellationToken);
 
@@ -55,7 +50,7 @@ public sealed class AuthService
             issuer: AuthOptions.ISSUER,
             audience: AuthOptions.AUDIENCE,
             claims: claims,
-            expires: DateTime.UtcNow.Add(TimeSpan.FromMinutes(15)),
+            expires: DateTime.UtcNow.Add(TokenLifetime),
             signingCredentials: new SigningCredentials(AuthOptions.GetSymmetricSecurityKey(), SecurityAlgorithms.HmacSha256));
             
         return new JwtSecurityTokenHandler().WriteToken(jwt);
@@ -73,24 +68,31 @@ public sealed class AuthService
         {
             return false;
         }
-        if (pass.Length < 3)
+        if (pass.Length < MinPasswordLength)
         {
             return false;
         }
-        var check_email_correct = new EmailAddressAttribute();
+        var checkEmailCorrect = new EmailAddressAttribute();
 
-        if (!check_email_correct.IsValid(mail))
-        {
-            return false;
-        }
-
-        bool mail_check = await _context.users.AnyAsync(u => u.Email == mail);
-        if (mail_check)
+        if (!checkEmailCorrect.IsValid(query))
         {
             return false;
         }
 
-        string hashed_password = BCrypt.Net.BCrypt.HashPassword(password, workFactor: 12);
+        bool nicknameCheck = await _context.users.AnyAsync(u => u.Username == name);
+        if (nicknameCheck)
+        {
+            return false;
+        }
+
+
+        bool mailCheck = await _context.users.AnyAsync(u => u.Email == query);
+        if (mailCheck)
+        {
+            return false;
+        }
+
+        string hashed_password = BCrypt.Net.BCrypt.HashPassword(password, workFactor: BcryptWorkFactor);
         DateTime localDate = DateTime.Now;
 
         var new_user = new user
