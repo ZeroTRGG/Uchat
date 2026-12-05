@@ -1,0 +1,46 @@
+name: .net uchat_checker
+
+on:
+  push:
+    branches: [ "back-end_Andrey" ]
+  pull_request:
+    branches: [ "back-end_Andrey" ]
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restore dependencies
+        run: |
+          dotnet restore client/AeroChat.csproj
+          dotnet restore server/server.csproj
+          dotnet restore tests/unit/AeroChat.Tests/AeroChat.Tests.csproj
+          dotnet restore tests/integration/AeroChat.Tests/AeroChat.Tests.csproj
+
+      - name: Format
+        run: |
+          dotnet format client/AeroChat.csproj --no-restore
+          dotnet format server/server.csproj --no-restore
+          dotnet format tests/unit/AeroChat.Tests/AeroChat.Tests.csproj --no-restore
+          dotnet format tests/integration/AeroChat.Tests/AeroChat.Tests.csproj --no-restore
+
+      - name: Build
+        run: |
+          dotnet build client/AeroChat.csproj --no-restore
+          dotnet build server/server.csproj --no-restore
+
+      - name: Run unit tests
+        run: dotnet test tests/unit/AeroChat.Tests/AeroChat.Tests.csproj --no-restore
+
+      - name: Run integration tests
+        run: |
+          dotnet run --project server/server.csproj --no-build --no-launch-profile -- --urls http://localhost:5193 &
+          curl --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 --max-time 2 --output /dev/null http://localhost:5193/hello
+          dotnet test tests/integration/AeroChat.Tests/AeroChat.Tests.csproj --no-restore
