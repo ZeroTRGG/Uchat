@@ -62,11 +62,6 @@ public partial class MainWindow : Window
                 await _viewModel.AuthService.LoginAsync("alex.chen@aero.chat", "password");
                 _viewModel.ShowCallsCommand.Execute(null);
             }
-            else if (scenario == "call-active")
-            {
-                await _viewModel.AuthService.LoginAsync("alex.chen@aero.chat", "password");
-                await _viewModel.StartCallCommand.ExecuteAsync(null);
-            }
         }
 
         await Task.Delay(1000);
@@ -220,17 +215,4 @@ public partial class MainWindow : Window
             : WindowState.Maximized;
     }
 
-    private void OnMessageKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key != Key.Enter)
-        {
-            return;
-        }
-
-        if (_viewModel?.SendMessageCommand.CanExecute(null) == true)
-        {
-            _viewModel.SendMessageCommand.Execute(null);
-            e.Handled = true;
-        }
-    }
 }

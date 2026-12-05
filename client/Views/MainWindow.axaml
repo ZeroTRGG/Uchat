@@ -857,7 +857,7 @@
                            Watermark="Type a message…"
                            Text="{Binding MessageText, Mode=TwoWay}"
                            AcceptsReturn="False"
-                           KeyDown="OnMessageKeyDown" />
+                           />
 
                   <Button Grid.Column="1"
                           Classes="jelly glass"
@@ -966,7 +966,7 @@
                                 HorizontalScrollBarVisibility="Disabled">
                     <ItemsControl ItemsSource="{Binding CallHistory}">
                       <ItemsControl.ItemTemplate>
-                        <DataTemplate DataType="models:CallHistoryItem">
+                        <DataTemplate>
                           <Border CornerRadius="12"
                                   Background="#F0F8FF"
                                   BorderBrush="{StaticResource GlassBorderBrush}"
