@@ -19,7 +19,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\AeroChat\AeroChat.csproj" />
+    <ProjectReference Include="../../../server/server.csproj" />
   </ItemGroup>
 
 </Project>
