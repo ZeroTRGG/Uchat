@@ -1,7 +1,6 @@
 using AeroChat.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Xunit.Sdk;
 
 namespace AeroChat.ViewModels;
 
@@ -17,8 +16,6 @@ public partial class LoginViewModel : ObservableObject
     public LoginViewModel(IAuthService authService)
     {
         _authService = authService;
-        _serverHost = _authService.ServerHost;
-        _serverPort = _authService.ServerPort.ToString();
     }
 
     [ObservableProperty]
@@ -27,12 +24,6 @@ public partial class LoginViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(TogglePromptText))]
     [NotifyPropertyChangedFor(nameof(ToggleActionText))]
     private bool _isRegisterMode;
-
-    [ObservableProperty]
-    private string _serverHost;
-
-    [ObservableProperty]
-    private string _serverPort;
 
     [ObservableProperty]
     private string _displayName = "Alex Chen";
@@ -70,23 +61,6 @@ public partial class LoginViewModel : ObservableObject
         new DemoUserProfile("Guest Explorer", "guest@aero.chat", "GE", "#63C46B")
     };
 
-    private bool TryApplyServerAddress()
-    {
-        if (string.IsNullOrWhiteSpace(ServerHost))
-        {
-            ErrorMessage = "Please enter a server IP or host.";
-            return false;
-        }
-
-        if (!int.TryParse(ServerPort, out int port) || port is < 2500 or > 65000)
-        {
-            ErrorMessage = "Port must be a number between 2500 and 65000.";
-            return false;
-        }
-
-        _authService.SetServer(ServerHost, port);
-        return true;
-    }
 
     [RelayCommand]
     private void ToggleMode()
@@ -133,11 +107,6 @@ public partial class LoginViewModel : ObservableObject
     {
         ErrorMessage = null;
         
-        if (TryApplyServerAddress() == false)
-        {
-            return;
-        }
-        
         if (string.IsNullOrWhiteSpace(UsernameOrEmail))
         {
             ErrorMessage = "Please enter your email address.";
@@ -167,11 +136,6 @@ public partial class LoginViewModel : ObservableObject
     private async Task RegisterAsync()
     {
         ErrorMessage = null;
-
-        if (!TryApplyServerAddress())
-        {
-            return;
-        }
 
         if (string.IsNullOrWhiteSpace(DisplayName))
         {

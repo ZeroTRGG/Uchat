@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using AeroChat.Shared;
 namespace AeroChat.Services;
 
 public class ApiAuthService : IAuthService
@@ -12,28 +13,22 @@ public class ApiAuthService : IAuthService
 
     private string? _accessToken;
 
-    public ApiAuthService(string host = "127.0.0.1", int port = 5050)
+    private readonly string _baseUrl;
+
+    public ApiAuthService(string host = NetworkDefaults.DefaultHost, int port = NetworkDefaults.DefaultPort)
     {
-        SetServer(host, port);
+        
+        var cleanHost = string.IsNullOrWhiteSpace(host) ? NetworkDefaults.DefaultHost : host.Trim();
+        _baseUrl = $"http://{cleanHost}:{port}";
     }
+
+    private string BuildUrl(string endpoint) => $"{_baseUrl}/{endpoint}";
 
     public UserProfile? CurrentUser { get; private set; }
 
     public bool IsAuthenticated => CurrentUser is not null;
 
-    public string ServerHost { get; private set; } = "127.0.0.1";
-
-    public int ServerPort { get; private set; } = 5050;
-
     public event EventHandler<UserProfile?>? AuthStateChanged;
-
-    public void SetServer(string host, int port)
-    {
-        ServerHost = string.IsNullOrWhiteSpace(host) ? "127.0.0.1" : host.Trim();
-        ServerPort = port;
-    }
-
-    private string BuildUrl(string endpoint) => $"http://{ServerHost}:{ServerPort}/{endpoint}";
 
     public async Task<bool> RegisterAsync(string username, string email, string password, CancellationToken cancellationToken = default)
     {
