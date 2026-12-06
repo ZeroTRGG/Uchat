@@ -1,0 +1,144 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using Microsoft.AspNetCore.SignalR.Client;
+
+namespace AeroChat.Services;
+
+public sealed class ChatConnection : IAsyncDisposable
+{
+    private const int VersionOverlap = 50;
+
+    private readonly HttpClient _http;
+    private readonly HubConnection _hub;
+    private string? _token;
+    private long _lastVersion;
+    private long? _syncFrom;
+
+    public event Action<MessageDto>? MessageChanged;
+    public event Action<ChatDto>? ChatCreated;
+    public event Action<bool>? OnlineChanged;
+
+    public ChatConnection(string serverAddress)
+    {
+        var address = new Uri(serverAddress);
+        _http = new HttpClient { BaseAddress = address };
+        _hub = new HubConnectionBuilder()
+            .WithUrl(new Uri(address, "hubs/chat"), options =>
+                options.AccessTokenProvider = () => Task.FromResult(_token))
+            .WithAutomaticReconnect(new RetryForever())
+            .Build();
+
+        _hub.On<MessageDto>("MessageChanged", Apply);
+        _hub.On<ChatDto>("ChatCreated", chat => ChatCreated?.Invoke(chat));
+        _hub.Reconnecting += _ =>
+        {
+            _syncFrom ??= Interlocked.Read(ref _lastVersion);
+            OnlineChanged?.Invoke(false);
+            return Task.CompletedTask;
+        };
+        _hub.Reconnected += async _ =>
+        {
+            await LoadMissedAsync();
+            OnlineChanged?.Invoke(true);
+        };
+    }
+
+    public async Task<UserDto> ConnectAsync(string token)
+    {
+        _token = token;
+        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        Interlocked.Exchange(ref _lastVersion, 0);
+        _syncFrom = null;
+
+        await _hub.StartAsync();
+        return await _http.GetFromJsonAsync<UserDto>("users/me")
+            ?? throw new InvalidOperationException("The server did not return the user.");
+    }
+
+    public async Task DisconnectAsync()
+    {
+        await _hub.StopAsync();
+        _token = null;
+        _http.DefaultRequestHeaders.Authorization = null;
+    }
+
+    public async Task<List<ChatDto>> GetChatsAsync() =>
+        await _http.GetFromJsonAsync<List<ChatDto>>("chats") ?? [];
+
+    public async Task<ChatDto> CreateChatAsync(string username)
+    {
+        using var response = await _http.PostAsJsonAsync("chats", new CreateChatRequest(null, [username]));
+        if (!response.IsSuccessStatusCode)
+        {
+            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+            throw new InvalidOperationException(error?.Message ?? "Could not create the chat.");
+        }
+
+        return await response.Content.ReadFromJsonAsync<ChatDto>()
+            ?? throw new InvalidOperationException("Could not create the chat.");
+    }
+
+    public async Task<List<MessageDto>> GetHistoryAsync(int chatId, int? before = null)
+    {
+        var url = $"chats/{chatId}/messages?limit=50" + (before is null ? "" : $"&before={before}");
+        var page = await _http.GetFromJsonAsync<List<MessageDto>>(url) ?? [];
+        foreach (var message in page)
+        {
+            RememberVersion(message.Version);
+        }
+        return page;
+    }
+
+    public Task SendAsync(int chatId, string body) => _hub.InvokeAsync("SendMessage", chatId, body);
+
+    public Task EditAsync(int messageId, string body) => _hub.InvokeAsync("EditMessage", messageId, body);
+
+    public Task DeleteAsync(int messageId) => _hub.InvokeAsync("DeleteMessage", messageId);
+
+    public async ValueTask DisposeAsync()
+    {
+        await _hub.DisposeAsync().ConfigureAwait(false);
+        _http.Dispose();
+    }
+
+    private async Task LoadMissedAsync()
+    {
+        var after = Math.Max(0, (_syncFrom ?? 0) - VersionOverlap);
+        List<MessageDto> changes;
+        do
+        {
+            changes = await _hub.InvokeAsync<List<MessageDto>>("GetChanges", after);
+            foreach (var message in changes)
+            {
+                Apply(message);
+                after = message.Version;
+            }
+        }
+        while (changes.Count > 0);
+
+        _syncFrom = null;
+    }
+
+    private void Apply(MessageDto message)
+    {
+        RememberVersion(message.Version);
+        MessageChanged?.Invoke(message);
+    }
+
+    private void RememberVersion(long version)
+    {
+        long current;
+        while (version > (current = Interlocked.Read(ref _lastVersion))
+               && Interlocked.CompareExchange(ref _lastVersion, version, current) != current)
+        {
+        }
+    }
+
+    private sealed record ErrorResponse(string? Message);
+
+    private sealed class RetryForever : IRetryPolicy
+    {
+        public TimeSpan? NextRetryDelay(RetryContext retryContext) =>
+            TimeSpan.FromSeconds(Math.Min(retryContext.PreviousRetryCount, 5));
+    }
+}

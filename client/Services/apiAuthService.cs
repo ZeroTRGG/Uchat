@@ -24,6 +24,8 @@ public class ApiAuthService : IAuthService
 
     private string? _accessToken;
 
+    public string? AccessToken => _accessToken;
+
     public event EventHandler<UserProfile?>? AuthStateChanged;
 
     public async Task<bool>  RegisterAsync(string username, string email, string password, CancellationToken cancellationToken = default)
@@ -40,9 +42,9 @@ public class ApiAuthService : IAuthService
         if (response.IsSuccessStatusCode)
         {
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+            _accessToken = json.RootElement.GetProperty("success").GetString();
             CurrentUser = new UserProfile { Email = email };
             AuthStateChanged?.Invoke(this, CurrentUser);
-            _accessToken = json.RootElement.GetProperty("success").GetString();
         }
         return response.IsSuccessStatusCode;  
     }
