@@ -376,6 +376,34 @@
           </Border>
 
           <!-- Fields -->
+           <!-- Server IP & Port -->
+            <Grid ColumnDefinitions="*,10,100">
+              <StackPanel Grid.Column="0" Spacing="5">
+                <TextBlock Text="Server IP / Host"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBox Text="{Binding ServerHost, Mode=TwoWay}"
+                         Watermark="127.0.0.1"
+                         Height="36"
+                         CornerRadius="8"
+                         BorderBrush="{StaticResource GlassBorderBrush}"
+                         Background="#F7FBFF" />
+              </StackPanel>
+
+              <StackPanel Grid.Column="2" Spacing="5">
+                <TextBlock Text="Port"
+                           FontSize="11"
+                           FontWeight="SemiBold"
+                           Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBox Text="{Binding ServerPort, Mode=TwoWay}"
+                         Watermark="5050"
+                         Height="36"
+                         CornerRadius="8"
+                         BorderBrush="{StaticResource GlassBorderBrush}"
+                         Background="#F7FBFF" />
+              </StackPanel>
+            </Grid>
           <StackPanel Spacing="12">
 
             <!-- Display Name (Register Mode Only) -->

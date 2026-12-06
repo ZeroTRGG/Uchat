@@ -7,6 +7,12 @@ public interface IAuthService
 
     bool IsAuthenticated { get; }
 
+    string ServerHost { get; }
+
+    int ServerPort { get; }
+
+    void SetServer(string host, int port);
+
     event EventHandler<UserProfile?>? AuthStateChanged;
 
     Task<bool> LoginAsync(string usernameOrEmail, string password, CancellationToken cancellationToken = default);

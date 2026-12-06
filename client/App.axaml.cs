@@ -20,11 +20,10 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
 
-            var authService = new ApiAuthService("http://localhost:5193/");
+            var (host, port) = ParseServerArgs(desktop.Args);
+
+            var authService = new ApiAuthService(host, port);
             var viewModel = new MainViewModel(authService);
-
-
-
             
             desktop.MainWindow = new MainWindow
             {
@@ -32,7 +31,42 @@ public partial class App : Application
             };
         }
 
-
         base.OnFrameworkInitializationCompleted();
+    }
+    private static (string Host, int Port) ParseServerArgs(string[]? args)
+    {
+        string host = "127.0.0.1";
+        int port = 5050;
+
+        if (args is null || args.Length == 0)
+        {
+            return (host, port);
+        }
+
+        if (args.Length >= 2)
+        {
+            if (!string.IsNullOrWhiteSpace(args[0]))
+            {
+                host = args[0].Trim();
+            }
+
+            if (int.TryParse(args[1], out int parsedPort) && parsedPort is >= 2500 and <= 65000)
+            {
+                port = parsedPort;
+            }
+
+            return (host, port);
+        }
+
+        if (int.TryParse(args[0], out int singlePort) && singlePort is >= 2500 and <= 65000)
+        {
+            port = singlePort;
+        }
+        else if (!string.IsNullOrWhiteSpace(args[0]))
+        {
+            host = args[0].Trim();
+        }
+
+        return (host, port);
     }
 }
