@@ -4,6 +4,7 @@ using Microsoft.OpenApi;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
+using AeroChat.Shared;
 
 /* This is the important CAMEL, he is important and that's it
  _______\\__
@@ -199,17 +200,17 @@ int ArgsParse()
         Console.Error.WriteLine("Usage: No required port mentioned, the server cannot be aired");
         Environment.Exit(1);
     }
-    if (!int.TryParse(args[0], out int port))
+    if (!int.TryParse(args[0], out int parsedport))
     {
         Console.Error.WriteLine("Usage: Port Parameter is not a number");
         Environment.Exit(1);
     }
-    if (!(2500 <= port && port <= 65000))
+    if (!NetworkDefaults.IsValidPort(parsedport))
     {
         Console.Error.WriteLine("Usage: Port is out of range");
         Environment.Exit(1);
     }
-    return port;
+    return parsedport;
 }
 
 

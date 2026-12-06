@@ -5,8 +5,10 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Microsoft.EntityFrameworkCore;
+using AeroChat.Shared;
 
 namespace AeroChat;
+
 
 public partial class App : Application
 {
@@ -14,6 +16,7 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
     }
+
 
     public override void OnFrameworkInitializationCompleted()
     {
@@ -30,13 +33,14 @@ public partial class App : Application
                 DataContext = viewModel
             };
         }
-
         base.OnFrameworkInitializationCompleted();
     }
+
+
     private static (string Host, int Port) ParseServerArgs(string[]? args)
     {
-        string host = "127.0.0.1";
-        int port = 5050;
+        string host = NetworkDefaults.DefaultHost;
+        int port = NetworkDefaults.DefaultPort;
 
         if (args is null || args.Length == 0)
         {
@@ -50,7 +54,7 @@ public partial class App : Application
                 host = args[0].Trim();
             }
 
-            if (int.TryParse(args[1], out int parsedPort) && parsedPort is >= 2500 and <= 65000)
+            if (int.TryParse(args[1], out int parsedPort) && NetworkDefaults.IsValidPort(parsedPort))
             {
                 port = parsedPort;
             }
@@ -58,7 +62,7 @@ public partial class App : Application
             return (host, port);
         }
 
-        if (int.TryParse(args[0], out int singlePort) && singlePort is >= 2500 and <= 65000)
+        if (int.TryParse(args[0], out int singlePort) && NetworkDefaults.IsValidPort(singlePort))
         {
             port = singlePort;
         }
