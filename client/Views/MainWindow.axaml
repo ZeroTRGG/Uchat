@@ -128,10 +128,12 @@
             </Border>
 
             <StackPanel Margin="14,9,14,8" Spacing="2">
+              <TextBlock Classes="bubbleTime" FontWeight="SemiBold" Text="{Binding SenderName}" IsVisible="{Binding !IsOutgoing}" />
               <TextBlock Classes="bubbleText" Text="{Binding Body}" />
               <StackPanel Orientation="Horizontal"
                           Spacing="4"
                           HorizontalAlignment="Right">
+                <TextBlock Classes="bubbleTime" Text="edited" IsVisible="{Binding IsEdited}" />
                 <TextBlock Classes="bubbleTime" Text="{Binding Timestamp}" />
                 <PathIcon Classes="readMark"
                           Data="{StaticResource IconCheckDouble}"

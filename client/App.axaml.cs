@@ -20,8 +20,15 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
 
-            var authService = new ApiAuthService("http://localhost:5193/");
-            var viewModel = new MainViewModel(authService);
+            var serverAddress = desktop.Args is [var ip, var port]
+                ? $"http://{ip}:{port}/"
+                : "http://localhost:5193/";
+
+            var authService = new ApiAuthService(serverAddress);
+            var chatConnection = new ChatConnection(serverAddress);
+            var viewModel = new MainViewModel(authService, chatConnection);
+
+            desktop.Exit += (_, _) => chatConnection.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
 
 
 

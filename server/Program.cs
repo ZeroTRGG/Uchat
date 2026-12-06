@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
+using server.Chats;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -25,6 +27,19 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
             ValidateIssuerSigningKey = true,
          };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var token = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                {
+                    context.Token = token;
+                }
+                return Task.CompletedTask;
+            }
+        };
 });
 
 
@@ -48,9 +63,16 @@ builder.Services.AddSwaggerGen(options => //ХУЙНЯ С JWT METANIT.COM
 
 builder.Services.AddDbContext<ApplicationDbContext>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<ChatService>();
+builder.Services.AddSignalR();
 
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
+}
 
 
 if (app.Environment.IsDevelopment())
@@ -92,6 +114,8 @@ app.MapPost("/auth/Login",async(logininfo request, AuthService authService, Canc
 });
 
 
+
+app.MapChatEndpoints();
 
 app.Run();
 
