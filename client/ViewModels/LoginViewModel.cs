@@ -1,7 +1,6 @@
 using AeroChat.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Xunit.Sdk;
 
 namespace AeroChat.ViewModels;
 
@@ -62,6 +61,7 @@ public partial class LoginViewModel : ObservableObject
         new DemoUserProfile("Guest Explorer", "guest@aero.chat", "GE", "#63C46B")
     };
 
+
     [RelayCommand]
     private void ToggleMode()
     {
@@ -106,7 +106,7 @@ public partial class LoginViewModel : ObservableObject
     private async Task LoginAsync()
     {
         ErrorMessage = null;
-
+        
         if (string.IsNullOrWhiteSpace(UsernameOrEmail))
         {
             ErrorMessage = "Please enter your email address.";
@@ -170,6 +170,13 @@ public partial class LoginViewModel : ObservableObject
             if (!success)
             {
                 ErrorMessage = "Could not create account. Please check your inputs.";
+                return;
+            }
+            var loggedIn = await _authService.LoginAsync(UsernameOrEmail, Password);
+            if (!loggedIn)
+            {
+                IsRegisterMode = false;
+                ErrorMessage = "Account created! Please sign in.";
             }
         }
         finally
