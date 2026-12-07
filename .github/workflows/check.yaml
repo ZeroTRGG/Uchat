@@ -2,9 +2,9 @@ name: .net uchat_checker
 
 on:
   push:
-    branches: [ "back-end_Andrey" ]
+    branches: [ "back-end_Andrey", "feat/daemon-port" ]
   pull_request:
-    branches: [ "back-end_Andrey" ]
+    branches: [ "back-end_Andrey", "feat/daemon-port" ]
 
 jobs:
   lint:
@@ -41,6 +41,6 @@ jobs:
 
       - name: Run integration tests
         run: |
-          dotnet run --project server/server.csproj --no-build --no-launch-profile -- --urls http://localhost:5193 &
+          dotnet run --project server/server.csproj --no-build --no-launch-profile -- 5193 --daemon &
           curl --silent --show-error --retry 10 --retry-connrefused --retry-delay 1 --max-time 2 --output /dev/null http://localhost:5193/hello
           dotnet test tests/integration/AeroChat.Tests/AeroChat.Tests.csproj --no-restore
