@@ -1,6 +1,8 @@
 using System.Net.Http.Json;
 using System.Net.Http.Headers;
 using System.Text.Json;
+using System.Net;
+using System.Net.Sockets;
 using AeroChat.Shared;
 namespace AeroChat.Services;
 
@@ -17,8 +19,12 @@ public class ApiAuthService : IAuthService
 
     public ApiAuthService(string host = NetworkDefaults.DefaultHost, int port = NetworkDefaults.DefaultPort)
     {
-        
         var cleanHost = string.IsNullOrWhiteSpace(host) ? NetworkDefaults.DefaultHost : host.Trim();
+        if (IPAddress.TryParse(cleanHost, out var ip) && ip.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            cleanHost = $"[{ip}]";
+        }
+
         _baseUrl = $"http://{cleanHost}:{port}";
     }
 
