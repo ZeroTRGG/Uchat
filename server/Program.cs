@@ -195,22 +195,29 @@ void CheckDaemon()
 
 int ArgsParse()
 {
-    if (args.Length < 1)
+    var cliArgs = args.Where(a => a != "--daemon").ToArray();
+
+    if (cliArgs.Length != 1)
     {
-        Console.Error.WriteLine("Usage: No required port mentioned, the server cannot be aired");
+        Console.Error.WriteLine("Usage: uchat_server <port>");
         Environment.Exit(1);
     }
-    if (!int.TryParse(args[0], out int parsedport))
+
+    if (!int.TryParse(cliArgs[0], out int parsedPort))
     {
-        Console.Error.WriteLine("Usage: Port Parameter is not a number");
+        Console.Error.WriteLine("Error: Port must be a number.");
+        Console.Error.WriteLine("Usage: uchat_server <port>");
         Environment.Exit(1);
     }
-    if (!NetworkDefaults.IsValidPort(parsedport))
+
+    if (!NetworkDefaults.IsValidPort(parsedPort))
     {
-        Console.Error.WriteLine("Usage: Port is out of range");
+        Console.Error.WriteLine($"Error: Port must be between {NetworkDefaults.MinPort} and {NetworkDefaults.MaxPort}.");
+        Console.Error.WriteLine("Usage: uchat_server <port>");
         Environment.Exit(1);
     }
-    return parsedport;
+
+    return parsedPort;
 }
 
 
