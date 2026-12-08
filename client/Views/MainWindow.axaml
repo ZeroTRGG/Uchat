@@ -798,6 +798,19 @@
                                    VerticalAlignment="Center" />
                       </StackPanel>
                     </Button>
+
+                    <Button Classes="jelly glass"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Height="32"
+                            Padding="8,0"
+                            IsVisible="{Binding SelectedChat.IsGroup, FallbackValue=False}"
+                            Command="{Binding LeaveChatCommand}">
+                      <TextBlock Text="Leave Group"
+                                 FontSize="12"
+                                 Foreground="#D9534F"
+                                 VerticalAlignment="Center" />
+                    </Button>
                   </StackPanel>
                 </Border>
 
@@ -820,12 +833,16 @@
                                  FontSize="16"
                                  FontWeight="Bold"
                                  Foreground="{StaticResource TextPrimaryBrush}" />
-                      <TextBlock Text="Enter contact name to start chatting:"
+                      <TextBlock Text="Enter a username, or several separated by commas for a group:"
                                  FontSize="12"
                                  Foreground="{StaticResource TextSecondaryBrush}"
                                  TextWrapping="Wrap" />
+                      <TextBox Text="{Binding NewGroupTitle, Mode=TwoWay}"
+                               Watermark="Group name (optional)"
+                               CornerRadius="8"
+                               Height="36" />
                       <TextBox Text="{Binding NewChatName, Mode=TwoWay}"
-                               Watermark="e.g. Robin Banks"
+                               Watermark="e.g. bob, carol"
                                CornerRadius="8"
                                Height="36" />
                       <Grid ColumnDefinitions="*,8,*">
