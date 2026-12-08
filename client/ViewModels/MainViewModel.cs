@@ -34,6 +34,8 @@ public partial class MainViewModel : ObservableObject
         _chatConnection = chatConnection;
         _chatConnection.MessageChanged += message => Dispatcher.UIThread.Post(() => ApplyMessage(message, isLive: true));
         _chatConnection.ChatCreated += chat => Dispatcher.UIThread.Post(() => AddChat(chat));
+        _chatConnection.ChatUpdated += chat => Dispatcher.UIThread.Post(() => AddChat(chat));
+        _chatConnection.ChatRemoved += chatId => Dispatcher.UIThread.Post(() => RemoveChat(chatId));
         _chatConnection.OnlineChanged += online => Dispatcher.UIThread.Post(() =>
             ShowToast(online ? "Connected again." : "Connection lost. Reconnecting…"));
 
@@ -116,6 +118,9 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private string _newChatName = string.Empty;
+
+    [ObservableProperty]
+    private string _newGroupTitle = string.Empty;
 
     public bool IsChatsTab => ActiveTab == NavigationTab.Chats;
     public bool IsCallsTab => ActiveTab == NavigationTab.Calls;
@@ -265,6 +270,7 @@ public partial class MainViewModel : ObservableObject
     private void OpenNewChatDialog()
     {
         NewChatName = string.Empty;
+        NewGroupTitle = string.Empty;
         IsNewChatDialogOpen = true;
     }
 
@@ -277,15 +283,21 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task CreateNewChatAsync()
     {
-        var username = NewChatName.Trim();
-        if (username.Length == 0)
+        var names = NewChatName
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
+        if (names.Count == 0)
         {
             return;
         }
 
+        var title = NewGroupTitle.Trim();
         try
         {
-            var chat = AddChat(await _chatConnection.CreateChatAsync(username));
+            var dto = names.Count == 1 && title.Length == 0
+                ? await _chatConnection.CreateChatAsync(names[0])
+                : await _chatConnection.CreateGroupAsync(title.Length > 0 ? title : string.Join(", ", names), names);
+            var chat = AddChat(dto);
             IsNewChatDialogOpen = false;
             SelectedChat = chat;
         }
@@ -293,6 +305,43 @@ public partial class MainViewModel : ObservableObject
         {
             ShowToast(e.Message);
         }
+    }
+
+    [RelayCommand]
+    private async Task LeaveChatAsync()
+    {
+        if (SelectedChat is not { IsGroup: true } chat)
+        {
+            return;
+        }
+
+        try
+        {
+            await _chatConnection.LeaveAsync(int.Parse(chat.Id));
+            IsChatSettingsOpen = false;
+            RemoveChat(int.Parse(chat.Id));
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException)
+        {
+            ShowToast(e.Message);
+        }
+    }
+
+    private void RemoveChat(int chatId)
+    {
+        var chat = Chats.FirstOrDefault(c => c.Id == chatId.ToString());
+        if (chat is null)
+        {
+            return;
+        }
+
+        _loadedChats.Remove(chat.Id);
+        Chats.Remove(chat);
+        if (SelectedChat == chat)
+        {
+            SelectedChat = null;
+        }
+        ApplyFilter();
     }
 
     [RelayCommand]
@@ -410,6 +459,7 @@ public partial class MainViewModel : ObservableObject
         {
             Id = id,
             DisplayName = name,
+            IsGroup = dto.Title is not null,
             AvatarInitials = name.Length >= 2 ? name[..2].ToUpperInvariant() : name.ToUpperInvariant(),
             AvatarColor = AvatarColors[dto.Id % AvatarColors.Length]
         };

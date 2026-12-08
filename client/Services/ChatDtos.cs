@@ -9,3 +9,5 @@ public record MessageDto(
     DateTimeOffset SentAt, DateTimeOffset? EditedAt, bool IsDeleted, long Version);
 
 public record CreateChatRequest(string? Title, List<string> Usernames);
+
+public record AddMembersRequest(List<string> Usernames);

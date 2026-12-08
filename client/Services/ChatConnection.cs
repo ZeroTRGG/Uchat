@@ -16,6 +16,8 @@ public sealed class ChatConnection : IAsyncDisposable
 
     public event Action<MessageDto>? MessageChanged;
     public event Action<ChatDto>? ChatCreated;
+    public event Action<ChatDto>? ChatUpdated;
+    public event Action<int>? ChatRemoved;
     public event Action<bool>? OnlineChanged;
 
     public ChatConnection(string serverAddress)
@@ -30,6 +32,8 @@ public sealed class ChatConnection : IAsyncDisposable
 
         _hub.On<MessageDto>("MessageChanged", Apply);
         _hub.On<ChatDto>("ChatCreated", chat => ChatCreated?.Invoke(chat));
+        _hub.On<ChatDto>("ChatUpdated", chat => ChatUpdated?.Invoke(chat));
+        _hub.On<int>("ChatRemoved", chatId => ChatRemoved?.Invoke(chatId));
         _hub.Reconnecting += _ =>
         {
             _syncFrom ??= Interlocked.Read(ref _lastVersion);
@@ -65,17 +69,36 @@ public sealed class ChatConnection : IAsyncDisposable
     public async Task<List<ChatDto>> GetChatsAsync() =>
         await _http.GetFromJsonAsync<List<ChatDto>>("chats") ?? [];
 
-    public async Task<ChatDto> CreateChatAsync(string username)
+    public Task<ChatDto> CreateChatAsync(string username) =>
+        PostChatAsync("chats", new CreateChatRequest(null, [username]));
+
+    public Task<ChatDto> CreateGroupAsync(string title, List<string> usernames) =>
+        PostChatAsync("chats", new CreateChatRequest(title, usernames));
+
+    public Task<ChatDto> AddMembersAsync(int chatId, List<string> usernames) =>
+        PostChatAsync($"chats/{chatId}/members", new AddMembersRequest(usernames));
+
+    public async Task LeaveAsync(int chatId)
     {
-        using var response = await _http.PostAsJsonAsync("chats", new CreateChatRequest(null, [username]));
+        using var response = await _http.DeleteAsync($"chats/{chatId}/members/me");
+        await ThrowIfFailedAsync(response);
+    }
+
+    private async Task<ChatDto> PostChatAsync<T>(string url, T request)
+    {
+        using var response = await _http.PostAsJsonAsync(url, request);
+        await ThrowIfFailedAsync(response);
+        return await response.Content.ReadFromJsonAsync<ChatDto>()
+            ?? throw new InvalidOperationException("The server returned no chat.");
+    }
+
+    private static async Task ThrowIfFailedAsync(HttpResponseMessage response)
+    {
         if (!response.IsSuccessStatusCode)
         {
             var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
-            throw new InvalidOperationException(error?.Message ?? "Could not create the chat.");
+            throw new InvalidOperationException(error?.Message ?? "The request failed.");
         }
-
-        return await response.Content.ReadFromJsonAsync<ChatDto>()
-            ?? throw new InvalidOperationException("Could not create the chat.");
     }
 
     public async Task<List<MessageDto>> GetHistoryAsync(int chatId, int? before = null)

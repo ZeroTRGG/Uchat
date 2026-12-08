@@ -13,8 +13,12 @@ public record MessageDto(
 
 public record CreateChatRequest(string? Title, List<string> Usernames);
 
+public record AddMembersRequest(List<string> Usernames);
+
 public interface IChatClient
 {
     Task MessageChanged(MessageDto message);
     Task ChatCreated(ChatDto chat);
+    Task ChatUpdated(ChatDto chat);
+    Task ChatRemoved(int ChatId);
 }

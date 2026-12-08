@@ -48,6 +48,41 @@ public static class ChatEndpoints
             }
         });
 
+        group.MapPost("{chatId:int}/members", async (int chatId, AddMembersRequest requst,
+            ClaimsPrincipal user, ChatService chats, IHubContext<ChatHub, IChatClient> hub) =>
+        {
+            try
+            {
+                var (chat, added) = await chats.AddMemberAsync(GetUserId(user), chatId, requst.Usernames);
+                var existing = chat.Members.Select(m => m.Id.ToString()).Except(added).ToList();
+                await hub.Clients.Users(added).ChatCreated(chat);
+                await hub.Clients.Users(existing).ChatUpdated(chat);
+                return Results.Ok(chat);
+            }
+            catch (ChatException e)
+            {
+                return Results.BadRequest(new {message = e.Message});
+            }
+        });
+
+        group.MapDelete("{chatId:int}/members/me", async (int chatId, ClaimsPrincipal user, 
+        ChatService chats, IHubContext<ChatHub, IChatClient> hub) =>
+        {
+            try
+            {
+                var userId = GetUserId(user);
+                var chat = await chats.LeaveAsync(userId, chatId);
+                await hub.Clients.User(userId.ToString()).ChatRemoved(chatId);
+                var members = chat.Members.Select(m => m.Id.ToString()).ToList();
+                await hub.Clients.Users(members).ChatUpdated(chat);
+                return Results.NoContent();
+            }
+            catch(ChatException e)
+            {
+                return Results.BadRequest(new {message = e.Message});
+            }
+        });
+        
         app.MapHub<ChatHub>("/hubs/chat");
     }
 

@@ -1,4 +1,5 @@
 using System.Linq.Expressions;
+using System.Runtime.InteropServices;
 using Microsoft.EntityFrameworkCore;
 using server.Datainfo;
 
@@ -34,6 +35,7 @@ public sealed class ChatService(ApplicationDbContext db)
     public async Task<(ChatDto Chat, bool Created)> CreateChatAsync(int userId, CreateChatRequest request)
     {
         var title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim();
+        if (title is {Length: >50}) throw new ChatException("A group name must have at most 50 chars");
         var names = request.Usernames
             .Select(n => n.Trim())
             .Where(n => n.Length > 0)
@@ -131,6 +133,44 @@ public sealed class ChatService(ApplicationDbContext db)
             .Where(m => m.ChatId == chatId)
             .Select(m => m.UserId.ToString())
             .ToListAsync();
+
+    public async Task<(ChatDto Chat, List<string> AddedIds)> AddMemberAsync(int userId, int chatId, List<string> usernames)
+    {
+        var chat = await GetGroupAsync(userId, chatId);
+
+        var names = usernames.Select(n => n.Trim()).Where(n => n.Length > 0).Distinct().ToList();
+        var users = await db.users
+            .Where(u => u.Username != null && names.Contains(u.Username))
+            .ToListAsync();
+        if(names.Count == 0 || users.Count != names.Count) throw new ChatException("User not found");
+
+        var added = users.Where(u => chat.Members.All(m => m.UserId != u.Id)).ToList();
+        foreach(var user in added)
+        {
+            chat.Members.Add(new ChatMember {UserId = user.Id, User = user});
+        }
+        await db.SaveChangesAsync();
+
+        return (ToChatDto(chat), added.ConvertAll(u => u.Id.ToString()));
+    }
+
+    public async Task<ChatDto> LeaveAsync(int userId, int ChatId)
+    {
+        var chat = await GetGroupAsync(userId, ChatId);
+        chat.Members.RemoveAll(m => m.UserId == userId);
+        await db.SaveChangesAsync();
+        return ToChatDto(chat);
+    }
+
+    public async Task<Chat> GetGroupAsync(int userId, int chatId)
+    {
+        var chat = await db.chats
+            .Include(c => c.Members).ThenInclude(m => m.User)
+            .SingleOrDefaultAsync(c => c.Id == chatId && c.Members.Any(m => m.UserId == userId))
+            ?? throw new ChatException("Chat not found");
+        if (chat.Title is null) throw new ChatException("This is not a group");
+        return chat;
+    }
 
     private async Task EnsureMemberAsync(int userId, int chatId)
     {
