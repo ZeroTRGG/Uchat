@@ -31,6 +31,9 @@ public partial class Chat : ObservableObject
     private string _lastMessageTime = string.Empty;
 
     [ObservableProperty]
+    private DateTimeOffset _lastMessageAt = DateTimeOffset.MinValue;
+
+    [ObservableProperty]
     private int _unreadCount;
 
     [ObservableProperty]
