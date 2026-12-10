@@ -148,182 +148,21 @@
 
     <!-- Main Content Area: Split 2-column layout -->
     <Grid Margin="48,60,48,68"
-          ColumnDefinitions="1.1*,Auto,1.2*"
+          ColumnDefinitions="*"
           MaxWidth="1060"
           MaxHeight="620"
           VerticalAlignment="Center"
           HorizontalAlignment="Center">
 
-      <!-- Left Column: Classic XP Welcome Branding & User Tiles -->
-      <StackPanel Grid.Column="0"
-                  VerticalAlignment="Center"
-                  Spacing="24"
-                  Margin="0,0,32,0">
-
-        <!-- Logo & Header -->
-        <StackPanel Spacing="10">
-          <StackPanel Orientation="Horizontal" Spacing="14" VerticalAlignment="Center">
-            <!-- Glossy Aero Sphere Badge -->
-            <Border Width="56"
-                    Height="56"
-                    CornerRadius="28"
-                    Background="{StaticResource BlueJellyBrush}"
-                    BorderBrush="#E6FFFFFF"
-                    BorderThickness="1.5"
-                    BoxShadow="0 4 16 0 #80002F55">
-              <Grid>
-                <!-- Upper specular gloss reflection -->
-                <Border CornerRadius="28" IsHitTestVisible="False">
-                  <Border.Background>
-                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                      <GradientStop Color="#99FFFFFF" Offset="0" />
-                      <GradientStop Color="#26FFFFFF" Offset="0.48" />
-                      <GradientStop Color="#00FFFFFF" Offset="0.5" />
-                      <GradientStop Color="#26FFFFFF" Offset="1" />
-                    </LinearGradientBrush>
-                  </Border.Background>
-                </Border>
-                <PathIcon Data="{StaticResource IconSparkle}"
-                          Width="26"
-                          Height="26"
-                          Foreground="White"
-                          HorizontalAlignment="Center"
-                          VerticalAlignment="Center" />
-              </Grid>
-            </Border>
-
-            <StackPanel VerticalAlignment="Center" Spacing="2">
-              <TextBlock Text="AeroChat"
-                         FontSize="32"
-                         FontWeight="Bold"
-                         Foreground="White">
-                <TextBlock.Effect>
-                  <DropShadowEffect Color="#80001E3D" BlurRadius="8" OffsetY="2" />
-                </TextBlock.Effect>
-              </TextBlock>
-              <TextBlock Text="Welcome Screen"
-                         FontSize="14"
-                         FontWeight="SemiBold"
-                         Foreground="#BFE2FF" />
-            </StackPanel>
-          </StackPanel>
-
-          <TextBlock Text="Choose your user profile for quick sign-in, or enter your credentials on the right."
-                     FontSize="13"
-                     Foreground="#E6F2FF"
-                     TextWrapping="Wrap"
-                     LineHeight="18"
-                     Margin="2,4,0,0" />
-        </StackPanel>
-
-        <!-- Quick User Tiles List (Windows XP style) -->
-        <StackPanel Spacing="10">
-          <TextBlock Text="SELECT AN ACCOUNT TO SIGN IN"
-                     FontSize="11"
-                     FontWeight="Bold"
-                     Foreground="#99D6FF"
-                     LetterSpacing="0.5" />
-
-          <ItemsControl ItemsSource="{Binding QuickProfiles}">
-            <ItemsControl.ItemTemplate>
-              <DataTemplate DataType="vm:DemoUserProfile">
-                <Button Classes="jelly glass"
-                        Height="60"
-                        Margin="0,0,0,8"
-                        HorizontalAlignment="Stretch"
-                        HorizontalContentAlignment="Stretch"
-                        Padding="10,6"
-                        Command="{Binding #RootLoginView.DataContext.QuickLoginCommand}"
-                        CommandParameter="{Binding}"
-                        ToolTip.Tip="Click to sign in immediately">
-                  <Grid ColumnDefinitions="44,*,Auto">
-                    <!-- Avatar circle with gloss -->
-                    <Border Width="42"
-                            Height="42"
-                            CornerRadius="21"
-                            Background="{Binding ColorHex, Converter={StaticResource HexToBrush}}"
-                            BorderBrush="#CCFFFFFF"
-                            BorderThickness="1"
-                            BoxShadow="0 2 6 0 #40001E3D">
-                      <Grid>
-                        <Border CornerRadius="21" IsHitTestVisible="False">
-                          <Border.Background>
-                            <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                              <GradientStop Color="#66FFFFFF" Offset="0" />
-                              <GradientStop Color="#00FFFFFF" Offset="0.55" />
-                            </LinearGradientBrush>
-                          </Border.Background>
-                        </Border>
-                        <TextBlock Text="{Binding Initials}"
-                                   FontSize="15"
-                                   FontWeight="Bold"
-                                   Foreground="White"
-                                   HorizontalAlignment="Center"
-                                   VerticalAlignment="Center" />
-                      </Grid>
-                    </Border>
-
-                    <!-- User Name & Email -->
-                    <StackPanel Grid.Column="1"
-                                VerticalAlignment="Center"
-                                Margin="14,0,0,0"
-                                Spacing="2">
-                      <TextBlock Text="{Binding DisplayName}"
-                                 FontSize="14"
-                                 FontWeight="Bold"
-                                 Foreground="{StaticResource TextPrimaryBrush}" />
-                      <TextBlock Text="{Binding Email}"
-                                 FontSize="11"
-                                 Foreground="{StaticResource TextSecondaryBrush}" />
-                    </StackPanel>
-
-                    <!-- XP Arrow Button -->
-                    <Border Grid.Column="2"
-                            Width="28"
-                            Height="28"
-                            CornerRadius="14"
-                            Background="{StaticResource GreenJellyBrush}"
-                            BorderBrush="#E6FFFFFF"
-                            BorderThickness="1"
-                            VerticalAlignment="Center">
-                      <PathIcon Data="{StaticResource IconSend}"
-                                Width="12"
-                                Height="12"
-                                Foreground="White"
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center" />
-                    </Border>
-                  </Grid>
-                </Button>
-              </DataTemplate>
-            </ItemsControl.ItemTemplate>
-          </ItemsControl>
-        </StackPanel>
-      </StackPanel>
-
-      <!-- Center Divider with soft vertical glow -->
-      <Border Grid.Column="1"
-              Width="2"
-              Margin="8,16"
-              VerticalAlignment="Stretch">
-        <Border.Background>
-          <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-            <GradientStop Color="#00FFFFFF" Offset="0" />
-            <GradientStop Color="#80FFFFFF" Offset="0.5" />
-            <GradientStop Color="#00FFFFFF" Offset="1" />
-          </LinearGradientBrush>
-        </Border.Background>
-      </Border>
-
       <!-- Right Column: Glass Credentials Form Card -->
-      <Border Grid.Column="2"
+      <Border Width="440"
+              HorizontalAlignment="Center"
               CornerRadius="18"
               Background="#F2FFFFFF"
               BorderBrush="#E6FFFFFF"
               BorderThickness="1.5"
               BoxShadow="0 18 50 0 #59002244"
               Padding="32,22"
-              Margin="32,0,0,0"
               VerticalAlignment="Center">
 
         <StackPanel Spacing="13">
