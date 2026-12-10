@@ -43,6 +43,9 @@ public partial class Chat : ObservableObject
     private bool _isPinned;
 
     [ObservableProperty]
+    private bool _isGroup;
+
+    [ObservableProperty]
     private string? _customTheme;
 
     [ObservableProperty]
