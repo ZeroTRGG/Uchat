@@ -19,6 +19,7 @@ public sealed class ChatConnection : IAsyncDisposable
     public event Action<ChatDto>? ChatUpdated;
     public event Action<int>? ChatRemoved;
     public event Action<bool>? OnlineChanged;
+    public event Func<Task>? ChatsRefreshRequested;
 
     public ChatConnection(string serverAddress)
     {
@@ -42,6 +43,10 @@ public sealed class ChatConnection : IAsyncDisposable
         };
         _hub.Reconnected += async _ =>
         {
+            if (ChatsRefreshRequested is not null)
+            {
+                await ChatsRefreshRequested.Invoke();
+            }
             await LoadMissedAsync();
             OnlineChanged?.Invoke(true);
         };

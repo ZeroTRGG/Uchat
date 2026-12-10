@@ -23,8 +23,9 @@ public partial class MainViewModel : ObservableObject
     private readonly IAuthService _authService;
     private readonly ChatConnection _chatConnection;
     private readonly HashSet<string> _loadedChats = new();
+    private readonly HashSet<int> _deletedMessages = new();
     private int _currentUserId;
-    private bool _refreshingChats;
+    private readonly SemaphoreSlim _chatRefreshLock = new(1, 1);
     private readonly DispatcherTimer _toastTimer;
     private bool _initialized;
 
@@ -38,6 +39,10 @@ public partial class MainViewModel : ObservableObject
         _chatConnection.ChatRemoved += chatId => Dispatcher.UIThread.Post(() => RemoveChat(chatId));
         _chatConnection.OnlineChanged += online => Dispatcher.UIThread.Post(() =>
             ShowToast(online ? "Connected again." : "Connection lost. Reconnecting…"));
+        _chatConnection.ChatsRefreshRequested += () => Dispatcher.UIThread.InvokeAsync(
+            () => RefreshChatsAsync(throwOnError: true));
+
+
 
         LoginViewModel = new LoginViewModel(_authService);
         SettingsViewModel = new SettingsViewModel(_authService, () => ActiveTab = NavigationTab.Chats);
@@ -152,7 +157,7 @@ public partial class MainViewModel : ObservableObject
 
 
         Chats.Clear();
-    
+
     }
 
     private void OnAuthStateChanged(object? sender, UserProfile? user)
@@ -393,30 +398,41 @@ public partial class MainViewModel : ObservableObject
         SelectedChat = null;
         ApplyFilter();
         await _chatConnection.DisconnectAsync();
+        _deletedMessages.Clear();
     }
 
-    private async Task RefreshChatsAsync()
+    private async Task RefreshChatsAsync(bool throwOnError = false)
     {
-        if (_refreshingChats)
-        {
-            return;
-        }
+        await _chatRefreshLock.WaitAsync();
 
-        _refreshingChats = true;
         try
         {
-            foreach (var chat in await _chatConnection.GetChatsAsync())
+            var serverChats = await _chatConnection.GetChatsAsync();
+
+            var serverIds = serverChats.Select(c => c.Id.ToString()).ToHashSet();
+
+            foreach (var chat in Chats.ToList())
+            {
+                if (!serverIds.Contains(chat.Id) &&
+                    int.TryParse(chat.Id, out var chatId))
+                {
+                    RemoveChat(chatId);
+                }
+            }
+
+            foreach (var chat in serverChats)
             {
                 AddChat(chat);
             }
         }
-        catch (HttpRequestException)
+
+        catch (HttpRequestException) when (!throwOnError)
         {
             ShowToast("Could not load the chat list.");
         }
         finally
         {
-            _refreshingChats = false;
+            _chatRefreshLock.Release();
         }
     }
 
@@ -470,6 +486,16 @@ public partial class MainViewModel : ObservableObject
 
     private void ApplyMessage(MessageDto dto, bool isLive)
     {
+        if (_deletedMessages.Contains(dto.Id))
+        {
+            return;
+        }
+
+        if (dto.IsDeleted)
+        {
+            _deletedMessages.Add(dto.Id);
+        }
+
         var chat = Chats.FirstOrDefault(c => c.Id == dto.ChatId.ToString());
         if (chat is null)
         {
@@ -479,7 +505,7 @@ public partial class MainViewModel : ObservableObject
 
         var id = dto.Id.ToString();
         var existing = chat.Messages.FirstOrDefault(m => m.Id == id);
-        if (existing is not null && existing.Version >= dto.Version)
+        if (!dto.IsDeleted && existing is not null && existing.Version >= dto.Version)
         {
             return;
         }

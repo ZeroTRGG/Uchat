@@ -11,6 +11,7 @@ public sealed class ChatService(ApplicationDbContext db)
 {
     private const int MaxBodyLength = 4000;
     private const int MaxPageSize = 100;
+    private const int MaxGroupTitleLength = 50;
 
     private static readonly SemaphoreSlim WriteLock = new(1, 1);
 
@@ -35,7 +36,7 @@ public sealed class ChatService(ApplicationDbContext db)
     public async Task<(ChatDto Chat, bool Created)> CreateChatAsync(int userId, CreateChatRequest request)
     {
         var title = string.IsNullOrWhiteSpace(request.Title) ? null : request.Title.Trim();
-        if (title is {Length: >50}) throw new ChatException("A group name must have at most 50 chars");
+        if (title is { Length: > MaxGroupTitleLength }) throw new ChatException($"A group name must have at most {MaxGroupTitleLength} chars.");
         var names = request.Usernames
             .Select(n => n.Trim())
             .Where(n => n.Length > 0)
@@ -142,12 +143,12 @@ public sealed class ChatService(ApplicationDbContext db)
         var users = await db.users
             .Where(u => u.Username != null && names.Contains(u.Username))
             .ToListAsync();
-        if(names.Count == 0 || users.Count != names.Count) throw new ChatException("User not found");
+        if (names.Count == 0 || users.Count != names.Count) throw new ChatException("User not found");
 
         var added = users.Where(u => chat.Members.All(m => m.UserId != u.Id)).ToList();
-        foreach(var user in added)
+        foreach (var user in added)
         {
-            chat.Members.Add(new ChatMember {UserId = user.Id, User = user});
+            chat.Members.Add(new ChatMember { UserId = user.Id, User = user });
         }
         await db.SaveChangesAsync();
 
@@ -179,7 +180,10 @@ public sealed class ChatService(ApplicationDbContext db)
     }
 
     private async Task<Message> GetOwnMessageAsync(int userId, int messageId) =>
-        await db.messages.SingleOrDefaultAsync(m => m.Id == messageId && m.SenderId == userId && !m.IsDeleted)
+        await db.messages.SingleOrDefaultAsync(m => m.Id == messageId
+        && m.SenderId == userId
+        && !m.IsDeleted
+        && m.Chat.Members.Any(cm => cm.UserId == userId))
         ?? throw new ChatException("Message not found.");
 
     private async Task<MessageDto> SaveAsync(Message message)
