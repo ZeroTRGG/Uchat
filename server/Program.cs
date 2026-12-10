@@ -1,10 +1,12 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using AeroChat.Shared;
+using server.Chats;
 
 /* This is the important CAMEL, he is important and that's it
  _______\\__
@@ -54,6 +56,19 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
             ValidateIssuerSigningKey = true,
          };
+
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var token = context.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && context.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                {
+                    context.Token = token;
+                }
+                return Task.CompletedTask;
+            }
+        };
 });
 
 
@@ -77,9 +92,16 @@ builder.Services.AddSwaggerGen(options => //ХУЙНЯ С JWT METANIT.COM
 
 builder.Services.AddDbContext<ApplicationDbContext>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<ChatService>();
+builder.Services.AddSignalR();
 
 
 var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
+}
 
 
 if (app.Environment.IsDevelopment())
@@ -120,12 +142,14 @@ app.MapPost("/auth/Login",async(logininfo request, AuthService authService, Canc
     return Results.Ok(new { success });
 });
 
+app.MapChatEndpoints();
 
 try
 {
     app.Run();
 }
 catch (IOException ex)
+
 {
     Console.Error.WriteLine($"Error: Failed to bind port {port}: {ex.Message}");
     Environment.Exit(1); 
@@ -219,7 +243,6 @@ int ArgsParse()
 
     return parsedPort;
 }
-
 
 class Reginfo //пока тут будет потом перенесем
 {
