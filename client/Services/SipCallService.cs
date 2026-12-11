@@ -3,6 +3,9 @@ using System.Net;
 using SIPSorcery.Media;
 using SIPSorcery.SIP;
 using SIPSorcery.SIP.App;
+using SIPSorceryMedia.Abstractions;
+using SIPSorceryMedia.FFmpeg;
+using SIPSorceryMedia.SDL2;
 
 namespace AeroChat.Services
 {
@@ -20,6 +23,46 @@ namespace AeroChat.Services
         int port;
         public int Port => port;
 
+        //audio
+        private VoIPMediaSession CreateAudioSession()
+        {
+            FFmpegInit.Initialise(libPath: FFmpeg.AutoGen.ffmpeg.RootPath);
+
+            SIPSorceryMedia.SDL2.SDL2Helper.InitSDL();
+
+            var encoder = new AudioEncoder();
+
+            IAudioSource microphone = OperatingSystem.IsLinux()
+                ? new PipeWireMicrophoneSource(encoder)
+                : new FFmpegMicrophoneSource("default", encoder, 160);
+
+            var speakers = new SDL2AudioEndPoint(null!, encoder);
+
+            microphone.OnAudioSourceError += error =>
+                Console.Error.WriteLine($"Microphone: {error}");
+            speakers.OnAudioSinkError += error =>
+                Console.Error.WriteLine($"Speakers: {error}");
+
+            microphone.RestrictFormats(f => f.Codec == AudioCodecsEnum.PCMU);
+            speakers.RestrictFormats(f => f.Codec == AudioCodecsEnum.PCMU);
+
+            var mediaSession = new VoIPMediaSession(new MediaEndPoints
+            {
+                AudioSource = microphone,
+                AudioSink = speakers
+            });
+
+            // The legacy SDL2 sink needs the negotiated format to open its playback device.
+            mediaSession.OnAudioFormatsNegotiated += formats =>
+            {
+                if (formats.Count > 0)
+                    speakers.SetAudioSinkFormat(formats[0]);
+            };
+
+            return mediaSession;
+        }
+
+        
 
 
         public SipCallService(int port)
@@ -77,7 +120,8 @@ namespace AeroChat.Services
                 return Task.FromResult(false);
 
             }
-            var mediaSession = new VoIPMediaSession();
+            var mediaSession = CreateAudioSession();
+
 
 
 
@@ -86,15 +130,19 @@ namespace AeroChat.Services
         
         public Task<bool> Call(SIPCallDescriptor callDescriptor, int ringTimeout = 0)
         {
-            var mediaSession = new VoIPMediaSession();
+            var mediaSession = CreateAudioSession();
+
+
             return userAgent.Call(callDescriptor, mediaSession,ringTimeout);
         }
 
 
-
-        public Task<bool> Call(string destination, int ringTimeout = 20) //for test
+        //overload
+        public Task<bool> Call(string destination, int ringTimeout = 20)
         {
-            var mediaSession = new VoIPMediaSession();
+            var mediaSession = CreateAudioSession();
+
+
 
             return userAgent.Call(destination, null, null, mediaSession, ringTimeout);
         }
