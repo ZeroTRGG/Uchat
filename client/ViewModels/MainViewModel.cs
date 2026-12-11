@@ -45,7 +45,7 @@ public partial class MainViewModel : ObservableObject
 
 
         LoginViewModel = new LoginViewModel(_authService);
-        SettingsViewModel = new SettingsViewModel(_authService, () => ActiveTab = NavigationTab.Chats);
+        SettingsViewModel = new SettingsViewModel(_authService, _chatConnection, () => ActiveTab = NavigationTab.Chats);
 
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.8) };
         _toastTimer.Tick += (_, _) =>
@@ -199,6 +199,13 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnSelectedChatChanged(Chat? value)
     {
+        ReplyTarget = null;
+        if (EditingMessage is not null)
+        {
+            EditingMessage = null;
+            MessageText = string.Empty;
+        }
+
         if (value is not null)
         {
             if (ActiveTab != NavigationTab.Chats)
@@ -349,6 +356,143 @@ public partial class MainViewModel : ObservableObject
         ApplyFilter();
     }
 
+    /// <summary>Emoji offered by the picker next to the message box.</summary>
+    public IReadOnlyList<string> Emojis { get; } = new[]
+    {
+        "😀", "😁", "😂", "🤣", "😊", "😍", "😘", "😎",
+        "🤔", "😢", "😭", "😡", "👍", "👎", "👏", "🙏",
+        "🔥", "❤️", "🎉", "✨", "🌿", "☕", "🎵", "💯"
+    };
+
+    [ObservableProperty]
+    private bool _isEmojiPanelOpen;
+
+    [RelayCommand]
+    private void ToggleEmojiPanel()
+    {
+        IsEmojiPanelOpen = !IsEmojiPanelOpen;
+    }
+
+    [RelayCommand]
+    private void CloseEmojiPanel()
+    {
+        IsEmojiPanelOpen = false;
+    }
+
+    [RelayCommand]
+    private void InsertEmoji(string? emoji)
+    {
+        if (!string.IsNullOrEmpty(emoji))
+        {
+            MessageText += emoji;
+        }
+    }
+
+    // ------------------------------------------------ Reply / edit / delete
+
+    /// <summary>The message being answered; shown as a bar above the composer.</summary>
+    [ObservableProperty]
+    private Message? _replyTarget;
+
+    /// <summary>The own message being edited; its text sits in the composer.</summary>
+    [ObservableProperty]
+    private Message? _editingMessage;
+
+    /// <summary>The own message waiting for delete confirmation.</summary>
+    [ObservableProperty]
+    private Message? _pendingDelete;
+
+    public bool IsReplying => ReplyTarget is not null;
+    public bool IsEditing => EditingMessage is not null;
+    public bool IsComposerBannerVisible => IsReplying || IsEditing;
+    public bool IsDeleteDialogOpen => PendingDelete is not null;
+
+    public string BannerTitle =>
+        IsEditing ? "Editing message"
+        : IsReplying ? $"Reply to {ReplyTarget!.SenderName}"
+        : string.Empty;
+
+    public string BannerText => (EditingMessage ?? ReplyTarget)?.Body ?? string.Empty;
+
+    partial void OnReplyTargetChanged(Message? value) => NotifyBanner();
+
+    partial void OnEditingMessageChanged(Message? value) => NotifyBanner();
+
+    partial void OnPendingDeleteChanged(Message? value) => OnPropertyChanged(nameof(IsDeleteDialogOpen));
+
+    private void NotifyBanner()
+    {
+        OnPropertyChanged(nameof(IsReplying));
+        OnPropertyChanged(nameof(IsEditing));
+        OnPropertyChanged(nameof(IsComposerBannerVisible));
+        OnPropertyChanged(nameof(BannerTitle));
+        OnPropertyChanged(nameof(BannerText));
+    }
+
+    public void StartReply(Message message)
+    {
+        EditingMessage = null;
+        ReplyTarget = message;
+    }
+
+    public void StartEdit(Message message)
+    {
+        if (!message.IsOutgoing)
+        {
+            return;
+        }
+
+        ReplyTarget = null;
+        EditingMessage = message;
+        MessageText = message.Body;
+    }
+
+    public void RequestDelete(Message message)
+    {
+        if (message.IsOutgoing)
+        {
+            PendingDelete = message;
+        }
+    }
+
+    [RelayCommand]
+    private void CancelComposerContext()
+    {
+        if (EditingMessage is not null)
+        {
+            MessageText = string.Empty;
+        }
+
+        EditingMessage = null;
+        ReplyTarget = null;
+    }
+
+    [RelayCommand]
+    private void CancelDelete()
+    {
+        PendingDelete = null;
+    }
+
+    [RelayCommand]
+    private async Task ConfirmDeleteAsync()
+    {
+        var message = PendingDelete;
+        PendingDelete = null;
+        if (message is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _chatConnection.DeleteAsync(int.Parse(message.Id));
+        }
+        catch (Exception e) when (e is HubException or InvalidOperationException)
+        {
+            ShowToast("The message was not deleted. Check the connection.");
+        }
+    }
+
     [RelayCommand]
     private async Task SendMessageAsync()
     {
@@ -359,15 +503,51 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
+        var editing = EditingMessage;
+        var replyTo = ReplyTarget;
+
         MessageText = string.Empty;
+        IsEmojiPanelOpen = false;
         try
         {
-            await _chatConnection.SendAsync(int.Parse(chat.Id), body);
+            if (editing is not null)
+            {
+                EditingMessage = null;
+                if (body != editing.Body)
+                {
+                    var prefix = _markerReplies.Contains(editing.Id) && editing.ReplyToId is { } rid
+                        ? ReplyMarker + rid + ReplyMarkerEnd
+                        : string.Empty;
+                    await _chatConnection.EditAsync(int.Parse(editing.Id), prefix + body);
+                }
+            }
+            else if (replyTo is not null)
+            {
+                ReplyTarget = null;
+                try
+                {
+                    await _chatConnection.SendReplyAsync(int.Parse(chat.Id), body, int.Parse(replyTo.Id));
+                }
+                catch (HubException)
+                {
+                    // Server has no SendReply yet: send a normal message with a hidden marker in front.
+                    await _chatConnection.SendAsync(int.Parse(chat.Id), ReplyMarker + replyTo.Id + ReplyMarkerEnd + body);
+                }
+            }
+            else
+            {
+                await _chatConnection.SendAsync(int.Parse(chat.Id), body);
+            }
         }
         catch (Exception e) when (e is HubException or InvalidOperationException)
         {
             MessageText = body;
-            ShowToast("The message was not sent. Check the connection.");
+            EditingMessage = editing;
+            ReplyTarget = replyTo;
+            ShowToast(
+                replyTo is not null ? "The reply was not sent. The server may not support replies yet."
+                : editing is not null ? "The change was not saved. Check the connection."
+                : "The message was not sent. Check the connection.");
         }
     }
 
@@ -383,6 +563,7 @@ public partial class MainViewModel : ObservableObject
         {
             var me = await _chatConnection.ConnectAsync(token);
             _currentUserId = me.Id;
+            _ = SettingsViewModel.LoadProfileAsync();
             await RefreshChatsAsync();
         }
         catch (Exception e) when (e is HttpRequestException or InvalidOperationException)
@@ -516,25 +697,43 @@ public partial class MainViewModel : ObservableObject
             {
                 chat.Messages.Remove(existing);
             }
+
+            RefreshQuotes(chat, dto.Id, null, "Deleted message");
         }
         else if (existing is not null)
         {
-            existing.Body = dto.Body;
+            var (editedBody, _) = ParseReplyMarker(dto.Body);
+            existing.Body = editedBody;
             existing.IsEdited = dto.EditedAt is not null;
             existing.Version = dto.Version;
+            RefreshQuotes(chat, dto.Id, null, editedBody);
         }
         else
         {
+            var (plainBody, markerReplyId) = ParseReplyMarker(dto.Body);
+            if (markerReplyId is not null)
+            {
+                _markerReplies.Add(id);
+            }
+
             var message = new Message
             {
                 Id = id,
-                Body = dto.Body,
+                Body = plainBody,
                 SenderName = dto.SenderName,
                 Timestamp = dto.SentAt.ToLocalTime().ToString("HH:mm"),
                 IsOutgoing = dto.SenderId == _currentUserId,
                 IsEdited = dto.EditedAt is not null,
-                Version = dto.Version
+                Version = dto.Version,
+                ReplyToId = dto.ReplyToId ?? markerReplyId
             };
+
+            if (message.ReplyToId is { } originalId)
+            {
+                var original = chat.Messages.FirstOrDefault(m => m.Id == originalId.ToString());
+                message.ReplySender = original?.SenderName ?? string.Empty;
+                message.ReplyBody = original?.Body ?? "Original message";
+            }
 
             var index = 0;
             while (index < chat.Messages.Count && int.Parse(chat.Messages[index].Id) < dto.Id)
@@ -542,6 +741,7 @@ public partial class MainViewModel : ObservableObject
                 index++;
             }
             chat.Messages.Insert(index, message);
+            RefreshQuotes(chat, dto.Id, dto.SenderName, plainBody);
 
             if (isLive && !message.IsOutgoing && chat != SelectedChat)
             {
@@ -556,6 +756,39 @@ public partial class MainViewModel : ObservableObject
         if (chat == SelectedChat)
         {
             ScrollToBottomRequested?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <summary>Updates the quote shown in replies when the original message was loaded, edited or deleted.</summary>
+    private const string ReplyMarker = "\u200B\u21A9";
+    private const string ReplyMarkerEnd = "\u200B";
+    private readonly HashSet<string> _markerReplies = new();
+
+    /// <summary>Splits "&lt;marker&gt;id&lt;end&gt;text" into (text, id); plain text is returned unchanged.</summary>
+    private static (string Body, int? ReplyId) ParseReplyMarker(string body)
+    {
+        if (body.StartsWith(ReplyMarker, StringComparison.Ordinal))
+        {
+            var end = body.IndexOf(ReplyMarkerEnd, ReplyMarker.Length, StringComparison.Ordinal);
+            if (end > 0 && int.TryParse(body.AsSpan(ReplyMarker.Length, end - ReplyMarker.Length), out var id))
+            {
+                return (body[(end + ReplyMarkerEnd.Length)..], id);
+            }
+        }
+
+        return (body, null);
+    }
+
+    private static void RefreshQuotes(Chat chat, int originalId, string? sender, string body)
+    {
+        foreach (var reply in chat.Messages.Where(m => m.ReplyToId == originalId))
+        {
+            if (sender is not null)
+            {
+                reply.ReplySender = sender;
+            }
+
+            reply.ReplyBody = body;
         }
     }
 
