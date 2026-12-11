@@ -28,6 +28,7 @@
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.*" />
+    <PackageReference Include="SIPSorcery" Version="10.0.22" />
     <PackageReference Include="xunit" Version="2.9.3" />
   </ItemGroup>
 

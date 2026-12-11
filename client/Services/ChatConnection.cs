@@ -119,6 +119,17 @@ public sealed class ChatConnection : IAsyncDisposable
 
     public Task SendAsync(int chatId, string body) => _hub.InvokeAsync("SendMessage", chatId, body);
 
+    public Task RegisterSipEndpointAsync(int port)
+    {
+        return _hub.InvokeAsync("RegisterSipEndpoint", port);
+    }
+
+    public Task<Dictionary<int, string>> GetSipDestinationsAsync(int chatId)
+    {
+        return _hub.InvokeAsync<Dictionary<int, string>>(
+            "GetSipDestinations", chatId);
+    }   
+
     public Task EditAsync(int messageId, string body) => _hub.InvokeAsync("EditMessage", messageId, body);
 
     public Task DeleteAsync(int messageId) => _hub.InvokeAsync("DeleteMessage", messageId);

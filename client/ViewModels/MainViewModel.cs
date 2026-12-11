@@ -22,17 +22,20 @@ public partial class MainViewModel : ObservableObject
 
     private readonly IAuthService _authService;
     private readonly ChatConnection _chatConnection;
+    private readonly SipCallService _sipCallService;
     private readonly HashSet<string> _loadedChats = new();
     private readonly HashSet<int> _deletedMessages = new();
     private int _currentUserId;
     private readonly SemaphoreSlim _chatRefreshLock = new(1, 1);
     private readonly DispatcherTimer _toastTimer;
     private bool _initialized;
+    private int _callVersion;
 
-    public MainViewModel(IAuthService authService, ChatConnection chatConnection)
+    public MainViewModel(IAuthService authService, ChatConnection chatConnection, SipCallService sipCallService)
     {
         _authService = authService;
         _chatConnection = chatConnection;
+        _sipCallService = sipCallService;
         _chatConnection.MessageChanged += message => Dispatcher.UIThread.Post(() => ApplyMessage(message, isLive: true));
         _chatConnection.ChatCreated += chat => Dispatcher.UIThread.Post(() => AddChat(chat));
         _chatConnection.ChatUpdated += chat => Dispatcher.UIThread.Post(() => AddChat(chat));
@@ -42,7 +45,18 @@ public partial class MainViewModel : ObservableObject
         _chatConnection.ChatsRefreshRequested += () => Dispatcher.UIThread.InvokeAsync(
             () => RefreshChatsAsync(throwOnError: true));
 
-
+        _sipCallService.IncomingCall += () =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            _callVersion++;
+            ActiveCallName = _sipCallService.IncomingCallerName;
+            ActiveCallAvatarInitials = "?";
+            ActiveCallAvatarColor = AvatarColors[0];
+            IsIncomingCall = true;
+            IsInCall = true;
+            ActiveCallStatus = "Incoming call";
+        });
+        _sipCallService.CallEnded += () => Dispatcher.UIThread.Post(ResetCall);
 
         LoginViewModel = new LoginViewModel(_authService);
         SettingsViewModel = new SettingsViewModel(_authService, () => ActiveTab = NavigationTab.Chats);
@@ -72,6 +86,15 @@ public partial class MainViewModel : ObservableObject
     private bool _isAuthenticated;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartCallCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EndCallCommand))]
+    private bool _isInCall;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(AcceptCallCommand))]
+    private bool _isIncomingCall;
+
+    [ObservableProperty]
     private UserProfile? _currentUser;
 
     /// <summary>Conversations currently visible after applying the search filter.</summary>
@@ -98,6 +121,7 @@ public partial class MainViewModel : ObservableObject
     private NavigationTab _activeTab = NavigationTab.Chats;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartCallCommand))]
     private Chat? _selectedChat;
 
     [ObservableProperty]
@@ -383,6 +407,8 @@ public partial class MainViewModel : ObservableObject
         {
             var me = await _chatConnection.ConnectAsync(token);
             _currentUserId = me.Id;
+            await _chatConnection.RegisterSipEndpointAsync(_sipCallService.Port);
+
             await RefreshChatsAsync();
         }
         catch (Exception e) when (e is HttpRequestException or InvalidOperationException)
@@ -393,6 +419,8 @@ public partial class MainViewModel : ObservableObject
 
     private async Task DisconnectAsync()
     {
+        if (IsInCall)
+            EndCall();
         _loadedChats.Clear();
         Chats.Clear();
         SelectedChat = null;
@@ -594,6 +622,114 @@ public partial class MainViewModel : ObservableObject
 
         OnPropertyChanged(nameof(ChatCountLabel));
         OnPropertyChanged(nameof(HasVisibleChats));
+    }
+
+    private bool CanStartCall => SelectedChat is { IsGroup: false } && !IsInCall;
+
+    [RelayCommand(CanExecute = nameof(CanStartCall))]
+    private async Task StartCall()
+    {
+        var chat = SelectedChat;
+        if (chat is null || chat.IsGroup || IsInCall)
+            return;
+
+        int version = ++_callVersion;
+        ActiveCallName = chat.DisplayName;
+        ActiveCallAvatarInitials = chat.AvatarInitials;
+        ActiveCallAvatarColor = chat.AvatarColor;
+        IsIncomingCall = false;
+        IsInCall = true;
+        ActiveCallStatus = "Calling…";
+
+        try
+        {
+            var destinations = await _chatConnection.GetSipDestinationsAsync(int.Parse(chat.Id));
+            if (version != _callVersion)
+                return;
+
+            if (destinations.Count == 0)
+            {
+                ResetCall();
+                ShowToast("User is unavailable");
+                return;
+            }
+
+            bool connected = await _sipCallService.Call(destinations.Values.First());
+            if (version != _callVersion)
+                return;
+
+            if (connected)
+                ActiveCallStatus = "Connected";
+            else
+            {
+                ResetCall();
+                ShowToast("Call was declined, unanswered or could not connect");
+            }
+        }
+        catch (Exception)
+        {
+            if (version == _callVersion)
+            {
+                ResetCall();
+                ShowToast("Could not start the call");
+            }
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(IsIncomingCall))]
+    private async Task AcceptCall()
+    {
+        int version = _callVersion;
+        IsIncomingCall = false;
+        ActiveCallStatus = "Connecting…";
+        try
+        {
+            bool connected = await _sipCallService.Answer();
+            if (version != _callVersion)
+                return;
+
+            if (connected)
+                ActiveCallStatus = "Connected";
+            else
+            {
+                ResetCall();
+                ShowToast("Could not accept the call");
+            }
+        }
+        catch (Exception)
+        {
+            if (version == _callVersion)
+            {
+                ResetCall();
+                ShowToast("Could not accept the call");
+            }
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(IsInCall))]
+    private void EndCall()
+    {
+        try
+        {
+            _sipCallService.EndCall();
+        }
+        catch (Exception)
+        {
+            ShowToast("Could not notify the other caller that the call ended");
+        }
+        finally
+        {
+            ResetCall();
+        }
+    }
+
+    private void ResetCall()
+    {
+        _callVersion++;
+        IsIncomingCall = false;
+        IsInCall = false;
+        ActiveCallStatus = string.Empty;
+        ActiveCallName = string.Empty;
     }
 
     public void ShowToast(string message)
