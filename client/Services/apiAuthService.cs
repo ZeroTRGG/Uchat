@@ -35,6 +35,8 @@ public class ApiAuthService : IAuthService
 
     public bool IsAuthenticated => CurrentUser is not null;
 
+    public string? AccessToken => _accessToken;
+
     public event EventHandler<UserProfile?>? AuthStateChanged;
 
     public async Task<bool> RegisterAsync(string username, string email, string password, CancellationToken cancellationToken = default)

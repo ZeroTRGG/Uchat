@@ -128,10 +128,12 @@
             </Border>
 
             <StackPanel Margin="14,9,14,8" Spacing="2">
+              <TextBlock Classes="bubbleTime" FontWeight="SemiBold" Text="{Binding SenderName}" IsVisible="{Binding !IsOutgoing}" />
               <TextBlock Classes="bubbleText" Text="{Binding Body}" />
               <StackPanel Orientation="Horizontal"
                           Spacing="4"
                           HorizontalAlignment="Right">
+                <TextBlock Classes="bubbleTime" Text="edited" IsVisible="{Binding IsEdited}" />
                 <TextBlock Classes="bubbleTime" Text="{Binding Timestamp}" />
                 <PathIcon Classes="readMark"
                           Data="{StaticResource IconCheckDouble}"
@@ -758,8 +760,68 @@
                                    VerticalAlignment="Center" />
                       </StackPanel>
                     </Button>
+
+                    <Button Classes="jelly glass"
+                            HorizontalAlignment="Stretch"
+                            HorizontalContentAlignment="Left"
+                            Height="32"
+                            Padding="8,0"
+                            IsVisible="{Binding SelectedChat.IsGroup, FallbackValue=False}"
+                            Command="{Binding LeaveChatCommand}">
+                      <TextBlock Text="Leave Group"
+                                 FontSize="12"
+                                 Foreground="#D9534F"
+                                 VerticalAlignment="Center" />
+                    </Button>
                   </StackPanel>
                 </Border>
+
+                <!-- New Conversation Dialog Modal -->
+                <Grid IsVisible="{Binding IsNewChatDialogOpen}"
+                      Background="#66000000"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Stretch">
+                  <Border Width="340"
+                          Padding="24,20"
+                          CornerRadius="16"
+                          Background="#F5FFFFFF"
+                          BorderBrush="#E6FFFFFF"
+                          BorderThickness="1"
+                          BoxShadow="0 14 36 0 #66001E33"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center">
+                    <StackPanel Spacing="14">
+                      <TextBlock Text="Start New Conversation"
+                                 FontSize="16"
+                                 FontWeight="Bold"
+                                 Foreground="{StaticResource TextPrimaryBrush}" />
+                      <TextBlock Text="Enter a username, or several separated by commas for a group:"
+                                 FontSize="12"
+                                 Foreground="{StaticResource TextSecondaryBrush}"
+                                 TextWrapping="Wrap" />
+                      <TextBox Text="{Binding NewGroupTitle, Mode=TwoWay}"
+                               Watermark="Group name (optional)"
+                               CornerRadius="8"
+                               Height="36" />
+                      <TextBox Text="{Binding NewChatName, Mode=TwoWay}"
+                               Watermark="e.g. bob, carol"
+                               CornerRadius="8"
+                               Height="36" />
+                      <Grid ColumnDefinitions="*,8,*">
+                        <Button Grid.Column="0"
+                                Classes="jelly glass"
+                                Content="Cancel"
+                                Command="{Binding CloseNewChatDialogCommand}"
+                                HorizontalAlignment="Stretch" />
+                        <Button Grid.Column="2"
+                                Classes="jelly green"
+                                Content="Create"
+                                Command="{Binding CreateNewChatCommand}"
+                                HorizontalAlignment="Stretch" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+                </Grid>
               </Panel>
 
               <!-- Composer bar -->
