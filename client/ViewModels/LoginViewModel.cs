@@ -8,7 +8,7 @@ namespace AeroChat.ViewModels;
 public record DemoUserProfile(string DisplayName, string Email, string Initials, string ColorHex);
 
 /// <summary>
-/// ViewModel driving the Windows XP / Frutiger Aero authentication screen.
+
 /// </summary>
 public partial class LoginViewModel : ObservableObject
 {
@@ -21,9 +21,7 @@ public partial class LoginViewModel : ObservableObject
     public LoginViewModel(IAuthService authService)
     {
         _authService = authService;
-        QuickProfiles = DevMockData.IsEnabled
-            ? DevMockData.CreateQuickProfiles()
-            : Array.Empty<DemoUserProfile>();
+        QuickProfiles = Array.Empty<DemoUserProfile>();
     }
 
     [ObservableProperty]
@@ -85,7 +83,7 @@ public partial class LoginViewModel : ObservableObject
     public string ToggleActionText => IsRegisterMode ? "Sign in here" : "Create new account";
 
     /// <summary>
-    /// Optional XP Welcome screen user tiles populated from DevMockData when mocks are enabled.
+    
     /// </summary>
     public IReadOnlyList<DemoUserProfile> QuickProfiles { get; }
 

@@ -4,6 +4,7 @@ using AeroChat.Services;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.AspNetCore.SignalR;
 
 namespace AeroChat.ViewModels;
 
@@ -17,25 +18,33 @@ public enum NavigationTab
 
 public partial class MainViewModel : ObservableObject
 {
-    private static readonly string[] AvatarPalette =
-    {
-        "#4FA8E8",
-        "#F07FB0",
-        "#63C46B",
-        "#FFA64D",
-        "#7D8CEB",
-        "#3BB2B8"
-    };
+    private static readonly string[] AvatarColors = ["#4FA8E8", "#F07FB0", "#E8A93C", "#63C46B", "#8A7BE8", "#37BDB4"];
 
     private readonly IAuthService _authService;
+    private readonly ChatConnection _chatConnection;
+    private readonly HashSet<string> _loadedChats = new();
+    private readonly HashSet<int> _deletedMessages = new();
+    private int _currentUserId;
+    private readonly SemaphoreSlim _chatRefreshLock = new(1, 1);
     private readonly DispatcherTimer _toastTimer;
     private readonly DispatcherTimer _callTimer;
     private int _callSeconds;
     private bool _initialized;
 
-    public MainViewModel(IAuthService authService)
+    public MainViewModel(IAuthService authService, ChatConnection chatConnection)
     {
         _authService = authService;
+        _chatConnection = chatConnection;
+        _chatConnection.MessageChanged += message => Dispatcher.UIThread.Post(() => ApplyMessage(message, isLive: true));
+        _chatConnection.ChatCreated += chat => Dispatcher.UIThread.Post(() => AddChat(chat));
+        _chatConnection.ChatUpdated += chat => Dispatcher.UIThread.Post(() => AddChat(chat));
+        _chatConnection.ChatRemoved += chatId => Dispatcher.UIThread.Post(() => RemoveChat(chatId));
+        _chatConnection.OnlineChanged += online => Dispatcher.UIThread.Post(() =>
+            ShowToast(online ? "Connected again." : "Connection lost. Reconnecting…"));
+        _chatConnection.ChatsRefreshRequested += () => Dispatcher.UIThread.InvokeAsync(
+            () => RefreshChatsAsync(throwOnError: true));
+
+
 
         LoginViewModel = new LoginViewModel(_authService);
         SettingsViewModel = new SettingsViewModel(
@@ -142,6 +151,9 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _newChatName = string.Empty;
 
+    [ObservableProperty]
+    private string _newGroupTitle = string.Empty;
+
     public bool IsChatsTab => ActiveTab == NavigationTab.Chats;
     public bool IsCallsTab => ActiveTab == NavigationTab.Calls;
     public bool IsContactsTab => ActiveTab == NavigationTab.Contacts;
@@ -184,25 +196,6 @@ public partial class MainViewModel : ObservableObject
         _initialized = true;
 
         Chats.Clear();
-        CallHistory.Clear();
-
-        // Replace DevMockData with real IChatService / SignalR calls once chat backend is integrated.
-        if (DevMockData.IsEnabled)
-        {
-            foreach (var chat in DevMockData.CreateSampleChats())
-            {
-                Chats.Add(chat);
-            }
-
-            foreach (var call in DevMockData.CreateSampleCallHistory())
-            {
-                CallHistory.Add(call);
-            }
-        }
-
-        ApplyFilter();
-        OnPropertyChanged(nameof(HasCallHistory));
-
         return Task.CompletedTask;
     }
 
@@ -215,6 +208,15 @@ public partial class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(WindowTitle));
 
             if (IsAuthenticated)
+            {
+                _ = ConnectAsync();
+            }
+            else
+            {
+                _ = DisconnectAsync();
+            }
+
+            if (IsAuthenticated && SelectedChat is null && Chats.Count > 0)
             {
                 await InitializeAsync();
             }
@@ -279,6 +281,12 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(MuteChatActionLabel));
         OnPropertyChanged(nameof(PinChatActionLabel));
         ScrollToBottomRequested?.Invoke(this, EventArgs.Empty);
+
+        if (value is not null)
+        {
+            value.UnreadCount = 0;
+            _ = LoadHistoryAsync(value);
+        }
     }
 
     partial void OnActiveTabChanged(NavigationTab value)
@@ -333,82 +341,14 @@ public partial class MainViewModel : ObservableObject
     private void OpenNewChatDialog()
     {
         NewChatName = string.Empty;
+        NewGroupTitle = string.Empty;
         IsNewChatDialogOpen = true;
     }
 
     [RelayCommand]
     private void CloseNewChatDialog() => IsNewChatDialogOpen = false;
 
-    [RelayCommand]
-    private void CreateNewChat()
-    {
-        var name = NewChatName.Trim();
-        if (string.IsNullOrWhiteSpace(name))
-        {
-            ShowToast("Enter a contact name first.");
-            return;
-        }
 
-        var existing = Chats.FirstOrDefault(c =>
-            string.Equals(c.DisplayName, name, StringComparison.OrdinalIgnoreCase));
-        if (existing is not null)
-        {
-            IsNewChatDialogOpen = false;
-            SelectedChat = existing;
-            ShowToast($"Switched to {existing.DisplayName}.");
-            return;
-        }
-
-        var color = AvatarPalette[Chats.Count % AvatarPalette.Length];
-        var now = DateTimeOffset.Now;
-        var newChat = new Chat
-        {
-            DisplayName = name,
-            AvatarInitials = UserProfile.ComputeInitials(name),
-            AvatarColor = color,
-            IsOnline = true,
-            LastMessageTime = now.ToString("HH:mm"),
-            LastMessageAt = now,
-            PreviewText = "Conversation started"
-        };
-
-        Chats.Insert(0, newChat);
-        ApplyFilter();
-        SelectedChat = newChat;
-        IsNewChatDialogOpen = false;
-        NewChatName = string.Empty;
-        ShowToast($"Created chat with {newChat.DisplayName}.");
-    }
-
-    [RelayCommand]
-    private void SendMessage()
-    {
-        if (SelectedChat is null)
-        {
-            ShowToast("Select a conversation first.");
-            return;
-        }
-
-        var text = MessageText.Trim();
-        if (string.IsNullOrEmpty(text))
-        {
-            return;
-        }
-
-        var now = DateTimeOffset.Now;
-        var timestamp = now.ToString("HH:mm");
-        var message = new Message(text, timestamp, isOutgoing: true, isRead: true);
-
-        SelectedChat.Messages.Add(message);
-        SelectedChat.PreviewText = text;
-        SelectedChat.LastMessageTime = timestamp;
-        SelectedChat.LastMessageAt = now;
-
-        MessageText = string.Empty;
-        IsEmojiPickerOpen = false;
-        ApplyFilter();
-        ScrollToBottomRequested?.Invoke(this, EventArgs.Empty);
-    }
 
     [RelayCommand]
     private void InsertEmoji()
@@ -614,6 +554,280 @@ public partial class MainViewModel : ObservableObject
         if (_callTimer.IsEnabled)
         {
             _callTimer.Stop();
+        }
+    }
+
+    [RelayCommand]
+    private async Task CreateNewChatAsync()
+    {
+        var names = NewChatName
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .ToList();
+        if (names.Count == 0)
+        {
+            return;
+        }
+
+        var title = NewGroupTitle.Trim();
+        try
+        {
+            var dto = names.Count == 1 && title.Length == 0
+                ? await _chatConnection.CreateChatAsync(names[0])
+                : await _chatConnection.CreateGroupAsync(title.Length > 0 ? title : string.Join(", ", names), names);
+            var chat = AddChat(dto);
+            IsNewChatDialogOpen = false;
+            SelectedChat = chat;
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException)
+        {
+            ShowToast(e.Message);
+        }
+    }
+
+    [RelayCommand]
+    private async Task LeaveChatAsync()
+    {
+        if (SelectedChat is not { IsGroup: true } chat)
+        {
+            return;
+        }
+
+        try
+        {
+            await _chatConnection.LeaveAsync(int.Parse(chat.Id));
+            IsChatSettingsOpen = false;
+            RemoveChat(int.Parse(chat.Id));
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException)
+        {
+            ShowToast(e.Message);
+        }
+    }
+
+    private void RemoveChat(int chatId)
+    {
+        var chat = Chats.FirstOrDefault(c => c.Id == chatId.ToString());
+        if (chat is null)
+        {
+            return;
+        }
+
+        _loadedChats.Remove(chat.Id);
+        Chats.Remove(chat);
+        if (SelectedChat == chat)
+        {
+            SelectedChat = null;
+        }
+        ApplyFilter();
+    }
+
+    [RelayCommand]
+    private async Task SendMessageAsync()
+    {
+        var chat = SelectedChat;
+        var body = MessageText.Trim();
+        if (chat is null || body.Length == 0)
+        {
+            return;
+        }
+
+        MessageText = string.Empty;
+        try
+        {
+            await _chatConnection.SendAsync(int.Parse(chat.Id), body);
+        }
+        catch (Exception e) when (e is HubException or InvalidOperationException)
+        {
+            MessageText = body;
+            ShowToast("The message was not sent. Check the connection.");
+        }
+    }
+
+    private async Task ConnectAsync()
+    {
+        var token = _authService.AccessToken;
+        if (token is null)
+        {
+            return;
+        }
+
+        try
+        {
+            var me = await _chatConnection.ConnectAsync(token);
+            _currentUserId = me.Id;
+            await RefreshChatsAsync();
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException)
+        {
+            ShowToast("Cannot connect to the server.");
+        }
+    }
+
+    private async Task DisconnectAsync()
+    {
+        _loadedChats.Clear();
+        Chats.Clear();
+        SelectedChat = null;
+        ApplyFilter();
+        await _chatConnection.DisconnectAsync();
+        _deletedMessages.Clear();
+    }
+
+    private async Task RefreshChatsAsync(bool throwOnError = false)
+    {
+        await _chatRefreshLock.WaitAsync();
+
+        try
+        {
+            var serverChats = await _chatConnection.GetChatsAsync();
+
+            var serverIds = serverChats.Select(c => c.Id.ToString()).ToHashSet();
+
+            foreach (var chat in Chats.ToList())
+            {
+                if (!serverIds.Contains(chat.Id) &&
+                    int.TryParse(chat.Id, out var chatId))
+                {
+                    RemoveChat(chatId);
+                }
+            }
+
+            foreach (var chat in serverChats)
+            {
+                AddChat(chat);
+            }
+        }
+
+        catch (HttpRequestException) when (!throwOnError)
+        {
+            ShowToast("Could not load the chat list.");
+        }
+        finally
+        {
+            _chatRefreshLock.Release();
+        }
+    }
+
+    private async Task LoadHistoryAsync(Chat chat)
+    {
+        if (!_loadedChats.Add(chat.Id))
+        {
+            return;
+        }
+
+        try
+        {
+            foreach (var message in await _chatConnection.GetHistoryAsync(int.Parse(chat.Id)))
+            {
+                ApplyMessage(message, isLive: false);
+            }
+
+            ScrollToBottomRequested?.Invoke(this, EventArgs.Empty);
+        }
+        catch (HttpRequestException)
+        {
+            _loadedChats.Remove(chat.Id);
+            ShowToast("Could not load the messages.");
+        }
+    }
+
+    private Chat AddChat(ChatDto dto)
+    {
+        var id = dto.Id.ToString();
+        var existing = Chats.FirstOrDefault(c => c.Id == id);
+        if (existing is not null)
+        {
+            return existing;
+        }
+
+        var name = dto.Title
+            ?? dto.Members.FirstOrDefault(m => m.Id != _currentUserId)?.Username
+            ?? "Chat";
+        var chat = new Chat
+        {
+            Id = id,
+            DisplayName = name,
+            IsGroup = dto.Title is not null,
+            AvatarInitials = name.Length >= 2 ? name[..2].ToUpperInvariant() : name.ToUpperInvariant(),
+            AvatarColor = AvatarColors[dto.Id % AvatarColors.Length]
+        };
+        Chats.Add(chat);
+        ApplyFilter();
+        return chat;
+    }
+
+    private void ApplyMessage(MessageDto dto, bool isLive)
+    {
+        if (_deletedMessages.Contains(dto.Id))
+        {
+            return;
+        }
+
+        if (dto.IsDeleted)
+        {
+            _deletedMessages.Add(dto.Id);
+        }
+
+        var chat = Chats.FirstOrDefault(c => c.Id == dto.ChatId.ToString());
+        if (chat is null)
+        {
+            _ = RefreshChatsAsync();
+            return;
+        }
+
+        var id = dto.Id.ToString();
+        var existing = chat.Messages.FirstOrDefault(m => m.Id == id);
+        if (!dto.IsDeleted && existing is not null && existing.Version >= dto.Version)
+        {
+            return;
+        }
+
+        if (dto.IsDeleted)
+        {
+            if (existing is not null)
+            {
+                chat.Messages.Remove(existing);
+            }
+        }
+        else if (existing is not null)
+        {
+            existing.Body = dto.Body;
+            existing.IsEdited = dto.EditedAt is not null;
+            existing.Version = dto.Version;
+        }
+        else
+        {
+            var message = new Message
+            {
+                Id = id,
+                Body = dto.Body,
+                SenderName = dto.SenderName,
+                Timestamp = dto.SentAt.ToLocalTime().ToString("HH:mm"),
+                IsOutgoing = dto.SenderId == _currentUserId,
+                IsEdited = dto.EditedAt is not null,
+                Version = dto.Version
+            };
+
+            var index = 0;
+            while (index < chat.Messages.Count && int.Parse(chat.Messages[index].Id) < dto.Id)
+            {
+                index++;
+            }
+            chat.Messages.Insert(index, message);
+
+            if (isLive && !message.IsOutgoing && chat != SelectedChat)
+            {
+                chat.UnreadCount++;
+            }
+        }
+
+        var last = chat.Messages.LastOrDefault();
+        chat.PreviewText = last?.Body ?? string.Empty;
+        chat.LastMessageTime = last?.Timestamp ?? string.Empty;
+
+        if (chat == SelectedChat)
+        {
+            ScrollToBottomRequested?.Invoke(this, EventArgs.Empty);
         }
     }
 
