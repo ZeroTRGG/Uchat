@@ -1,8 +1,10 @@
+using AeroChat.Models;
 using AeroChat.ViewModels;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -18,6 +20,18 @@ public partial class MainWindow : Window
 
         DataContextChanged += OnDataContextChanged;
         Loaded += OnLoaded;
+        ShellGrid.SizeChanged += (_, e) => ApplyChatListLimit(e.NewSize.Width);
+    }
+
+    /// <summary>The chat list may be dragged up to 75% of the window, keeping room for the conversation.</summary>
+    private void ApplyChatListLimit(double totalWidth)
+    {
+        const double railAndSplitter = 64 + 5;
+        const double minConversation = 240;
+
+        var column = ShellGrid.ColumnDefinitions[1];
+        var limit = Math.Min(totalWidth * 0.75, totalWidth - railAndSplitter - minConversation);
+        column.MaxWidth = Math.Max(column.MinWidth, limit);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -191,6 +205,110 @@ public partial class MainWindow : Window
         {
             BeginResizeDrag(edge.Value, e);
         }
+    }
+
+    private void OnMessageKeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
+        {
+            if (_viewModel?.SendMessageCommand.CanExecute(null) == true)
+            {
+                _viewModel.SendMessageCommand.Execute(null);
+                e.Handled = true;
+            }
+        }
+        else if (e.Key == Key.Escape && _viewModel is not null)
+        {
+            _viewModel.CancelComposerContextCommand.Execute(null);
+            _viewModel.CloseEmojiPanelCommand.Execute(null);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>The message a context-menu item belongs to (found through the bubble the menu was opened on).</summary>
+    private static Message? MessageOf(object? sender)
+    {
+        if (sender is not Control item)
+        {
+            return null;
+        }
+
+        if (item.DataContext is Message direct)
+        {
+            return direct;
+        }
+
+        var menu = item.FindLogicalAncestorOfType<ContextMenu>();
+        return (menu?.PlacementTarget as Control)?.DataContext as Message;
+    }
+
+    /// <summary>The "⋯" button: opens the same menu as a right click (for mice and trackpads without one).</summary>
+    private void OnMessageMenuPressed(object? sender, PointerPressedEventArgs e)
+    {
+        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        var bubble = (sender as Visual)?.GetVisualAncestors()
+            .OfType<Border>()
+            .FirstOrDefault(b => b.Classes.Contains("bubble"));
+
+        if (bubble?.ContextMenu is { } menu)
+        {
+            menu.Open(bubble);
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>Double click on a message starts a reply to it.</summary>
+    private void OnMessageDoubleTapped(object? sender, TappedEventArgs e)
+    {
+        if ((sender as Control)?.DataContext is Message message)
+        {
+            _viewModel?.StartReply(message);
+            ComposerBox.Focus();
+        }
+    }
+
+    private void OnReplyMessageClick(object? sender, RoutedEventArgs e)
+    {
+        if (MessageOf(sender) is { } message)
+        {
+            _viewModel?.StartReply(message);
+            ComposerBox.Focus();
+        }
+    }
+
+    private void OnEditMessageClick(object? sender, RoutedEventArgs e)
+    {
+        if (MessageOf(sender) is { } message)
+        {
+            _viewModel?.StartEdit(message);
+            ComposerBox.Focus();
+            ComposerBox.CaretIndex = ComposerBox.Text?.Length ?? 0;
+        }
+    }
+
+    private void OnDeleteMessageClick(object? sender, RoutedEventArgs e)
+    {
+        if (MessageOf(sender) is { } message)
+        {
+            _viewModel?.RequestDelete(message);
+        }
+    }
+
+    private async void OnCopyMessageClick(object? sender, RoutedEventArgs e)
+    {
+        if (MessageOf(sender) is { } message && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
+        {
+            await clipboard.SetTextAsync(message.Body);
+        }
+    }
+
+    private void OnEmojiBackdropPressed(object? sender, PointerPressedEventArgs e)
+    {
+        _viewModel?.CloseEmojiPanelCommand.Execute(null);
     }
 
     private void OnMinimizeClick(object? sender, RoutedEventArgs e)

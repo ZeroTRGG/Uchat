@@ -114,7 +114,16 @@
       <Grid Margin="0,3">
         <Border Classes="bubble"
                 Classes.outgoing="{Binding IsOutgoing}"
-                Padding="0">
+                Padding="0"
+                DoubleTapped="OnMessageDoubleTapped">
+          <Border.ContextMenu>
+            <ContextMenu>
+              <MenuItem Header="Reply" Click="OnReplyMessageClick" />
+              <MenuItem Header="Copy text" Click="OnCopyMessageClick" />
+              <MenuItem Header="Edit" Click="OnEditMessageClick" IsVisible="{Binding IsOutgoing}" />
+              <MenuItem Header="Delete" Click="OnDeleteMessageClick" IsVisible="{Binding IsOutgoing}" />
+            </ContextMenu>
+          </Border.ContextMenu>
           <Grid>
             <Border CornerRadius="15" IsHitTestVisible="False">
               <Border.Background>
@@ -129,10 +138,40 @@
 
             <StackPanel Margin="14,9,14,8" Spacing="2">
               <TextBlock Classes="bubbleTime" FontWeight="SemiBold" Text="{Binding SenderName}" IsVisible="{Binding !IsOutgoing}" />
+              <Border IsVisible="{Binding HasReply}"
+                      Margin="0,0,0,4"
+                      Padding="8,4"
+                      CornerRadius="6"
+                      Background="#1F0E71CE"
+                      BorderBrush="#0E71CE"
+                      BorderThickness="3,0,0,0">
+                <StackPanel Spacing="1">
+                  <TextBlock Text="{Binding ReplySender}"
+                             FontSize="11"
+                             FontWeight="Bold"
+                             Foreground="#0E71CE" />
+                  <TextBlock Text="{Binding ReplyBody}"
+                             FontSize="12"
+                             MaxLines="2"
+                             TextTrimming="CharacterEllipsis"
+                             Foreground="{StaticResource TextSecondaryBrush}" />
+                </StackPanel>
+              </Border>
               <TextBlock Classes="bubbleText" Text="{Binding Body}" />
               <StackPanel Orientation="Horizontal"
                           Spacing="4"
                           HorizontalAlignment="Right">
+                <Border Background="Transparent"
+                        Padding="4,0"
+                        Cursor="Hand"
+                        PointerPressed="OnMessageMenuPressed"
+                        ToolTip.Tip="Reply, edit, delete">
+                  <TextBlock Text="⋯"
+                             FontSize="15"
+                             FontWeight="Bold"
+                             Foreground="{StaticResource TextSecondaryBrush}"
+                             VerticalAlignment="Center" />
+                </Border>
                 <TextBlock Classes="bubbleTime" Text="edited" IsVisible="{Binding IsEdited}" />
                 <TextBlock Classes="bubbleTime" Text="{Binding Timestamp}" />
                 <PathIcon Classes="readMark"
@@ -266,9 +305,15 @@
         </Panel>
 
         <!-- ============================ Main shell ============================ -->
-        <Grid Grid.Row="1"
-              ColumnDefinitions="64,280,*"
+        <Grid x:Name="ShellGrid"
+              Grid.Row="1"
               IsVisible="{Binding IsAuthenticated}">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="64" />
+            <ColumnDefinition Width="300" MinWidth="220" MaxWidth="560" />
+            <ColumnDefinition Width="5" />
+            <ColumnDefinition Width="*" MinWidth="240" />
+          </Grid.ColumnDefinitions>
 
           <!-- ========================== Navigation rail ========================= -->
           <Border Grid.Column="0"
@@ -423,11 +468,20 @@
             </Grid>
           </Border>
 
+          <!-- Drag this bar left/right to resize the chat list (like Telegram) -->
+          <GridSplitter Grid.Column="2"
+                        Width="5"
+                        ResizeDirection="Columns"
+                        ResizeBehavior="PreviousAndNext"
+                        Background="#33FFFFFF"
+                        Cursor="SizeWestEast"
+                        ToolTip.Tip="Drag to resize" />
+
           <!-- ============================ Chat panel =========================== -->
-          <Grid Grid.Column="2">
+          <Grid Grid.Column="3" ClipToBounds="True">
 
             <Grid IsVisible="{Binding IsChatsTab}"
-                  RowDefinitions="65,*,65">
+                  RowDefinitions="65,*,Auto,65">
 
               <!-- Chat header -->
               <Border Grid.Row="0"
@@ -814,6 +868,87 @@
                   </StackPanel>
                 </Border>
 
+                <!-- Delete message confirmation -->
+                <Grid IsVisible="{Binding IsDeleteDialogOpen}"
+                      Background="#66000000"
+                      HorizontalAlignment="Stretch"
+                      VerticalAlignment="Stretch">
+                  <Border Width="320"
+                          Padding="24,20"
+                          CornerRadius="16"
+                          Background="#F5FFFFFF"
+                          BorderBrush="#E6FFFFFF"
+                          BorderThickness="1"
+                          BoxShadow="0 14 36 0 #66001E33"
+                          HorizontalAlignment="Center"
+                          VerticalAlignment="Center">
+                    <StackPanel Spacing="12">
+                      <TextBlock Text="Delete message?"
+                                 FontSize="16"
+                                 FontWeight="Bold"
+                                 Foreground="{StaticResource TextPrimaryBrush}" />
+                      <TextBlock Text="{Binding PendingDelete.Body}"
+                                 FontSize="12"
+                                 MaxLines="3"
+                                 TextTrimming="CharacterEllipsis"
+                                 TextWrapping="Wrap"
+                                 Foreground="{StaticResource TextSecondaryBrush}" />
+                      <TextBlock Text="It will disappear for everyone in this chat."
+                                 FontSize="11"
+                                 Foreground="{StaticResource TextSecondaryBrush}" />
+                      <Grid ColumnDefinitions="*,8,*">
+                        <Button Grid.Column="0"
+                                Classes="jelly glass"
+                                Content="Cancel"
+                                Command="{Binding CancelDeleteCommand}"
+                                HorizontalAlignment="Stretch" />
+                        <Button Grid.Column="2"
+                                Classes="jelly red"
+                                Content="Delete"
+                                Command="{Binding ConfirmDeleteCommand}"
+                                HorizontalAlignment="Stretch" />
+                      </Grid>
+                    </StackPanel>
+                  </Border>
+                </Grid>
+
+                <!-- Emoji picker -->
+                <Grid IsVisible="{Binding IsEmojiPanelOpen}">
+                  <Border Background="Transparent"
+                          PointerPressed="OnEmojiBackdropPressed" />
+                  <Border Width="344"
+                          Padding="8"
+                          Margin="0,0,14,10"
+                          CornerRadius="14"
+                          Background="#F5FFFFFF"
+                          BorderBrush="#E6FFFFFF"
+                          BorderThickness="1"
+                          BoxShadow="0 10 28 0 #55001E33"
+                          HorizontalAlignment="Right"
+                          VerticalAlignment="Bottom">
+                    <ItemsControl ItemsSource="{Binding Emojis}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel />
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Button Classes="jelly glass"
+                                  Width="38"
+                                  Height="38"
+                                  Padding="0"
+                                  Margin="2"
+                                  FontSize="20"
+                                  Content="{Binding}"
+                                  Command="{Binding $parent[ItemsControl].DataContext.InsertEmojiCommand}"
+                                  CommandParameter="{Binding}" />
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </Border>
+                </Grid>
+
                 <!-- New Conversation Dialog Modal -->
                 <Grid IsVisible="{Binding IsNewChatDialogOpen}"
                       Background="#66000000"
@@ -862,8 +997,46 @@
                 </Grid>
               </Panel>
 
-              <!-- Composer bar -->
+              <!-- Reply / edit banner -->
               <Border Grid.Row="2"
+                      IsVisible="{Binding IsComposerBannerVisible}"
+                      Background="{StaticResource InputBarBrush}"
+                      BorderBrush="{StaticResource GlassBorderBrush}"
+                      BorderThickness="0,1,0,0"
+                      Padding="14,6">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <Border Width="3"
+                          CornerRadius="2"
+                          Background="#0E71CE"
+                          Margin="0,0,10,0" />
+                  <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="{Binding BannerTitle}"
+                               FontSize="12"
+                               FontWeight="Bold"
+                               Foreground="#0E71CE" />
+                    <TextBlock Text="{Binding BannerText}"
+                               FontSize="12"
+                               MaxLines="1"
+                               TextTrimming="CharacterEllipsis"
+                               Foreground="{StaticResource TextSecondaryBrush}" />
+                  </StackPanel>
+                  <Button Grid.Column="2"
+                          Classes="jelly glass"
+                          Width="28"
+                          Height="28"
+                          Padding="0"
+                          Command="{Binding CancelComposerContextCommand}"
+                          ToolTip.Tip="Cancel (Esc)">
+                    <PathIcon Data="{StaticResource IconClose}"
+                              Width="10"
+                              Height="10"
+                              Foreground="#2B6D96" />
+                  </Button>
+                </Grid>
+              </Border>
+
+              <!-- Composer bar -->
+              <Border Grid.Row="3"
                       Background="{StaticResource InputBarBrush}"
                       BorderBrush="{StaticResource GlassBorderBrush}"
                       BorderThickness="0,1,0,0">
@@ -876,7 +1049,7 @@
                            Watermark="Type a message…"
                            Text="{Binding MessageText, Mode=TwoWay}"
                            AcceptsReturn="False"
-                           />
+                           KeyDown="OnMessageKeyDown" />
 
                   <Button Grid.Column="1"
                           Classes="jelly glass"
@@ -884,8 +1057,8 @@
                           Height="38"
                           Padding="0"
                           Margin="10,0,0,0"
-                          Command="{Binding InsertEmojiCommand}"
-                          ToolTip.Tip="Insert emoji">
+                          Command="{Binding ToggleEmojiPanelCommand}"
+                          ToolTip.Tip="Emoji">
                     <PathIcon Data="{StaticResource IconSmile}"
                               Width="18"
                               Height="18"
@@ -928,7 +1101,7 @@
                      Stretch="UniformToFill" />
               <Border Background="#40F0F8FF" />
 
-              <Border Width="600"
+              <Border MaxWidth="600"
                       Margin="0,24"
                       Padding="28,24"
                       CornerRadius="18"
@@ -936,7 +1109,7 @@
                       BorderBrush="#E6FFFFFF"
                       BorderThickness="1.5"
                       BoxShadow="0 16 48 0 #4D002F55"
-                      HorizontalAlignment="Center"
+                      HorizontalAlignment="Stretch"
                       VerticalAlignment="Stretch">
                 <Grid RowDefinitions="Auto,Auto,*">
                   <Grid ColumnDefinitions="Auto,*,Auto">

@@ -35,6 +35,19 @@ public partial class Message : ObservableObject
 
     public long Version { get; set; }
 
+    /// <summary>Id of the message this one replies to; null when it is not a reply.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasReply))]
+    private int? _replyToId;
+
+    [ObservableProperty]
+    private string _replySender = string.Empty;
+
+    [ObservableProperty]
+    private string _replyBody = string.Empty;
+
+    public bool HasReply => ReplyToId is not null;
+
     /// <summary>Outgoing, read messages get the double check mark.</summary>
     public bool ShowReadReceipt => IsOutgoing && IsRead;
 
