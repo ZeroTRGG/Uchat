@@ -147,10 +147,9 @@
     </Grid>
 
     <!-- Main Content Area: Split 2-column layout -->
-    <Grid Margin="48,60,48,68"
+    <Grid Margin="48,54,48,60"
           ColumnDefinitions="1.1*,Auto,1.2*"
           MaxWidth="1060"
-          MaxHeight="620"
           VerticalAlignment="Center"
           HorizontalAlignment="Center">
 
@@ -213,11 +212,19 @@
                      Foreground="#E6F2FF"
                      TextWrapping="Wrap"
                      LineHeight="18"
-                     Margin="2,4,0,0" />
+                     Margin="2,4,0,0"
+                     IsVisible="{Binding HasQuickProfiles}" />
+          <TextBlock Text="Sign in to your AeroChat account or create a new profile on the right."
+                     FontSize="13"
+                     Foreground="#E6F2FF"
+                     TextWrapping="Wrap"
+                     LineHeight="18"
+                     Margin="2,4,0,0"
+                     IsVisible="{Binding !HasQuickProfiles}" />
         </StackPanel>
 
-        <!-- Quick User Tiles List (Windows XP style) -->
-        <StackPanel Spacing="10">
+        <!-- Quick User Tiles List (Windows XP style, optional dev mock) -->
+        <StackPanel Spacing="10" IsVisible="{Binding HasQuickProfiles}">
           <TextBlock Text="SELECT AN ACCOUNT TO SIGN IN"
                      FontSize="11"
                      FontWeight="Bold"
@@ -325,33 +332,20 @@
               Padding="32,22"
               Margin="32,0,0,0"
               VerticalAlignment="Center">
-
+        <ScrollViewer VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="13">
 
-          <!-- Card Header & Form Switcher Pills -->
-          <Grid ColumnDefinitions="*,Auto">
-            <StackPanel VerticalAlignment="Center" Spacing="2">
-              <TextBlock Text="{Binding FormTitle}"
-                         FontSize="20"
-                         FontWeight="Bold"
-                         Foreground="{StaticResource TextPrimaryBrush}" />
-              <TextBlock Text="Enter your Aero account credentials"
-                         FontSize="12"
-                         Foreground="{StaticResource TextSecondaryBrush}" />
-            </StackPanel>
-
-            <!-- Mode Switcher Pill -->
-            <Button Grid.Column="1"
-                    Classes="jelly blue"
-                    Height="28"
-                    Padding="12,0"
-                    Command="{Binding ToggleModeCommand}">
-              <TextBlock Text="{Binding SubmitButtonText}"
-                         FontSize="11"
-                         FontWeight="SemiBold"
-                         Foreground="White" />
-            </Button>
-          </Grid>
+          <!-- Card Header -->
+          <StackPanel VerticalAlignment="Center" Spacing="2">
+            <TextBlock Text="{Binding FormTitle}"
+                       FontSize="20"
+                       FontWeight="Bold"
+                       Foreground="{StaticResource TextPrimaryBrush}" />
+            <TextBlock Text="{Binding FormSubtitle}"
+                       FontSize="12"
+                       Foreground="{StaticResource TextSecondaryBrush}" />
+          </StackPanel>
 
           <!-- Error Alert Banner -->
           <Border CornerRadius="10"
@@ -376,64 +370,83 @@
           </Border>
 
           <!-- Fields -->
-          <StackPanel Spacing="12">
+          <StackPanel Spacing="11">
+            <StackPanel.KeyBindings>
+              <KeyBinding Gesture="Enter" Command="{Binding SubmitCommand}" />
+            </StackPanel.KeyBindings>
 
             <!-- Display Name (Register Mode Only) -->
-            <StackPanel Spacing="5" IsVisible="{Binding IsRegisterMode}">
+            <StackPanel Spacing="4" IsVisible="{Binding IsRegisterMode}">
               <TextBlock Text="Display Name"
                          FontSize="11"
                          FontWeight="SemiBold"
                          Foreground="{StaticResource TextSecondaryBrush}" />
               <TextBox Text="{Binding DisplayName, Mode=TwoWay}"
+                       Classes.error="{Binding HasDisplayNameError}"
                        Watermark="e.g. Alex Chen"
                        Height="36"
                        CornerRadius="8"
                        BorderBrush="{StaticResource GlassBorderBrush}"
                        Background="#F7FBFF" />
+              <TextBlock Classes="fieldError"
+                         Text="{Binding DisplayNameError}"
+                         IsVisible="{Binding HasDisplayNameError}" />
             </StackPanel>
 
-            <!-- Username or Email -->
-            <StackPanel Spacing="5">
-              <TextBlock Text="Username or Email"
+            <!-- Email -->
+            <StackPanel Spacing="4">
+              <TextBlock Text="Email"
                          FontSize="11"
                          FontWeight="SemiBold"
                          Foreground="{StaticResource TextSecondaryBrush}" />
               <TextBox Text="{Binding UsernameOrEmail, Mode=TwoWay}"
-                       Watermark="alex.chen@aero.chat"
+                       Classes.error="{Binding HasEmailError}"
+                       Watermark="e.g. alex.chen@aero.chat"
                        Height="36"
                        CornerRadius="8"
                        BorderBrush="{StaticResource GlassBorderBrush}"
                        Background="#F7FBFF" />
+              <TextBlock Classes="fieldError"
+                         Text="{Binding EmailError}"
+                         IsVisible="{Binding HasEmailError}" />
             </StackPanel>
 
             <!-- Password -->
-            <StackPanel Spacing="5">
+            <StackPanel Spacing="4">
               <TextBlock Text="Password"
                          FontSize="11"
                          FontWeight="SemiBold"
                          Foreground="{StaticResource TextSecondaryBrush}" />
               <TextBox Text="{Binding Password, Mode=TwoWay}"
+                       Classes.error="{Binding HasPasswordError}"
                        PasswordChar="•"
-                       Watermark="••••••••"
+                       Watermark="Enter password (min. 3 characters)"
                        Height="36"
                        CornerRadius="8"
                        BorderBrush="{StaticResource GlassBorderBrush}"
                        Background="#F7FBFF" />
+              <TextBlock Classes="fieldError"
+                         Text="{Binding PasswordError}"
+                         IsVisible="{Binding HasPasswordError}" />
             </StackPanel>
 
             <!-- Confirm Password (Register Mode Only) -->
-            <StackPanel Spacing="5" IsVisible="{Binding IsRegisterMode}">
+            <StackPanel Spacing="4" IsVisible="{Binding IsRegisterMode}">
               <TextBlock Text="Confirm Password"
                          FontSize="11"
                          FontWeight="SemiBold"
                          Foreground="{StaticResource TextSecondaryBrush}" />
               <TextBox Text="{Binding ConfirmPassword, Mode=TwoWay}"
+                       Classes.error="{Binding HasConfirmPasswordError}"
                        PasswordChar="•"
-                       Watermark="••••••••"
+                       Watermark="Repeat your password"
                        Height="36"
                        CornerRadius="8"
                        BorderBrush="{StaticResource GlassBorderBrush}"
                        Background="#F7FBFF" />
+              <TextBlock Classes="fieldError"
+                         Text="{Binding ConfirmPasswordError}"
+                         IsVisible="{Binding HasConfirmPasswordError}" />
             </StackPanel>
 
             <!-- Remember Me Checkbox -->
@@ -562,6 +575,7 @@
           </StackPanel>
 
         </StackPanel>
+        </ScrollViewer>
       </Border>
 
     </Grid>
