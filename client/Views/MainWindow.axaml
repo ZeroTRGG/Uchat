@@ -628,107 +628,6 @@
                   </StackPanel>
                 </Border>
 
-                <!-- Active Call Floating Banner -->
-                <Border HorizontalAlignment="Center"
-                        VerticalAlignment="Top"
-                        Margin="0,16,0,0"
-                        Padding="18,10"
-                        CornerRadius="18"
-                        Background="#E60D2742"
-                        BorderBrush="#9980D4FF"
-                        BorderThickness="1.5"
-                        BoxShadow="0 10 32 0 #8000213D"
-                        IsVisible="{Binding IsInCall}">
-                  <Grid ColumnDefinitions="Auto,Auto,Auto">
-                    <!-- Call avatar with glowing border -->
-                    <Border Width="40"
-                            Height="40"
-                            CornerRadius="20"
-                            Background="{Binding ActiveCallAvatarColor, Converter={StaticResource HexToBrush}}"
-                            BorderBrush="#FFFFFF"
-                            BorderThickness="1.5"
-                            BoxShadow="0 0 10 0 #8048C6F7">
-                      <TextBlock Text="{Binding ActiveCallAvatarInitials}"
-                                 FontSize="14"
-                                 FontWeight="Bold"
-                                 Foreground="White"
-                                 HorizontalAlignment="Center"
-                                 VerticalAlignment="Center" />
-                    </Border>
-
-                    <!-- Call details -->
-                    <StackPanel Grid.Column="1"
-                                Margin="14,0,24,0"
-                                MinWidth="140"
-                                VerticalAlignment="Center"
-                                Spacing="2">
-                      <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Classes="callName"
-                                   Text="{Binding SelectedChat.DisplayName}" />
-                        <Border CornerRadius="4"
-                                Background="#33FFFFFF"
-                                Padding="6,1"
-                                VerticalAlignment="Center">
-                          <TextBlock Classes="callType"
-                                     Text="{Binding ActiveCallType}" />
-                        </Border>
-                      </StackPanel>
-
-                      <TextBlock Classes="callStatus"
-                                 Text="{Binding ActiveCallStatus}" />
-                    </StackPanel>
-
-                    <!-- Controls: Mute, Video, End -->
-                    <StackPanel Grid.Column="2"
-                                Orientation="Horizontal"
-                                Spacing="8"
-                                VerticalAlignment="Center">
-                      <Button Classes="jelly glass"
-                              Width="34"
-                              Height="34"
-                              Padding="0"
-                              Command="{Binding ToggleMuteCommand}"
-                              ToolTip.Tip="Mute microphone">
-                        <PathIcon Data="{StaticResource IconMic}"
-                                  Width="14"
-                                  Height="14"
-                                  Foreground="White" />
-                      </Button>
-
-                      <Button Classes="jelly glass"
-                              Width="34"
-                              Height="34"
-                              Padding="0"
-                              Command="{Binding ToggleVideoCommand}"
-                              ToolTip.Tip="Toggle video">
-                        <PathIcon Data="{StaticResource IconVideo}"
-                                  Width="14"
-                                  Height="14"
-                                  Foreground="White" />
-                      </Button>
-
-                      <Button Classes="jelly red"
-                              Height="34"
-                              Padding="14,0"
-                              Command="{Binding EndCallCommand}"
-                              ToolTip.Tip="End call">
-                        <StackPanel Orientation="Horizontal" Spacing="6">
-                          <PathIcon Data="{StaticResource IconHangup}"
-                                    Width="14"
-                                    Height="14"
-                                    Foreground="White"
-                                    VerticalAlignment="Center" />
-                          <TextBlock Text="End"
-                                     FontSize="12"
-                                     FontWeight="Bold"
-                                     Foreground="White"
-                                     VerticalAlignment="Center" />
-                        </StackPanel>
-                      </Button>
-                    </StackPanel>
-                  </Grid>
-                </Border>
-
                 <!-- Conversation Settings Popup / Flyout -->
                 <Border HorizontalAlignment="Right"
                         VerticalAlignment="Top"
@@ -1125,6 +1024,113 @@
                 </StackPanel>
               </Border>
             </Panel>
+
+            <!-- Active Call Floating Banner -->
+            <Border HorizontalAlignment="Center"
+                    VerticalAlignment="Top"
+                    Margin="0,80,0,0"
+                    Padding="18,10"
+                    CornerRadius="18"
+                    Background="#E60D2742"
+                    BorderBrush="#9980D4FF"
+                    BorderThickness="1.5"
+                    BoxShadow="0 10 32 0 #8000213D"
+                    IsVisible="{Binding IsInCall}">
+              <Grid ColumnDefinitions="Auto,Auto,Auto">
+                <!-- Call avatar with glowing border -->
+                <Border Width="40"
+                        Height="40"
+                        CornerRadius="20"
+                        Background="{Binding ActiveCallAvatarColor, Converter={StaticResource HexToBrush}}"
+                        BorderBrush="#FFFFFF"
+                        BorderThickness="1.5"
+                        BoxShadow="0 0 10 0 #8048C6F7">
+                  <TextBlock Text="{Binding ActiveCallAvatarInitials}"
+                             FontSize="14"
+                             FontWeight="Bold"
+                             Foreground="White"
+                             HorizontalAlignment="Center"
+                             VerticalAlignment="Center" />
+                </Border>
+
+                <!-- Call details -->
+                <StackPanel Grid.Column="1"
+                            Margin="14,0,24,0"
+                            MinWidth="140"
+                            VerticalAlignment="Center"
+                            Spacing="2">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <TextBlock Classes="callName"
+                               Text="{Binding ActiveCallName}" />
+                    <Border CornerRadius="4"
+                            Background="#33FFFFFF"
+                            Padding="6,1"
+                            VerticalAlignment="Center">
+                      <TextBlock Classes="callType"
+                                 Text="{Binding ActiveCallType}" />
+                    </Border>
+                  </StackPanel>
+
+                  <TextBlock Classes="callStatus"
+                             Text="{Binding ActiveCallStatus}" />
+                </StackPanel>
+
+                <!-- Controls: Mute, Video, End -->
+                <StackPanel Grid.Column="2"
+                            Orientation="Horizontal"
+                            Spacing="8"
+                            VerticalAlignment="Center">
+                  <Button Classes="jelly glass"
+                          Width="34"
+                          Height="34"
+                          Padding="0"
+                          Command="{Binding ToggleMuteCommand}"
+                          ToolTip.Tip="Mute microphone">
+                    <PathIcon Data="{StaticResource IconMic}"
+                              Width="14"
+                              Height="14"
+                              Foreground="White" />
+                  </Button>
+
+                  <Button Classes="jelly glass"
+                          Width="34"
+                          Height="34"
+                          Padding="0"
+                          Command="{Binding ToggleVideoCommand}"
+                          ToolTip.Tip="Toggle video">
+                    <PathIcon Data="{StaticResource IconVideo}"
+                              Width="14"
+                              Height="14"
+                              Foreground="White" />
+                  </Button>
+
+                  <Button Classes="jelly red"
+                          Height="34"
+                          Padding="14,0"
+                          Command="{Binding EndCallCommand}"
+                          ToolTip.Tip="End call">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <PathIcon Data="{StaticResource IconHangup}"
+                                Width="14"
+                                Height="14"
+                                Foreground="White"
+                                VerticalAlignment="Center" />
+                      <TextBlock Text="End"
+                                 FontSize="12"
+                                 FontWeight="Bold"
+                                 Foreground="White"
+                                 VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+
+                  <Button Content="Accept"
+                          Classes="jelly green"
+                          IsVisible="{Binding IsIncomingCall}"
+                          Command="{Binding AcceptCallCommand}" />
+                </StackPanel>
+              </Grid>
+            </Border>
+
           </Grid>
         </Grid>
       </Grid>

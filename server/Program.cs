@@ -93,6 +93,8 @@ builder.Services.AddSwaggerGen(options => //ХУЙНЯ С JWT METANIT.COM
 builder.Services.AddDbContext<ApplicationDbContext>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<ChatService>();
+builder.Services.AddSingleton<SipEndpointRegistry>();
+
 builder.Services.AddSignalR();
 
 
