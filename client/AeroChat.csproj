@@ -1,7 +1,11 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
+    <AudioRuntime Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</AudioRuntime>
+    <AudioRuntime Condition="'$(AudioRuntime)' == ''">$(NETCoreSdkRuntimeIdentifier)</AudioRuntime>
     <TargetFramework>net10.0</TargetFramework>
+    <TargetFramework Condition="$(AudioRuntime.StartsWith('win'))">net10.0-windows10.0.17763.0</TargetFramework>
+    <EnableWindowsTargeting Condition="$(AudioRuntime.StartsWith('win'))">true</EnableWindowsTargeting>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
@@ -23,7 +27,6 @@
     <PackageReference Include="BCrypt.Net-Next" Version="4.2.0" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="Hexa.NET.MiniAudio" Version="1.0.1" />
-    <PackageReference Include="Joshooaj.FFmpeg.AutoGen" Version="8.1.2" />
     <PackageReference Include="Microsoft.AspNetCore.SignalR.Client" Version="10.*" />
     <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.*">
@@ -32,10 +35,20 @@
     </PackageReference>
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.*" />
     <PackageReference Include="SIPSorcery" Version="10.0.22" />
-    <PackageReference Include="SIPSorceryMedia.FFmpeg" Version="10.0.22" />
-    <PackageReference Include="SIPSorceryMedia.SDL2" Version="8.0.7" />
     <PackageReference Include="SoundFlow" Version="1.4.2" />
     <PackageReference Include="xunit" Version="2.9.3" />
+  </ItemGroup>
+
+  <ItemGroup Condition="$(AudioRuntime.StartsWith('win'))">
+    <PackageReference Include="SIPSorceryMedia.Windows" Version="10.0.22" />
+    <Compile Remove="Services/PipeWireMicrophoneSource.cs;Services/SDL2AudioEndPoint.cs;Services/CallAudio.Sdl.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="!$(AudioRuntime.StartsWith('win'))">
+    <Compile Remove="Services/CallAudio.Windows.cs" />
+    <PackageReference Include="Joshooaj.FFmpeg.AutoGen" Version="8.1.2" />
+    <PackageReference Include="SIPSorceryMedia.FFmpeg" Version="10.0.22" />
+    <PackageReference Include="SIPSorceryMedia.SDL2" Version="8.0.7" />
   </ItemGroup>
 
   <ItemGroup>

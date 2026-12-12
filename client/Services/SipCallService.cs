@@ -4,8 +4,6 @@ using SIPSorcery.Media;
 using SIPSorcery.SIP;
 using SIPSorcery.SIP.App;
 using SIPSorceryMedia.Abstractions;
-using SIPSorceryMedia.FFmpeg;
-using SIPSorceryMedia.SDL2;
 
 namespace AeroChat.Services
 {
@@ -26,17 +24,13 @@ namespace AeroChat.Services
         //audio
         private VoIPMediaSession CreateAudioSession()
         {
-            FFmpegInit.Initialise(libPath: FFmpeg.AutoGen.ffmpeg.RootPath);
-
-            SIPSorceryMedia.SDL2.SDL2Helper.InitSDL();
-
             var encoder = new AudioEncoder();
-
-            IAudioSource microphone = OperatingSystem.IsLinux()
-                ? new PipeWireMicrophoneSource(encoder)
-                : new FFmpegMicrophoneSource("default", encoder, 160);
-
-            var speakers = new SDL2AudioEndPoint(null!, encoder);
+            IAudioSource microphone;
+            IAudioSink speakers;
+            if (OperatingSystem.IsWindows())
+                (microphone, speakers) = CallAudio.CreateWindows(encoder);
+            else
+                (microphone, speakers) = CallAudio.CreateSdl(encoder);
 
             microphone.OnAudioSourceError += error =>
                 Console.Error.WriteLine($"Microphone: {error}");
@@ -52,17 +46,19 @@ namespace AeroChat.Services
                 AudioSink = speakers
             });
 
-            // The legacy SDL2 sink needs the negotiated format to open its playback device.
-            mediaSession.OnAudioFormatsNegotiated += formats =>
+            if (!OperatingSystem.IsWindows())
             {
-                if (formats.Count > 0)
-                    speakers.SetAudioSinkFormat(formats[0]);
-            };
+                mediaSession.OnAudioFormatsNegotiated += formats =>
+                {
+                    if (formats.Count > 0)
+                        speakers.SetAudioSinkFormat(formats[0]);
+                };
+            }
 
             return mediaSession;
         }
 
-        
+
 
 
         public SipCallService(int port)
@@ -126,14 +122,14 @@ namespace AeroChat.Services
 
 
             return userAgent.Answer(incomingCall, mediaSession, publicIpAddress);
-        }   
-        
+        }
+
         public Task<bool> Call(SIPCallDescriptor callDescriptor, int ringTimeout = 0)
         {
             var mediaSession = CreateAudioSession();
 
 
-            return userAgent.Call(callDescriptor, mediaSession,ringTimeout);
+            return userAgent.Call(callDescriptor, mediaSession, ringTimeout);
         }
 
 
