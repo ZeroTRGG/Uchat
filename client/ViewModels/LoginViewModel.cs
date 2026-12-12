@@ -164,13 +164,17 @@ public partial class LoginViewModel : ObservableObject
             return;
         }
 
-        if (IsRegisterMode)
+        try
         {
-            await RegisterAsync();
+            if (IsRegisterMode)
+                await RegisterAsync();
+            else
+                await LoginAsync();
         }
-        else
+        catch (Exception e) when (e is IOException or HttpRequestException or OperationCanceledException
+            or TimeoutException or System.Text.Json.JsonException or FormatException)
         {
-            await LoginAsync();
+            ErrorMessage = "Could not complete the request. Check your connection and try again.";
         }
     }
 
@@ -191,8 +195,6 @@ public partial class LoginViewModel : ObservableObject
         IsLoading = true;
         try
         {
-            await Task.Delay(200);
-
             var result = await _authService.LoginWithResultAsync(UsernameOrEmail, Password);
             if (!result.IsSuccess)
             {
@@ -224,8 +226,6 @@ public partial class LoginViewModel : ObservableObject
         IsLoading = true;
         try
         {
-            await Task.Delay(200);
-
             var registerResult = await _authService.RegisterWithResultAsync(DisplayName, UsernameOrEmail, Password);
             if (!registerResult.IsSuccess)
             {
@@ -237,7 +237,7 @@ public partial class LoginViewModel : ObservableObject
             if (!loginResult.IsSuccess)
             {
                 IsRegisterMode = false;
-                ErrorMessage = "Account created! Please sign in.";
+                ErrorMessage = $"Account created. {loginResult.ErrorMessage} Please sign in.";
             }
             else if (_authService.CurrentUser is not null)
             {
@@ -248,24 +248,6 @@ public partial class LoginViewModel : ObservableObject
         {
             IsLoading = false;
         }
-    }
-
-    [RelayCommand]
-    private void LoginWithGoogle()
-    {
-        ErrorMessage = "Google sign-in is not connected in this build.";
-    }
-
-    [RelayCommand]
-    private void LoginWithGitHub()
-    {
-        ErrorMessage = "GitHub sign-in is not connected in this build.";
-    }
-
-    [RelayCommand]
-    private void LoginWithLinkedIn()
-    {
-        ErrorMessage = "LinkedIn sign-in is not connected in this build.";
     }
 
     private void ClearErrors()
@@ -282,17 +264,17 @@ public partial class LoginViewModel : ObservableObject
         var trimmed = value?.Trim() ?? string.Empty;
         if (string.IsNullOrEmpty(trimmed))
         {
-            return "Display name is required.";
+            return "Username is required.";
         }
 
         if (trimmed.Length < MinDisplayNameLength)
         {
-            return $"Display name must be at least {MinDisplayNameLength} characters.";
+            return $"Username must be at least {MinDisplayNameLength} characters.";
         }
 
         if (trimmed.Length > MaxDisplayNameLength)
         {
-            return $"Display name must be {MaxDisplayNameLength} characters or fewer.";
+            return $"Username must be {MaxDisplayNameLength} characters or fewer.";
         }
 
         return null;
