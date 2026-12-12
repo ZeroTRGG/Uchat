@@ -182,7 +182,7 @@
                         <TextBlock Text="{Binding Initials}"
                                    FontSize="15"
                                    FontWeight="Bold"
-                                   Foreground="White"
+                                   Foreground="{DynamicResource ButtonTextBrush}"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center" />
                       </Grid>
@@ -214,7 +214,7 @@
                       <PathIcon Data="{StaticResource IconSend}"
                                 Width="12"
                                 Height="12"
-                                Foreground="White"
+                                Foreground="{DynamicResource ButtonTextBrush}"
                                 HorizontalAlignment="Center"
                                 VerticalAlignment="Center" />
                     </Border>
@@ -391,12 +391,12 @@
               <PathIcon Data="{StaticResource IconLock}"
                         Width="14"
                         Height="14"
-                        Foreground="White"
+                        Foreground="{DynamicResource ButtonTextBrush}"
                         VerticalAlignment="Center" />
               <TextBlock Text="{Binding SubmitButtonText}"
                          FontSize="14"
                          FontWeight="Bold"
-                         Foreground="White"
+                         Foreground="{DynamicResource ButtonTextBrush}"
                          VerticalAlignment="Center" />
             </StackPanel>
           </Button>

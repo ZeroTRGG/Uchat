@@ -9,9 +9,7 @@ public partial class AppSettings : ObservableObject
 {
     public const string AeroRoyale = "Aero Royale";
     public const string ClassicBlue = "Classic Blue";
-    public const string Midnight = "Win95 Midnight";
-    public const string Hacker = "Hacker";
-    public const string Electric = "Electric Eclipse";
+    public const string Midnight = "Win 95 Dark";
     public const string TeaGarden = "Tea Garden";
 
     [ObservableProperty]

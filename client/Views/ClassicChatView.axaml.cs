@@ -1,0 +1,52 @@
+using AeroChat.Models;
+using AeroChat.ViewModels;
+using Avalonia.Controls;
+using Avalonia.Input;
+using Avalonia.Interactivity;
+using Avalonia.Threading;
+
+namespace AeroChat.Views;
+
+public partial class ClassicChatView : UserControl
+{
+    private MainViewModel? _viewModel;
+
+    public ClassicChatView()
+    {
+        InitializeComponent();
+        Loaded += ScrollToBottom;
+        DataContextChanged += (_, _) =>
+        {
+            if (_viewModel is not null)
+                _viewModel.ScrollToBottomRequested -= ScrollToBottom;
+            _viewModel = DataContext as MainViewModel;
+            if (_viewModel is not null)
+                _viewModel.ScrollToBottomRequested += ScrollToBottom;
+        };
+    }
+
+    private void OnBackToMessages(object? sender, RoutedEventArgs e)
+    {
+        if (_viewModel is not null)
+            _viewModel.SelectedChat = null;
+    }
+
+    private void ScrollToBottom(object? sender, EventArgs e) =>
+        Dispatcher.UIThread.Post(() => HistoryScrollViewer.ScrollToEnd(), DispatcherPriority.Background);
+
+    private void OnMessageContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is not Border { DataContext: Message { IsOutgoing: true,
+                IsEditing: false, IsConfirmingDelete: false, IsSaving: false } message } row)
+            return;
+        new ContextMenu
+        {
+            Items =
+            {
+                new MenuItem { Header = "Edit", Command = message.BeginEditCommand },
+                new MenuItem { Header = "Delete", Command = message.BeginDeleteCommand }
+            }
+        }.Open(row);
+        e.Handled = true;
+    }
+}
