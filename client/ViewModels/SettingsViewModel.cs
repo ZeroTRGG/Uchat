@@ -37,15 +37,11 @@ public partial class SettingsViewModel : ObservableObject
 
     public AppSettings Settings { get; } = new();
 
-    public string VolumeLabel => $"{(int)Math.Round(Settings.SoundVolume)}%";
+    public IReadOnlyList<string> AvailableThemes { get; } =
+        [AppSettings.AeroRoyale, AppSettings.ClassicBlue, AppSettings.Midnight,
+         AppSettings.Hacker, AppSettings.Electric, AppSettings.TeaGarden];
 
-    public IReadOnlyList<string> AvailableThemes { get; } = new[]
-    {
-        "Aero Royale (Default)",
-        "Windows XP Luna",
-        "Energy Blue (Royale)",
-        "Aero Glass Crystal"
-    };
+    public string VolumeLabel => $"{(int)Math.Round(Settings.SoundVolume)}%";
 
     private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
