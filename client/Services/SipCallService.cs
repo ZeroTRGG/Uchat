@@ -21,13 +21,17 @@ namespace AeroChat.Services
         int port;
         public int Port => port;
 
+        bool isMuted;
+        readonly object audioMuteLock = new();
+
         //audio
+
+        IAudioSource? microphone;
+        IAudioSink speakers;
         private VoIPMediaSession CreateAudioSession()
         {
             var encoder = new AudioEncoder(includeOpus: true);
 
-            IAudioSource microphone;
-            IAudioSink speakers;
             if (OperatingSystem.IsWindows())
                 (microphone, speakers) = CallAudio.CreateWindows(encoder);
             else
@@ -46,6 +50,19 @@ namespace AeroChat.Services
                 AudioSource = microphone,
                 AudioSink = speakers
             });
+
+            lock (audioMuteLock)
+                isMuted = false;
+                
+            microphone.OnAudioSourceEncodedSample -= mediaSession.SendAudio;
+            microphone.OnAudioSourceEncodedSample += (duration, sample) =>
+            {
+                lock (audioMuteLock)
+                {
+                    if (!isMuted)
+                        mediaSession.SendAudio(duration, sample);
+                }
+            };
 
             if (!OperatingSystem.IsWindows())
             {
@@ -143,5 +160,28 @@ namespace AeroChat.Services
 
             return userAgent.Call(destination, null, null, mediaSession, ringTimeout);
         }
+
+        public Task PauseAudio()
+        {
+            if (microphone == null)
+            {
+                return  Task.CompletedTask;
+            }
+            lock (audioMuteLock)
+                isMuted = true;
+            return Task.CompletedTask;
+        }
+
+        public Task ResumeAudio()
+        {
+            if (microphone == null)
+            {
+                return  Task.CompletedTask;
+            }
+            lock (audioMuteLock)
+                isMuted = false;
+            return Task.CompletedTask;
+        }
+
     }
 }

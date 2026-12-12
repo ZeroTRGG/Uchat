@@ -91,6 +91,16 @@ public partial class MainViewModel : ObservableObject
     private bool _isInCall;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ToggleMuteCommand))]
+    private bool _isCallConnected;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MicrophoneToolTip))]
+    private bool _isMicrophoneMuted;
+
+    public string MicrophoneToolTip => IsMicrophoneMuted ? "Unmute microphone" : "Mute microphone";
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AcceptCallCommand))]
     private bool _isIncomingCall;
 
@@ -659,7 +669,10 @@ public partial class MainViewModel : ObservableObject
                 return;
 
             if (connected)
+            {
                 ActiveCallStatus = "Connected";
+                IsCallConnected = true;
+            }
             else
             {
                 ResetCall();
@@ -689,7 +702,10 @@ public partial class MainViewModel : ObservableObject
                 return;
 
             if (connected)
+            {
                 ActiveCallStatus = "Connected";
+                IsCallConnected = true;
+            }
             else
             {
                 ResetCall();
@@ -703,6 +719,28 @@ public partial class MainViewModel : ObservableObject
                 ResetCall();
                 ShowToast("Could not accept the call");
             }
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(IsCallConnected))]
+    private async Task ToggleMute()
+    {
+        int version = _callVersion;
+        bool muted = !IsMicrophoneMuted;
+        try
+        {
+            if (muted)
+                await _sipCallService.PauseAudio();
+            else
+                await _sipCallService.ResumeAudio();
+
+            if (version == _callVersion && IsCallConnected)
+                IsMicrophoneMuted = muted;
+        }
+        catch (Exception)
+        {
+            if (version == _callVersion && IsCallConnected)
+                ShowToast("Could not change microphone state");
         }
     }
 
@@ -726,6 +764,8 @@ public partial class MainViewModel : ObservableObject
     private void ResetCall()
     {
         _callVersion++;
+        IsCallConnected = false;
+        IsMicrophoneMuted = false;
         IsIncomingCall = false;
         IsInCall = false;
         ActiveCallStatus = string.Empty;

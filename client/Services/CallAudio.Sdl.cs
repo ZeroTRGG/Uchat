@@ -16,7 +16,7 @@ internal static class CallAudio
         SDL2Helper.InitSDL();
         IAudioSource microphone = OperatingSystem.IsLinux()
             ? new PipeWireMicrophoneSource(encoder)
-            : new FFmpegMicrophoneSource("default", encoder, 160);
+            : new FFmpegMicrophoneSource("default", encoder, 960);
         return (microphone, new SDL2AudioEndPoint(null!, encoder));
     }
 }
