@@ -1085,11 +1085,19 @@
                           Height="34"
                           Padding="0"
                           Command="{Binding ToggleMuteCommand}"
-                          ToolTip.Tip="Mute microphone">
-                    <PathIcon Data="{StaticResource IconMic}"
-                              Width="14"
-                              Height="14"
-                              Foreground="White" />
+                          ToolTip.Tip="{Binding MicrophoneToolTip}">
+                    <Grid>
+                      <PathIcon Data="{StaticResource IconMic}"
+                                Width="14"
+                                Height="14"
+                                IsVisible="{Binding !IsMicrophoneMuted}"
+                                Foreground="White" />
+                      <PathIcon Data="{StaticResource IconMicOff}"
+                                Width="14"
+                                Height="14"
+                                IsVisible="{Binding IsMicrophoneMuted}"
+                                Foreground="#FF9090" />
+                    </Grid>
                   </Button>
 
                   <Button Classes="jelly glass"
