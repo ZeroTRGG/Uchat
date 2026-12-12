@@ -353,6 +353,59 @@
             </Border>
           </StackPanel>
 
+          <!-- Chat background -->
+          <StackPanel Spacing="12">
+            <TextBlock Text="CHAT BACKGROUND"
+                       Classes="sectionTitle"
+                       FontWeight="Bold"
+                       Foreground="#0E71CE" />
+            <Border CornerRadius="12"
+                    Background="#F0F8FF"
+                    BorderBrush="{StaticResource GlassBorderBrush}"
+                    BorderThickness="1"
+                    Padding="16">
+              <StackPanel Spacing="12">
+                <!-- Colour swatches get their gradients from ChatBackground in code-behind -->
+                <WrapPanel x:Name="BackgroundSwatches">
+                  <WrapPanel.Styles>
+                    <Style Selector="Border.bgSwatch">
+                      <Setter Property="Width" Value="52" />
+                      <Setter Property="Height" Value="52" />
+                      <Setter Property="Margin" Value="0,0,10,10" />
+                      <Setter Property="CornerRadius" Value="26" />
+                      <Setter Property="Cursor" Value="Hand" />
+                      <Setter Property="BorderBrush" Value="#99FFFFFF" />
+                      <Setter Property="BorderThickness" Value="2" />
+                    </Style>
+                    <Style Selector="Border.bgSwatch.selected">
+                      <Setter Property="BorderBrush" Value="#0E71CE" />
+                      <Setter Property="BorderThickness" Value="3" />
+                    </Style>
+                  </WrapPanel.Styles>
+                  <Border Tag="Bliss" Classes="bgSwatch" ClipToBounds="True"
+                          Tapped="OnBackgroundSwatchTapped" ToolTip.Tip="Bliss (default)">
+                    <Image Source="avares://AeroChat/Assets/bliss.jpg" Stretch="UniformToFill" />
+                  </Border>
+                  <Border Tag="Sky" Classes="bgSwatch" Tapped="OnBackgroundSwatchTapped" ToolTip.Tip="Sky" />
+                  <Border Tag="Mint" Classes="bgSwatch" Tapped="OnBackgroundSwatchTapped" ToolTip.Tip="Mint" />
+                  <Border Tag="Sunset" Classes="bgSwatch" Tapped="OnBackgroundSwatchTapped" ToolTip.Tip="Sunset" />
+                  <Border Tag="Lavender" Classes="bgSwatch" Tapped="OnBackgroundSwatchTapped" ToolTip.Tip="Lavender" />
+                  <Border Tag="Night" Classes="bgSwatch" Tapped="OnBackgroundSwatchTapped" ToolTip.Tip="Night" />
+                </WrapPanel>
+                <Button Classes="jelly blue"
+                        Height="30"
+                        Padding="14,0"
+                        HorizontalAlignment="Left"
+                        Click="OnChooseBackgroundImageClick">
+                  <TextBlock Text="Choose your own picture…"
+                             FontSize="12"
+                             FontWeight="SemiBold"
+                             Foreground="White" />
+                </Button>
+              </StackPanel>
+            </Border>
+          </StackPanel>
+
           <!-- Section 4: Frutiger Aero Theme & Glass -->
           <StackPanel Spacing="12">
             <TextBlock Text="AERO APPEARANCE"

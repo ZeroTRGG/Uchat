@@ -260,6 +260,9 @@ public partial class SettingsViewModel : ObservableObject
         _showToast?.Invoke("Preferences saved.");
     }
 
+    /// <summary>Shows a short message in the main window (used by the Settings view's code-behind).</summary>
+    public void ShowToast(string message) => _showToast?.Invoke(message);
+
     [RelayCommand]
     private void ResetDefaults()
     {
