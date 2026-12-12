@@ -2,6 +2,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <Styles.Resources>
+    <SolidColorBrush x:Key="ButtonTextBrush" Color="White" />
     <!-- ============================ Typography ============================ -->
     <FontFamily x:Key="AeroFontFamily">avares://AeroChat/Assets/Fonts#Open Sans</FontFamily>
 
@@ -612,10 +613,10 @@
     <Setter Property="Foreground" Value="#36597E" />
   </Style>
   <Style Selector="Window.midnight TextBlock.titleBrand, Window.midnight TextBlock.titleSub, Window.midnight Button.nav.active TextBlock">
-    <Setter Property="Foreground" Value="#111111" />
+    <Setter Property="Foreground" Value="White" />
   </Style>
   <Style Selector="Window.midnight Button.nav.active PathIcon">
-    <Setter Property="Foreground" Value="#111111" />
+    <Setter Property="Foreground" Value="White" />
   </Style>
   <Style Selector="Window.midnight TextBlock.chatName, Window.midnight TextBlock.headerName">
     <Setter Property="Foreground" Value="White" />
@@ -637,49 +638,11 @@
     <Setter Property="BoxShadow" Value="{DynamicResource PressedShadow}" />
   </Style>
   <Style Selector="Window.midnight CheckBox:checked /template/ Border#NormalRectangle">
-    <Setter Property="Background" Value="#777777" />
+    <Setter Property="Background" Value="#141414" />
     <Setter Property="BorderBrush" Value="#C0C0C0" />
   </Style>
   <Style Selector="Window.midnight Slider /template/ RepeatButton#PART_DecreaseButton, Window.midnight Slider /template/ Thumb#thumb">
-    <Setter Property="Background" Value="#C0C0C0" />
-  </Style>
-  <Style Selector="Window.midnight Image.darkWallpaper">
-    <Setter Property="Source" Value="avares://AeroChat/Assets/yin-yang.jpg" />
-    <Setter Property="Opacity" Value="0.8" />
-  </Style>
-  <Style Selector="Window.hacker Image.darkWallpaper">
-    <Setter Property="Source" Value="avares://AeroChat/Assets/markus-spiske-iar-afB0QQw-unsplash.jpg" />
-    <Setter Property="Opacity" Value="0.64" />
-  </Style>
-  <Style Selector="Window.electric Image.darkWallpaper">
-    <Setter Property="Source" Value="avares://AeroChat/Assets/2081l20zh4by.png" />
-    <Setter Property="Opacity" Value="0.89" />
-  </Style>
-  <Style Selector="Window.electric Button.jelly:pointerover">
-    <Setter Property="BorderBrush" Value="#8BEBFF" />
-  </Style>
-  <Style Selector="Window.neon TextBlock.titleBrand, Window.neon TextBlock.titleSub, Window.neon TextBlock.chatName, Window.neon TextBlock.headerName, Window.neon TextBlock.online">
-    <Setter Property="Foreground" Value="{DynamicResource NeonText}" />
-  </Style>
-  <Style Selector="Window.neon Button.jelly">
-    <Setter Property="BorderBrush" Value="{DynamicResource NeonEdge}" />
-  </Style>
-  <Style Selector="Window.neon Button.nav.active">
-    <Setter Property="Background" Value="{DynamicResource NeonSelection}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource NeonFocus}" />
-  </Style>
-  <Style Selector="Window.neon Button.nav.active PathIcon">
-    <Setter Property="Foreground" Value="{DynamicResource NeonIcon}" />
-  </Style>
-  <Style Selector="Window.neon TextBox:focus">
-    <Setter Property="BorderBrush" Value="{DynamicResource NeonFocus}" />
-  </Style>
-  <Style Selector="Window.neon CheckBox:checked /template/ Border#NormalRectangle">
-    <Setter Property="Background" Value="{DynamicResource NeonCheck}" />
-    <Setter Property="BorderBrush" Value="{DynamicResource NeonCheckEdge}" />
-  </Style>
-  <Style Selector="Window.neon Slider /template/ RepeatButton#PART_DecreaseButton, Window.neon Slider /template/ Thumb#thumb">
-    <Setter Property="Background" Value="{DynamicResource NeonSlider}" />
+    <Setter Property="Background" Value="#111111" />
   </Style>
   <Style Selector="Image.aeroWallpaper">
     <Setter Property="Source" Value="avares://AeroChat/Assets/bliss.jpg" />

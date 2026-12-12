@@ -16,17 +16,14 @@
     <Border Background="{DynamicResource WallpaperTint}" />
 
     <!-- Centered Settings Panel -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                  HorizontalScrollBarVisibility="Disabled"
-                  Padding="24,18">
+    <ScrollViewer Classes="settingsScroll" VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
 
-      <Border MaxWidth="660"
+      <Border Classes="settingsCard" MaxWidth="660"
               Margin="0,8,0,18"
-              Padding="28,24"
               CornerRadius="{DynamicResource Radius18}"
               Background="{DynamicResource CardSurface}"
               BorderBrush="{DynamicResource CardBorder}"
-              BorderThickness="1.5"
               BoxShadow="{DynamicResource PanelShadow}"
               HorizontalAlignment="Stretch">
 
@@ -34,7 +31,7 @@
 
           <!-- Header -->
           <Grid ColumnDefinitions="Auto,*,Auto">
-            <Border Width="46"
+            <Border Classes="settingsIcon" Width="46"
                     Height="46"
                     CornerRadius="{DynamicResource Radius23}"
                     Background="{DynamicResource BlueJellyBrush}"
@@ -53,8 +50,7 @@
                         Margin="14,0,12,0"
                         VerticalAlignment="Center"
                         Spacing="2">
-              <TextBlock Text="AeroChat Settings"
-                         FontSize="20"
+              <TextBlock Classes="settingsTitle" Text="AeroChat Settings"
                          FontWeight="Bold"
                          Foreground="{DynamicResource TextPrimaryBrush}"
                          TextTrimming="CharacterEllipsis" />
@@ -72,7 +68,7 @@
               <TextBlock Text="Back to Chats"
                          FontSize="11"
                          FontWeight="SemiBold"
-                         Foreground="White" />
+                         Foreground="{DynamicResource ButtonTextBrush}" />
             </Button>
           </Grid>
 
@@ -86,10 +82,8 @@
                        FontWeight="Bold"
                        Foreground="{DynamicResource SectionAccent}" />
 
-            <Border CornerRadius="{DynamicResource Radius12}"
-                    Background="{DynamicResource PanelSurface}"
+            <Border Classes="settingsSection" CornerRadius="{DynamicResource Radius12}"
                     BorderBrush="{DynamicResource GlassBorderBrush}"
-                    BorderThickness="1"
                     Padding="14,12">
               <Grid ColumnDefinitions="48,*,Auto">
                 <!-- Avatar circle -->
@@ -151,12 +145,12 @@
                     <PathIcon Data="{StaticResource IconClose}"
                               Width="12"
                               Height="12"
-                              Foreground="White"
+                              Foreground="{DynamicResource ButtonTextBrush}"
                               VerticalAlignment="Center" />
                     <TextBlock Text="Log Out"
                                FontSize="12"
                                FontWeight="SemiBold"
-                               Foreground="White"
+                               Foreground="{DynamicResource ButtonTextBrush}"
                                VerticalAlignment="Center" />
                   </StackPanel>
                 </Button>
@@ -171,10 +165,8 @@
                        FontWeight="Bold"
                        Foreground="{DynamicResource SectionAccent}" />
 
-            <Border CornerRadius="{DynamicResource Radius12}"
-                    Background="{DynamicResource PanelSurface}"
+            <Border Classes="settingsSection" CornerRadius="{DynamicResource Radius12}"
                     BorderBrush="{DynamicResource GlassBorderBrush}"
-                    BorderThickness="1"
                     Padding="16,14">
               <StackPanel Spacing="14">
                 <!-- Volume row -->
@@ -226,10 +218,8 @@
                        FontWeight="Bold"
                        Foreground="{DynamicResource SectionAccent}" />
 
-            <Border CornerRadius="{DynamicResource Radius12}"
-                    Background="{DynamicResource PanelSurface}"
+            <Border Classes="settingsSection" CornerRadius="{DynamicResource Radius12}"
                     BorderBrush="{DynamicResource GlassBorderBrush}"
-                    BorderThickness="1"
                     Padding="16,14">
               <StackPanel Spacing="12">
                 <CheckBox IsChecked="{Binding Settings.ShowDesktopNotifications, Mode=TwoWay}">
@@ -256,10 +246,8 @@
                        FontWeight="Bold"
                        Foreground="{DynamicResource SectionAccent}" />
 
-            <Border CornerRadius="{DynamicResource Radius12}"
-                    Background="{DynamicResource PanelSurface}"
+            <Border Classes="settingsSection" CornerRadius="{DynamicResource Radius12}"
                     BorderBrush="{DynamicResource GlassBorderBrush}"
-                    BorderThickness="1"
                     Padding="16,14">
               <StackPanel Spacing="14">
                 <Grid ColumnDefinitions="*,Auto">
@@ -321,12 +309,12 @@
                 <PathIcon Data="{StaticResource IconCheckDouble}"
                           Width="13"
                           Height="13"
-                          Foreground="White"
+                          Foreground="{DynamicResource ButtonTextBrush}"
                           VerticalAlignment="Center" />
                 <TextBlock Text="Save Preferences"
                            FontSize="12"
                            FontWeight="Bold"
-                           Foreground="White"
+                           Foreground="{DynamicResource ButtonTextBrush}"
                            VerticalAlignment="Center" />
               </StackPanel>
             </Button>

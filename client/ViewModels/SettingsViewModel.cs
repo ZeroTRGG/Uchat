@@ -38,8 +38,7 @@ public partial class SettingsViewModel : ObservableObject
     public AppSettings Settings { get; } = new();
 
     public IReadOnlyList<string> AvailableThemes { get; } =
-        [AppSettings.AeroRoyale, AppSettings.ClassicBlue, AppSettings.Midnight,
-         AppSettings.Hacker, AppSettings.Electric, AppSettings.TeaGarden];
+        [AppSettings.AeroRoyale, AppSettings.ClassicBlue, AppSettings.Midnight, AppSettings.TeaGarden];
 
     public string VolumeLabel => $"{(int)Math.Round(Settings.SoundVolume)}%";
 
