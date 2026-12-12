@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Net;
 using System.Text.RegularExpressions;
 using AeroChat.Models;
@@ -19,15 +20,27 @@ public partial class SettingsViewModel : ObservableObject
     private readonly IAuthService _authService;
     private readonly ChatConnection _chatConnection;
     private readonly Action? _navigateBackToChats;
+    private readonly Action<string>? _showToast;
 
-    public SettingsViewModel(IAuthService authService, ChatConnection chatConnection, Action? navigateBackToChats = null)
+    public SettingsViewModel(
+        IAuthService authService,
+        ChatConnection chatConnection,
+        Action? navigateBackToChats = null,
+        Action<string>? showToast = null)
     {
         _authService = authService;
         _chatConnection = chatConnection;
         _navigateBackToChats = navigateBackToChats;
+        _showToast = showToast;
 
-        _authService.AuthStateChanged += (_, _) =>
+        Settings.PropertyChanged += OnSettingsPropertyChanged;
+
+        Settings.PropertyChanged += OnSettingsPropertyChanged;
+
+        _authService.AuthStateChanged += (_, user) =>
         {
+            SyncUserStatus(user);
+            SyncUserStatus(user);
             OnPropertyChanged(nameof(CurrentUser));
             OnPropertyChanged(nameof(ProfileTitle));
             OnPropertyChanged(nameof(AvatarInitials));
@@ -41,7 +54,7 @@ public partial class SettingsViewModel : ObservableObject
 
     public AppSettings Settings { get; } = new AppSettings();
 
-    public string VolumeLabel => $"{(int)Settings.SoundVolume}%";
+    public string VolumeLabel => $"{(int)Math.Round(Settings.SoundVolume)}%";
 
     public IReadOnlyList<string> AvailableThemes { get; } = new[]
     {
@@ -216,6 +229,45 @@ public partial class SettingsViewModel : ObservableObject
         {
             IsProfileBusy = false;
         }
+    }
+
+    private void OnSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AppSettings.SoundVolume))
+        {
+            OnPropertyChanged(nameof(VolumeLabel));
+        }
+        else if (e.PropertyName == nameof(AppSettings.ShowOnlineStatus))
+        {
+            SyncUserStatus(CurrentUser);
+            OnPropertyChanged(nameof(CurrentUser));
+        }
+    }
+
+    private void SyncUserStatus(UserProfile? user)
+    {
+        if (user is not null)
+        {
+            user.StatusMessage = Settings.ShowOnlineStatus ? "Online" : "Appear Offline";
+        }
+    }
+
+    [RelayCommand]
+    private void Save()
+    {
+        SyncUserStatus(CurrentUser);
+        OnPropertyChanged(nameof(CurrentUser));
+        _showToast?.Invoke("Preferences saved.");
+    }
+
+    [RelayCommand]
+    private void ResetDefaults()
+    {
+        Settings.ResetToDefaults();
+        SyncUserStatus(CurrentUser);
+        OnPropertyChanged(nameof(VolumeLabel));
+        OnPropertyChanged(nameof(CurrentUser));
+        _showToast?.Invoke("Default preferences restored.");
     }
 
     [RelayCommand]

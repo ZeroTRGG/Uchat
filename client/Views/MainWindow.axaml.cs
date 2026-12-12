@@ -220,7 +220,6 @@ public partial class MainWindow : Window
         else if (e.Key == Key.Escape && _viewModel is not null)
         {
             _viewModel.CancelComposerContextCommand.Execute(null);
-            _viewModel.CloseEmojiPanelCommand.Execute(null);
             e.Handled = true;
         }
     }
@@ -304,11 +303,6 @@ public partial class MainWindow : Window
         {
             await clipboard.SetTextAsync(message.Body);
         }
-    }
-
-    private void OnEmojiBackdropPressed(object? sender, PointerPressedEventArgs e)
-    {
-        _viewModel?.CloseEmojiPanelCommand.Execute(null);
     }
 
     private void OnMinimizeClick(object? sender, RoutedEventArgs e)
