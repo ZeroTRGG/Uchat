@@ -3,6 +3,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml.Styling;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -11,6 +13,28 @@ namespace AeroChat.Views;
 public partial class MainWindow : Window
 {
     private MainViewModel? _viewModel;
+    private readonly ResourceInclude _classicBlue = new(new Uri("avares://AeroChat/"))
+    {
+        Source = new Uri("avares://AeroChat/Styles/ClassicBlue.axaml")
+    };
+    private readonly ResourceInclude _midnight = new(new Uri("avares://AeroChat/"))
+    {
+        Source = new Uri("avares://AeroChat/Styles/Midnight.axaml")
+    };
+    private readonly ResourceInclude _hacker = new(new Uri("avares://AeroChat/"))
+    {
+        Source = new Uri("avares://AeroChat/Styles/Hacker.axaml")
+    };
+
+    private readonly ResourceInclude _electric = new(new Uri("avares://AeroChat/"))
+    {
+        Source = new Uri("avares://AeroChat/Styles/Electric.axaml")
+    };
+    private readonly ResourceInclude _teaGarden = new(new Uri("avares://AeroChat/"))
+    {
+        Source = new Uri("avares://AeroChat/Styles/TeaGarden.axaml")
+    };
+    private ResourceInclude? _activePalette;
 
     public MainWindow()
     {
@@ -90,6 +114,7 @@ public partial class MainWindow : Window
         if (_viewModel is not null)
         {
             _viewModel.ScrollToBottomRequested -= OnScrollToBottomRequested;
+            _viewModel.SettingsViewModel.Settings.PropertyChanged -= OnAppearanceChanged;
         }
 
         _viewModel = DataContext as MainViewModel;
@@ -97,9 +122,72 @@ public partial class MainWindow : Window
         if (_viewModel is not null)
         {
             _viewModel.ScrollToBottomRequested += OnScrollToBottomRequested;
+            _viewModel.SettingsViewModel.Settings.PropertyChanged += OnAppearanceChanged;
         }
 
+        ApplyTheme();
         ScrollMessagesToEnd();
+    }
+
+    private void OnAppearanceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(Models.AppSettings.ThemeName))
+            ApplyTheme();
+    }
+
+    private void ApplyTheme()
+    {
+        var theme = _viewModel?.SettingsViewModel.Settings.ThemeName;
+        var midnight = theme == Models.AppSettings.Midnight;
+        var hacker = theme == Models.AppSettings.Hacker;
+        var electric = theme == Models.AppSettings.Electric;
+        var teaGarden = theme == Models.AppSettings.TeaGarden;
+        var dark = midnight || hacker || electric;
+        var classic = dark || theme == Models.AppSettings.ClassicBlue;
+        var palette = theme switch
+        {
+            Models.AppSettings.Midnight => _midnight,
+            Models.AppSettings.Hacker => _hacker,
+            Models.AppSettings.Electric => _electric,
+            Models.AppSettings.TeaGarden => _teaGarden,
+            _ => null
+        };
+        // The dark themes share Classic Blue's square geometry.
+        if (_activePalette != null && _activePalette != palette)
+            Resources.MergedDictionaries.Remove(_activePalette);
+        if (classic && !Resources.MergedDictionaries.Contains(_classicBlue))
+            Resources.MergedDictionaries.Add(_classicBlue);
+        else if (!classic)
+            Resources.MergedDictionaries.Remove(_classicBlue);
+        if (palette != null && palette != _activePalette)
+            Resources.MergedDictionaries.Add(palette);
+        _activePalette = palette;
+        RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        Classes.Set("tea", teaGarden);
+        Classes.Set("classic", classic);
+        Classes.Set("midnight", midnight);
+        Classes.Set("hacker", hacker);
+        Classes.Set("electric", electric);
+        Classes.Set("neon", hacker || electric);
+        UpdateWindowStateVisuals();
+    }
+
+    private void OnMessageContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is not Border { DataContext: Models.Message { IsOutgoing: true,
+            IsEditing: false, IsConfirmingDelete: false, IsSaving: false } message } bubble)
+            return;
+
+        var menu = new ContextMenu
+        {
+            Items =
+            {
+                new MenuItem { Header = "Edit", Command = message.BeginEditCommand },
+                new MenuItem { Header = "Delete", Command = message.BeginDeleteCommand }
+            }
+        };
+        menu.Open(bubble);
+        e.Handled = true;
     }
 
     private void OnScrollToBottomRequested(object? sender, EventArgs e) => ScrollMessagesToEnd();
@@ -136,7 +224,7 @@ public partial class MainWindow : Window
 
         if (WindowFrame is not null)
         {
-            WindowFrame.CornerRadius = maximized ? new CornerRadius(0) : new CornerRadius(12);
+            WindowFrame.CornerRadius = new CornerRadius(maximized || Classes.Contains("classic") ? 0 : 12);
         }
 
         if (RootLayout is not null)

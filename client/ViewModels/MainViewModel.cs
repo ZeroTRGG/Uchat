@@ -34,6 +34,11 @@ public partial class MainViewModel : ObservableObject
     public MainViewModel(IAuthService authService, ChatConnection chatConnection)
     {
         _authService = authService;
+        Chats.CollectionChanged += (_, _) =>
+        {
+            OnPropertyChanged(nameof(Contacts));
+            OnPropertyChanged(nameof(HasContacts));
+        };
         _chatConnection = chatConnection;
         _chatConnection.MessageChanged += message => Dispatcher.UIThread.Post(() => ApplyMessage(message, isLive: true));
         _chatConnection.ChatCreated += chat => Dispatcher.UIThread.Post(() => AddChat(chat));
@@ -154,6 +159,20 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty]
     private string _newGroupTitle = string.Empty;
 
+    public IEnumerable<Chat> Contacts => Chats.Where(c => !c.IsGroup)
+        .DistinctBy(c => c.DisplayName).OrderBy(c => c.DisplayName);
+    public bool HasContacts => Contacts.Any();
+    public ObservableCollection<GroupMemberChoice> GroupMembers { get; } = new();
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DialogTitle))]
+    private bool _creatingGroup;
+
+    public string DialogTitle => CreatingGroup ? "Create Group" : "Add Contact";
+
+    [ObservableProperty]
+    private string? _creationError;
+
     public bool IsChatsTab => ActiveTab == NavigationTab.Chats;
     public bool IsCallsTab => ActiveTab == NavigationTab.Calls;
     public bool IsContactsTab => ActiveTab == NavigationTab.Contacts;
@@ -244,7 +263,7 @@ public partial class MainViewModel : ObservableObject
         IsCallVideoEnabled = false;
         IsChatSettingsOpen = false;
         IsEmojiPickerOpen = false;
-        IsNewChatDialogOpen = false;
+        CloseNewChatDialog();
         ActiveTab = NavigationTab.Chats;
         SearchText = string.Empty;
         MessageText = string.Empty;
@@ -306,6 +325,8 @@ public partial class MainViewModel : ObservableObject
     {
         if (chat is not null)
         {
+            SearchText = string.Empty;
+            ActiveTab = NavigationTab.Chats;
             SelectedChat = chat;
         }
     }
@@ -338,15 +359,31 @@ public partial class MainViewModel : ObservableObject
     private void CloseConversationMenu() => IsChatSettingsOpen = false;
 
     [RelayCommand]
-    private void OpenNewChatDialog()
+    private void AddContact() => OpenNewChatDialog(false);
+
+    [RelayCommand]
+    private void NewGroup() => OpenNewChatDialog(true);
+
+    private void OpenNewChatDialog(bool group)
     {
+        CreatingGroup = group;
+        CreationError = null;
+        GroupMembers.Clear();
+        if (group)
+            foreach (var contact in Contacts)
+                GroupMembers.Add(new GroupMemberChoice(contact.DisplayName));
         NewChatName = string.Empty;
         NewGroupTitle = string.Empty;
         IsNewChatDialogOpen = true;
     }
 
     [RelayCommand]
-    private void CloseNewChatDialog() => IsNewChatDialogOpen = false;
+    private void CloseNewChatDialog()
+    {
+        IsNewChatDialogOpen = false;
+        GroupMembers.Clear();
+        CreationError = null;
+    }
 
 
 
@@ -410,7 +447,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void StartCall()
     {
-        if (SelectedChat is null)
+        if (SelectedChat is not { IsGroup: false })
         {
             ShowToast("Select a contact to call.");
             return;
@@ -426,7 +463,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void StartVideoCall()
     {
-        if (SelectedChat is null)
+        if (SelectedChat is not { IsGroup: false })
         {
             ShowToast("Select a contact to start video.");
             return;
@@ -447,15 +484,17 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        var matchingChat = Chats.FirstOrDefault(c =>
-            (!string.IsNullOrEmpty(item.ChatId) && c.Id == item.ChatId) ||
-            string.Equals(c.DisplayName, item.ContactName, StringComparison.OrdinalIgnoreCase));
-
-        if (matchingChat is not null)
+        var matchingChat = Chats.FirstOrDefault(c => !c.IsGroup &&
+            (string.IsNullOrEmpty(item.ChatId)
+                ? string.Equals(c.DisplayName, item.ContactName, StringComparison.OrdinalIgnoreCase)
+                : c.Id == item.ChatId));
+        if (matchingChat is null)
         {
-            SelectedChat = matchingChat;
+            ShowToast("This contact is unavailable.");
+            return;
         }
 
+        SelectChat(matchingChat);
         BeginCall(item.ContactName, item.CallType, item.AvatarColor, item.AvatarInitials);
     }
 
@@ -560,27 +599,35 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private async Task CreateNewChatAsync()
     {
-        var names = NewChatName
-            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-            .ToList();
-        if (names.Count == 0)
+        CreationError = null;
+        var title = NewGroupTitle.Trim();
+        var username = NewChatName.Trim();
+        var names = GroupMembers.Where(m => m.Selected).Select(m => m.Username)
+            .Concat(username.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            .Distinct().ToList();
+        if (!CreatingGroup && (username.Length == 0 || username.Contains(',')))
         {
+            CreationError = "Enter one username.";
             return;
         }
-
-        var title = NewGroupTitle.Trim();
+        if (CreatingGroup && (title.Length == 0 || names.Count == 0))
+        {
+            CreationError = "Enter a group name and add at least one member.";
+            return;
+        }
+        var userId = _currentUserId;
         try
         {
-            var dto = names.Count == 1 && title.Length == 0
-                ? await _chatConnection.CreateChatAsync(names[0])
-                : await _chatConnection.CreateGroupAsync(title.Length > 0 ? title : string.Join(", ", names), names);
-            var chat = AddChat(dto);
-            IsNewChatDialogOpen = false;
-            SelectedChat = chat;
+            var dto = CreatingGroup
+                ? await _chatConnection.CreateGroupAsync(title, names)
+                : await _chatConnection.CreateChatAsync(username);
+            if (!IsAuthenticated || userId != _currentUserId) return;
+            CloseNewChatDialog();
+            SelectChat(AddChat(dto));
         }
-        catch (Exception e) when (e is HttpRequestException or InvalidOperationException)
+        catch (Exception e) when (IsChatFailure(e))
         {
-            ShowToast(e.Message);
+            CreationError = e is InvalidOperationException ? e.Message : "Check your connection and try again.";
         }
     }
 
@@ -598,9 +645,9 @@ public partial class MainViewModel : ObservableObject
             IsChatSettingsOpen = false;
             RemoveChat(int.Parse(chat.Id));
         }
-        catch (Exception e) when (e is HttpRequestException or InvalidOperationException)
+        catch (Exception e) when (IsChatFailure(e))
         {
-            ShowToast(e.Message);
+            ShowToast(e is InvalidOperationException ? e.Message : "Could not leave the group. Please try again.");
         }
     }
 
@@ -636,12 +683,60 @@ public partial class MainViewModel : ObservableObject
         {
             await _chatConnection.SendAsync(int.Parse(chat.Id), body);
         }
-        catch (Exception e) when (e is HubException or InvalidOperationException)
+        catch (Exception e) when (IsChatFailure(e))
         {
             MessageText = body;
             ShowToast("The message was not sent. Check the connection.");
         }
     }
+
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ConfirmMessageActionAsync(Message message)
+    {
+        if (!message.IsOutgoing || message.IsSaving || SelectedChat?.Messages.Contains(message) != true ||
+            !int.TryParse(message.Id, out var id))
+            return;
+
+        var deleting = message.IsConfirmingDelete;
+        var body = message.Draft.Trim();
+        if (!deleting)
+        {
+            if (!message.IsEditing) return;
+            if (body.Length is 0 or > 4000)
+            {
+                ShowToast("Enter a message with 1–4000 characters.");
+                return;
+            }
+            if (body == message.Body)
+            {
+                message.CancelAction();
+                return;
+            }
+        }
+
+        message.IsSaving = true;
+        try
+        {
+            if (deleting)
+                await _chatConnection.DeleteAsync(id);
+            else
+                await _chatConnection.EditAsync(id, body);
+            message.CancelAction();
+        }
+        catch (Exception e) when (IsChatFailure(e))
+        {
+            ShowToast(deleting ? "Could not delete the message." : "Could not save changes.");
+        }
+        finally
+        {
+            message.IsSaving = false;
+        }
+    }
+
+    private static bool IsChatFailure(Exception e) => e is HttpRequestException or IOException
+        or InvalidOperationException or OperationCanceledException or TimeoutException or HubException
+        or System.Text.Json.JsonException or System.Net.WebSockets.WebSocketException
+        || e is AggregateException aggregate && aggregate.InnerExceptions.All(IsChatFailure);
 
     private async Task ConnectAsync()
     {
@@ -654,12 +749,16 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var me = await _chatConnection.ConnectAsync(token);
+            if (_authService.AccessToken != token) return;
             _currentUserId = me.Id;
-            await RefreshChatsAsync();
+            await RefreshChatsAsync(throwOnError: true);
         }
-        catch (Exception e) when (e is HttpRequestException or InvalidOperationException)
+        catch (Exception e) when (IsChatFailure(e))
         {
-            ShowToast("Cannot connect to the server.");
+            if (_authService.AccessToken != token) return;
+            await _authService.LogoutAsync();
+            LoginViewModel.IsRegisterMode = false;
+            LoginViewModel.ErrorMessage = "Could not connect to chat. Check your connection and sign in again.";
         }
     }
 
@@ -669,7 +768,14 @@ public partial class MainViewModel : ObservableObject
         Chats.Clear();
         SelectedChat = null;
         ApplyFilter();
-        await _chatConnection.DisconnectAsync();
+        try
+        {
+            await _chatConnection.DisconnectAsync();
+        }
+        catch (Exception e) when (IsChatFailure(e))
+        {
+            System.Diagnostics.Debug.WriteLine($"Chat disconnect failed: {e.GetType().Name}");
+        }
         _deletedMessages.Clear();
     }
 
@@ -698,7 +804,7 @@ public partial class MainViewModel : ObservableObject
             }
         }
 
-        catch (HttpRequestException) when (!throwOnError)
+        catch (Exception e) when (!throwOnError && IsChatFailure(e))
         {
             ShowToast("Could not load the chat list.");
         }
@@ -724,7 +830,7 @@ public partial class MainViewModel : ObservableObject
 
             ScrollToBottomRequested?.Invoke(this, EventArgs.Empty);
         }
-        catch (HttpRequestException)
+        catch (Exception e) when (IsChatFailure(e))
         {
             _loadedChats.Remove(chat.Id);
             ShowToast("Could not load the messages.");
@@ -896,4 +1002,10 @@ public partial class MainViewModel : ObservableObject
         _toastTimer.Stop();
         _toastTimer.Start();
     }
+}
+
+public sealed class GroupMemberChoice(string username)
+{
+    public string Username { get; } = username;
+    public bool Selected { get; set; }
 }
