@@ -431,6 +431,23 @@
     <Setter Property="Background" Value="#FFFFFFFF" />
   </Style>
 
+  <Style Selector="TextBox.error">
+    <Setter Property="BorderBrush" Value="#D9414E" />
+    <Setter Property="Background" Value="#FFF7F8" />
+  </Style>
+
+  <Style Selector="TextBox.error:focus">
+    <Setter Property="BorderBrush" Value="#D92B20" />
+    <Setter Property="Background" Value="#FFFFFFFF" />
+  </Style>
+
+  <Style Selector="TextBlock.fieldError">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="#C62828" />
+    <Setter Property="TextWrapping" Value="Wrap" />
+  </Style>
+
   <!-- ============================ Chat list ============================= -->
   <Style Selector="ListBox.chatList">
     <Setter Property="Background" Value="Transparent" />
