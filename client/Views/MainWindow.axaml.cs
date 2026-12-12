@@ -241,23 +241,22 @@ public partial class MainWindow : Window
         return (menu?.PlacementTarget as Control)?.DataContext as Message;
     }
 
-    /// <summary>The "⋯" button: opens the same menu as a right click (for mice and trackpads without one).</summary>
-    private void OnMessageMenuPressed(object? sender, PointerPressedEventArgs e)
+    private void OnReplyTapped(object? sender, TappedEventArgs e)
     {
-        if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
-        {
-            return;
-        }
+        OnReplyMessageClick(sender, e);
+        e.Handled = true;
+    }
 
-        var bubble = (sender as Visual)?.GetVisualAncestors()
-            .OfType<Border>()
-            .FirstOrDefault(b => b.Classes.Contains("bubble"));
+    private void OnEditTapped(object? sender, TappedEventArgs e)
+    {
+        OnEditMessageClick(sender, e);
+        e.Handled = true;
+    }
 
-        if (bubble?.ContextMenu is { } menu)
-        {
-            menu.Open(bubble);
-            e.Handled = true;
-        }
+    private void OnDeleteTapped(object? sender, TappedEventArgs e)
+    {
+        OnDeleteMessageClick(sender, e);
+        e.Handled = true;
     }
 
     /// <summary>Double click on a message starts a reply to it.</summary>

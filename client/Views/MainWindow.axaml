@@ -161,16 +161,14 @@
               <StackPanel Orientation="Horizontal"
                           Spacing="4"
                           HorizontalAlignment="Right">
-                <Border Background="Transparent"
-                        Padding="4,0"
-                        Cursor="Hand"
-                        PointerPressed="OnMessageMenuPressed"
-                        ToolTip.Tip="Reply, edit, delete">
-                  <TextBlock Text="⋯"
-                             FontSize="15"
-                             FontWeight="Bold"
-                             Foreground="{StaticResource TextSecondaryBrush}"
-                             VerticalAlignment="Center" />
+                <Border Background="Transparent" Padding="3,0" Cursor="Hand" Tapped="OnReplyTapped">
+                  <TextBlock Text="Reply" FontSize="11" FontWeight="SemiBold" Foreground="#0E71CE" />
+                </Border>
+                <Border Background="Transparent" Padding="3,0" Cursor="Hand" Tapped="OnEditTapped" IsVisible="{Binding IsOutgoing}">
+                  <TextBlock Text="Edit" FontSize="11" FontWeight="SemiBold" Foreground="#0E71CE" />
+                </Border>
+                <Border Background="Transparent" Padding="3,0" Cursor="Hand" Tapped="OnDeleteTapped" IsVisible="{Binding IsOutgoing}">
+                  <TextBlock Text="Delete" FontSize="11" FontWeight="SemiBold" Foreground="#0E71CE" />
                 </Border>
                 <TextBlock Classes="bubbleTime" Text="edited" IsVisible="{Binding IsEdited}" />
                 <TextBlock Classes="bubbleTime" Text="{Binding Timestamp}" />
