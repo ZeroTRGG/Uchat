@@ -21,15 +21,6 @@ public partial class MainWindow : Window
     {
         Source = new Uri("avares://AeroChat/Styles/Midnight.axaml")
     };
-    private readonly ResourceInclude _hacker = new(new Uri("avares://AeroChat/"))
-    {
-        Source = new Uri("avares://AeroChat/Styles/Hacker.axaml")
-    };
-
-    private readonly ResourceInclude _electric = new(new Uri("avares://AeroChat/"))
-    {
-        Source = new Uri("avares://AeroChat/Styles/Electric.axaml")
-    };
     private readonly ResourceInclude _teaGarden = new(new Uri("avares://AeroChat/"))
     {
         Source = new Uri("avares://AeroChat/Styles/TeaGarden.axaml")
@@ -139,20 +130,15 @@ public partial class MainWindow : Window
     {
         var theme = _viewModel?.SettingsViewModel.Settings.ThemeName;
         var midnight = theme == Models.AppSettings.Midnight;
-        var hacker = theme == Models.AppSettings.Hacker;
-        var electric = theme == Models.AppSettings.Electric;
         var teaGarden = theme == Models.AppSettings.TeaGarden;
-        var dark = midnight || hacker || electric;
-        var classic = dark || theme == Models.AppSettings.ClassicBlue;
+        var classic = midnight || theme == Models.AppSettings.ClassicBlue;
         var palette = theme switch
         {
             Models.AppSettings.Midnight => _midnight,
-            Models.AppSettings.Hacker => _hacker,
-            Models.AppSettings.Electric => _electric,
             Models.AppSettings.TeaGarden => _teaGarden,
             _ => null
         };
-        // The dark themes share Classic Blue's square geometry.
+        // Win 95 Dark shares Classic Blue's square geometry.
         if (_activePalette != null && _activePalette != palette)
             Resources.MergedDictionaries.Remove(_activePalette);
         if (classic && !Resources.MergedDictionaries.Contains(_classicBlue))
@@ -162,14 +148,27 @@ public partial class MainWindow : Window
         if (palette != null && palette != _activePalette)
             Resources.MergedDictionaries.Add(palette);
         _activePalette = palette;
-        RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+        RequestedThemeVariant = midnight ? ThemeVariant.Dark : ThemeVariant.Light;
+        var vk2010 = theme == Models.AppSettings.ClassicBlue;
+        Classes.Set("vk2010", vk2010);
+        // Keep the definitions in place: changing their count during a theme switch
+        // invalidates Avalonia's cached cell ranges while controls move between rows.
+        WindowBody.RowDefinitions[0].Height = new GridLength(vk2010 ? 42 : 32);
+        MainShell.ColumnDefinitions[0].Width = new GridLength(vk2010 ? 150 : 64);
+        MainShell.ColumnDefinitions[1].Width = vk2010 ? new GridLength(0) : GridLength.Auto;
+        DirectoryPage.IsVisible = !vk2010;
+        StandardChatHost.IsVisible = !vk2010;
+        ClassicChatHost.IsVisible = vk2010;
         Classes.Set("tea", teaGarden);
         Classes.Set("classic", classic);
         Classes.Set("midnight", midnight);
-        Classes.Set("hacker", hacker);
-        Classes.Set("electric", electric);
-        Classes.Set("neon", hacker || electric);
         UpdateWindowStateVisuals();
+    }
+
+    private void OnClassicBackToChats(object? sender, RoutedEventArgs e)
+    {
+        if (Classes.Contains("vk2010") && _viewModel is not null)
+            _viewModel.SelectedChat = null;
     }
 
     private void OnMessageContextRequested(object? sender, ContextRequestedEventArgs e)

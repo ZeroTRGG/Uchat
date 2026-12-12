@@ -1,60 +1,64 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F4F4F4" />
-  <SolidColorBrush x:Key="TextSecondaryBrush" Color="#C2C2C2" />
-  <SolidColorBrush x:Key="OnlineBrush" Color="#51DE88" />
-  <SolidColorBrush x:Key="GlassBorderBrush" Color="#606060" />
-  <SolidColorBrush x:Key="SelectedChatBrush" Color="#505050" />
-  <SolidColorBrush x:Key="IncomingBubbleBorderBrush" Color="#646464" />
-  <SolidColorBrush x:Key="OutgoingBubbleBorderBrush" Color="#949494" />
-  <SolidColorBrush x:Key="WindowButtonBrush" Color="#464646" />
-  <SolidColorBrush x:Key="WindowButtonBorderBrush" Color="#161616" />
-  <SolidColorBrush x:Key="TitleBarBrush" Color="#C0C0C0" />
-  <SolidColorBrush x:Key="NavBrush" Color="#252525" />
-  <SolidColorBrush x:Key="GreenJellyBrush" Color="#454545" />
-  <SolidColorBrush x:Key="BlueJellyBrush" Color="#434343" />
-  <SolidColorBrush x:Key="RedJellyBrush" Color="#713D40" />
-  <SolidColorBrush x:Key="UnreadBadgeBrush" Color="#606060" />
-  <SolidColorBrush x:Key="IncomingBubbleBrush" Color="#181818" />
+  <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="TextSecondaryBrush" Color="#DDDDDD" />
+  <SolidColorBrush x:Key="OnlineBrush" Color="#DDDDDD" />
+  <SolidColorBrush x:Key="GlassBorderBrush" Color="#555555" />
+  <SolidColorBrush x:Key="SelectedChatBrush" Color="#414141" />
+  <SolidColorBrush x:Key="IncomingBubbleBorderBrush" Color="#555555" />
+  <SolidColorBrush x:Key="OutgoingBubbleBorderBrush" Color="#555555" />
+  <SolidColorBrush x:Key="WindowButtonBrush" Color="#303030" />
+  <SolidColorBrush x:Key="WindowButtonBorderBrush" Color="#909090" />
+  <SolidColorBrush x:Key="TitleBarBrush" Color="#292929" />
+  <SolidColorBrush x:Key="NavBrush" Color="#222222" />
+  <SolidColorBrush x:Key="GreenJellyBrush" Color="#303030" />
+  <SolidColorBrush x:Key="BlueJellyBrush" Color="#303030" />
+  <SolidColorBrush x:Key="RedJellyBrush" Color="#303030" />
+  <SolidColorBrush x:Key="UnreadBadgeBrush" Color="#505050" />
+  <SolidColorBrush x:Key="IncomingBubbleBrush" Color="#202020" />
   <SolidColorBrush x:Key="OutgoingBubbleBrush" Color="#343434" />
-  <SolidColorBrush x:Key="ChatListBrush" Color="#101010" />
+  <SolidColorBrush x:Key="ChatListBrush" Color="#191919" />
   <SolidColorBrush x:Key="ChatHeaderBrush" Color="#222222" />
-  <SolidColorBrush x:Key="InputBarBrush" Color="#252525" />
-  <SolidColorBrush x:Key="WindowSurface" Color="#000000" />
-  <SolidColorBrush x:Key="PanelSurface" Color="#171717" />
-  <SolidColorBrush x:Key="CardSurface" Color="#101010" />
-  <SolidColorBrush x:Key="FloatingSurface" Color="#202020" />
-  <SolidColorBrush x:Key="CardBorder" Color="#777777" />
-  <SolidColorBrush x:Key="ButtonSurface" Color="#383838" />
-  <SolidColorBrush x:Key="ButtonBorder" Color="#686868" />
-  <SolidColorBrush x:Key="NavText" Color="#E0E0E0" />
-  <SolidColorBrush x:Key="NavHover" Color="#404040" />
-  <SolidColorBrush x:Key="MessageMeta" Color="#D9D9D9" />
-  <SolidColorBrush x:Key="ListHover" Color="#292929" />
-  <SolidColorBrush x:Key="InputSurface" Color="#060606" />
-  <SolidColorBrush x:Key="LoginSurface" Color="#060606" />
-  <SolidColorBrush x:Key="LoginAccent" Color="#777777" />
-  <SolidColorBrush x:Key="HighlightSurface" Color="#191919" />
-  <SolidColorBrush x:Key="SectionAccent" Color="#D9D9D9" />
-  <SolidColorBrush x:Key="DialogSurface" Color="#202020" />
-  <SolidColorBrush x:Key="MenuSurface" Color="#202020" />
-  <SolidColorBrush x:Key="WallpaperTint" Color="#000000" />
-  <SolidColorBrush x:Key="ActionLink" Color="#E0E0E0" />
-  <SolidColorBrush x:Key="DangerText" Color="#FF9999" />
-  <SolidColorBrush x:Key="EmojiIcon" Color="#F0F0F0" />
-  <SolidColorBrush x:Key="ReadMark" Color="#DEDEDE" />
-  <SolidColorBrush x:Key="SearchSurface" Color="#050505" />
-  <SolidColorBrush x:Key="FieldFocus" Color="#080808" />
-  <SolidColorBrush x:Key="InvalidField" Color="#271517" />
-  <SolidColorBrush x:Key="FieldError" Color="#FF9999" />
-  <SolidColorBrush x:Key="SelectedHover" Color="#5B5B5B" />
-  <SolidColorBrush x:Key="DividerBrush" Color="#656565" />
-  <SolidColorBrush x:Key="CommandAccent" Color="#DADADA" />
-  <BoxShadows x:Key="ButtonShadow">inset 1 1 0 0 #BBBBBB, inset -1 -1 0 0 #121212, 1 1 0 0 #000000</BoxShadows>
-  <BoxShadows x:Key="PressedShadow">inset 1 1 0 0 #000000, inset -1 -1 0 0 #999999</BoxShadows>
-  <BoxShadows x:Key="DialogShadow">inset 1 1 0 0 #B0B0B0, inset -1 -1 0 0 #000000, 3 3 0 0 #000000</BoxShadows>
-  <BoxShadows x:Key="PanelShadow">inset 1 1 0 0 #999999, inset -1 -1 0 0 #000000</BoxShadows>
-  <Color x:Key="SystemAccentColor">#BDBDBD</Color>
-  <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#888888" />
-  <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#CFCFCF" />
+  <SolidColorBrush x:Key="InputBarBrush" Color="#222222" />
+  <SolidColorBrush x:Key="WindowSurface" Color="#101010" />
+  <SolidColorBrush x:Key="PanelSurface" Color="#222222" />
+  <SolidColorBrush x:Key="CardSurface" Color="#222222" />
+  <SolidColorBrush x:Key="FloatingSurface" Color="#303030" />
+  <SolidColorBrush x:Key="CardBorder" Color="#555555" />
+  <SolidColorBrush x:Key="ButtonSurface" Color="#303030" />
+  <SolidColorBrush x:Key="ButtonBorder" Color="#909090" />
+  <SolidColorBrush x:Key="NavText" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="NavHover" Color="#414141" />
+  <SolidColorBrush x:Key="MessageMeta" Color="#DDDDDD" />
+  <SolidColorBrush x:Key="ListHover" Color="#414141" />
+  <SolidColorBrush x:Key="InputSurface" Color="#101010" />
+  <SolidColorBrush x:Key="LoginSurface" Color="#101010" />
+  <SolidColorBrush x:Key="LoginAccent" Color="#414141" />
+  <SolidColorBrush x:Key="HighlightSurface" Color="#303030" />
+  <SolidColorBrush x:Key="SectionAccent" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="DialogSurface" Color="#222222" />
+  <SolidColorBrush x:Key="MenuSurface" Color="#303030" />
+  <SolidColorBrush x:Key="WallpaperTint" Color="#222222" />
+  <SolidColorBrush x:Key="ActionLink" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="DangerText" Color="#FFAAAA" />
+  <SolidColorBrush x:Key="EmojiIcon" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="ReadMark" Color="#DDDDDD" />
+  <SolidColorBrush x:Key="SearchSurface" Color="#101010" />
+  <SolidColorBrush x:Key="FieldFocus" Color="#101010" />
+  <SolidColorBrush x:Key="InvalidField" Color="#303030" />
+  <SolidColorBrush x:Key="FieldError" Color="#FFAAAA" />
+  <SolidColorBrush x:Key="SelectedHover" Color="#494949" />
+  <SolidColorBrush x:Key="DividerBrush" Color="#555555" />
+  <SolidColorBrush x:Key="CommandAccent" Color="#FFFFFF" />
+  <BoxShadows x:Key="ButtonShadow">inset 1 1 0 0 #909090, inset -1 -1 0 0 #030303, 1 1 0 0 #101010</BoxShadows>
+  <BoxShadows x:Key="PressedShadow">inset 1 1 0 0 #030303, inset -1 -1 0 0 #909090</BoxShadows>
+  <BoxShadows x:Key="DialogShadow">inset 1 1 0 0 #909090, inset -1 -1 0 0 #030303, 2 2 0 0 #101010</BoxShadows>
+  <BoxShadows x:Key="PanelShadow">inset 1 1 0 0 #909090, inset -1 -1 0 0 #030303</BoxShadows>
+  <Color x:Key="SystemAccentColor">#BBBBBB</Color>
+  <SolidColorBrush x:Key="SystemControlHighlightAccentBrush" Color="#909090" />
+  <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="ButtonTextBrush" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#DDDDDD" />
+  <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#DDDDDD" />
+  <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#DDDDDD" />
 </ResourceDictionary>

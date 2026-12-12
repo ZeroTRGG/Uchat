@@ -15,5 +15,7 @@
   <Application.Styles>
     <FluentTheme />
     <StyleInclude Source="avares://AeroChat/Styles/AeroTheme.axaml" />
+    <StyleInclude Source="avares://AeroChat/Styles/Vk2010.axaml" />
+    <StyleInclude Source="avares://AeroChat/Styles/MidnightControls.axaml" />
   </Application.Styles>
 </Application>
