@@ -24,7 +24,8 @@ namespace AeroChat.Services
         //audio
         private VoIPMediaSession CreateAudioSession()
         {
-            var encoder = new AudioEncoder();
+            var encoder = new AudioEncoder(includeOpus: true);
+
             IAudioSource microphone;
             IAudioSink speakers;
             if (OperatingSystem.IsWindows())
@@ -37,8 +38,8 @@ namespace AeroChat.Services
             speakers.OnAudioSinkError += error =>
                 Console.Error.WriteLine($"Speakers: {error}");
 
-            microphone.RestrictFormats(f => f.Codec == AudioCodecsEnum.PCMU);
-            speakers.RestrictFormats(f => f.Codec == AudioCodecsEnum.PCMU);
+            microphone.RestrictFormats(f => f.Codec == AudioCodecsEnum.OPUS);
+            speakers.RestrictFormats(f => f.Codec == AudioCodecsEnum.OPUS);
 
             var mediaSession = new VoIPMediaSession(new MediaEndPoints
             {
