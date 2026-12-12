@@ -1,10 +1,8 @@
-using AeroChat.Models;
 using AeroChat.ViewModels;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -204,103 +202,6 @@ public partial class MainWindow : Window
         if (edge is not null)
         {
             BeginResizeDrag(edge.Value, e);
-        }
-    }
-
-    private void OnMessageKeyDown(object? sender, KeyEventArgs e)
-    {
-        if (e.Key == Key.Enter && e.KeyModifiers == KeyModifiers.None)
-        {
-            if (_viewModel?.SendMessageCommand.CanExecute(null) == true)
-            {
-                _viewModel.SendMessageCommand.Execute(null);
-                e.Handled = true;
-            }
-        }
-        else if (e.Key == Key.Escape && _viewModel is not null)
-        {
-            _viewModel.CancelComposerContextCommand.Execute(null);
-            e.Handled = true;
-        }
-    }
-
-    /// <summary>The message a context-menu item belongs to (found through the bubble the menu was opened on).</summary>
-    private static Message? MessageOf(object? sender)
-    {
-        if (sender is not Control item)
-        {
-            return null;
-        }
-
-        if (item.DataContext is Message direct)
-        {
-            return direct;
-        }
-
-        var menu = item.FindLogicalAncestorOfType<ContextMenu>();
-        return (menu?.PlacementTarget as Control)?.DataContext as Message;
-    }
-
-    private void OnReplyTapped(object? sender, TappedEventArgs e)
-    {
-        OnReplyMessageClick(sender, e);
-        e.Handled = true;
-    }
-
-    private void OnEditTapped(object? sender, TappedEventArgs e)
-    {
-        OnEditMessageClick(sender, e);
-        e.Handled = true;
-    }
-
-    private void OnDeleteTapped(object? sender, TappedEventArgs e)
-    {
-        OnDeleteMessageClick(sender, e);
-        e.Handled = true;
-    }
-
-    /// <summary>Double click on a message starts a reply to it.</summary>
-    private void OnMessageDoubleTapped(object? sender, TappedEventArgs e)
-    {
-        if ((sender as Control)?.DataContext is Message message)
-        {
-            _viewModel?.StartReply(message);
-            ComposerBox.Focus();
-        }
-    }
-
-    private void OnReplyMessageClick(object? sender, RoutedEventArgs e)
-    {
-        if (MessageOf(sender) is { } message)
-        {
-            _viewModel?.StartReply(message);
-            ComposerBox.Focus();
-        }
-    }
-
-    private void OnEditMessageClick(object? sender, RoutedEventArgs e)
-    {
-        if (MessageOf(sender) is { } message)
-        {
-            _viewModel?.StartEdit(message);
-            ComposerBox.Focus();
-            ComposerBox.CaretIndex = ComposerBox.Text?.Length ?? 0;
-        }
-    }
-
-    private void OnDeleteMessageClick(object? sender, RoutedEventArgs e)
-    {
-        if (MessageOf(sender) is { } message)
-        {
-            _viewModel?.RequestDelete(message);
-        }
-    }
-
-    private async void OnCopyMessageClick(object? sender, RoutedEventArgs e)
-    {
-        if (MessageOf(sender) is { } message && TopLevel.GetTopLevel(this)?.Clipboard is { } clipboard)
-        {
-            await clipboard.SetTextAsync(message.Body);
         }
     }
 

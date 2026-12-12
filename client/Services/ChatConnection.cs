@@ -166,10 +166,6 @@ public sealed class ChatConnection : IAsyncDisposable
 
     public Task SendAsync(int chatId, string body) => _hub.InvokeAsync("SendMessage", chatId, body);
 
-    /// <summary>Sends a reply with a quote. Needs the server hub method <c>SendReply</c> (see docs/REPLY_BACKEND.md).</summary>
-    public Task SendReplyAsync(int chatId, string body, int replyToId) =>
-        _hub.InvokeAsync("SendReply", chatId, body, replyToId);
-
     public Task EditAsync(int messageId, string body) => _hub.InvokeAsync("EditMessage", messageId, body);
 
     public Task DeleteAsync(int messageId) => _hub.InvokeAsync("DeleteMessage", messageId);
