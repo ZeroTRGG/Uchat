@@ -106,7 +106,7 @@ public partial class LoginViewModel : ObservableObject
     private async Task LoginAsync()
     {
         ErrorMessage = null;
-        
+
         if (string.IsNullOrWhiteSpace(UsernameOrEmail))
         {
             ErrorMessage = "Please enter your email address.";
@@ -119,7 +119,7 @@ public partial class LoginViewModel : ObservableObject
             // Give a brief, pleasant moment for the login transition feel
             await Task.Delay(250);
 
-            var success = await _authService.LoginAsync(UsernameOrEmail, Password);
+            var success = await _authService.LoginAsync(UsernameOrEmail, Password, RememberMe);
             if (!success)
             {
                 ErrorMessage = "Invalid credentials. Please verify your username and password.";
@@ -172,7 +172,7 @@ public partial class LoginViewModel : ObservableObject
                 ErrorMessage = "Could not create account. Please check your inputs.";
                 return;
             }
-            var loggedIn = await _authService.LoginAsync(UsernameOrEmail, Password);
+            var loggedIn = await _authService.LoginAsync(UsernameOrEmail, Password, RememberMe);
             if (!loggedIn)
             {
                 IsRegisterMode = false;

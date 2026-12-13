@@ -5,13 +5,12 @@ using Microsoft.EntityFrameworkCore;
 public class ApplicationDbContext : DbContext
 {
     public DbSet<user> users { get; set; } = null!;
+    public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         if (!optionsBuilder.IsConfigured)
         {
-
-
             var dbPath = Path.Combine(AppContext.BaseDirectory, "uchat.db");
             var connectionString = $"Data Source={dbPath}";
 
@@ -29,12 +28,27 @@ public class ApplicationDbContext : DbContext
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<user>()
-          .HasIndex(x => x.Email)
-          .IsUnique();
+            .HasIndex(x => x.Email)
+            .IsUnique();
 
         modelBuilder.Entity<user>()
-      .HasIndex(x => x.Username)
-      .IsUnique();
+            .HasIndex(x => x.Username)
+            .IsUnique();
+
+        modelBuilder.Entity<RefreshToken>(token =>
+        {
+            token.HasOne<user>()
+                .WithMany()
+                .HasForeignKey(x => x.UserId);
+
+            token.HasIndex(x => new { x.UserId, x.DeviceId });
+
+            token.HasIndex(x => x.TokenHash).IsUnique();
+
+            token.HasIndex(x => x.FamilyId)
+                .IsUnique()
+                .HasFilter("RotatedAt IS NULL AND RevokedAt IS NULL");
+        });
     }
 
 }
