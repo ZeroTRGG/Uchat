@@ -5,6 +5,9 @@ using AeroChat.Models;
 using AeroChat.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Avalonia.Threading;
+using Latchkey;
+
 
 namespace AeroChat.ViewModels;
 
@@ -35,16 +38,18 @@ public partial class SettingsViewModel : ObservableObject
 
         Settings.PropertyChanged += OnSettingsPropertyChanged;
 
-        Settings.PropertyChanged += OnSettingsPropertyChanged;
-
         _authService.AuthStateChanged += (_, user) =>
         {
-            SyncUserStatus(user);
-            SyncUserStatus(user);
-            OnPropertyChanged(nameof(CurrentUser));
-            OnPropertyChanged(nameof(ProfileTitle));
-            OnPropertyChanged(nameof(AvatarInitials));
-            AvatarPath = LocalAvatarStore.Get(CurrentUser?.Email);
+            Dispatcher.UIThread.Post(() =>
+            {
+                SyncUserStatus(user);
+
+                OnPropertyChanged(nameof(CurrentUser));
+                OnPropertyChanged(nameof(ProfileTitle));
+                OnPropertyChanged(nameof(AvatarInitials));
+
+                AvatarPath = LocalAvatarStore.Get(CurrentUser?.Email);
+            });
         };
 
         AvatarPath = LocalAvatarStore.Get(CurrentUser?.Email);
@@ -310,7 +315,18 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task LogoutAsync()
     {
-        await _authService.LogoutAsync();
+        try
+        {
+            await _authService.LogoutAsync();
+        }
+        catch (Exception exception) when (exception is HttpRequestException or OperationCanceledException)
+        {
+            _showToast?.Invoke("Signed out locally. Server revocation could not be confirmed.");
+        }
+        catch (Exception exception) when (exception is LatchkeyException or IOException or UnauthorizedAccessException)
+        {
+            _showToast?.Invoke("Could not remove saved credentials.");
+        }
     }
 
     [RelayCommand]
