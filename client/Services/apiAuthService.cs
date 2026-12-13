@@ -4,18 +4,32 @@ using System.Text.Json;
 using System.Net;
 using System.Net.Sockets;
 using AeroChat.Shared;
+using AeroChat.Shared.Auth;
+using Latchkey;
+
 namespace AeroChat.Services;
 
 public class ApiAuthService : IAuthService
 {
-    private readonly HttpClient _httpClient = new()
+    private TokenResponse? _tokens;
+    private Guid _deviceId;
+    private string? _accountEmail;
+    private bool _refreshOutcomeUnknown;
+    private bool _rememberMe;
+
+    private readonly HttpClient _httpClient = new(
+     new HttpClientHandler
+     {
+         AllowAutoRedirect = false
+     })
     {
         Timeout = TimeSpan.FromSeconds(5)
     };
-
-    private string? _accessToken;
-
+    private readonly SemaphoreSlim _refreshLock = new(1, 1);
     private readonly string _baseUrl;
+    private readonly SecureTokenStore _tokenStore = new();
+    private static readonly TimeSpan RefreshThreshold = TimeSpan.FromMinutes(1);
+
 
     public ApiAuthService(string host = NetworkDefaults.DefaultHost, int port = NetworkDefaults.DefaultPort)
     {
@@ -25,7 +39,7 @@ public class ApiAuthService : IAuthService
             cleanHost = $"[{ip}]";
         }
 
-        _baseUrl = $"http://{cleanHost}:{port}";
+        _baseUrl = $"https://{cleanHost}:{port}";
     }
 
     private string BuildUrl(string endpoint) => $"{_baseUrl}/{endpoint}";
@@ -40,9 +54,16 @@ public class ApiAuthService : IAuthService
     {
         try
         {
-            var response = await _httpClient.PostAsJsonAsync(
+            var request = new RegisterRequest
+            {
+                Name = username,
+                Mail = email,
+                Password = password
+            };
+
+            using var response = await _httpClient.PostAsJsonAsync(
                 BuildUrl("auth/register"),
-                new { name = username, mail = email, password },
+                request,
                 cancellationToken);
 
             return response.IsSuccessStatusCode;
@@ -57,13 +78,28 @@ public class ApiAuthService : IAuthService
         }
     }
 
-    public async Task<bool> LoginAsync(string email, string password, CancellationToken cancellationToken = default)
+    public async Task<bool> LoginAsync(string email, string password, bool rememberMe = false, CancellationToken cancellationToken = default)
     {
+        await _refreshLock.WaitAsync(cancellationToken);
+
         try
         {
-            var response = await _httpClient.PostAsJsonAsync(
+            var deviceId = await DeviceIdentity.GetOrCreateAsync(
+                _baseUrl,
+                email,
+                cancellationToken
+            );
+
+            var request = new LoginRequest
+            {
+                Mail = email,
+                Password = password,
+                DeviceId = deviceId
+            };
+
+            using var response = await _httpClient.PostAsJsonAsync(
                 BuildUrl("auth/login"),
-                new { mail = email, password },
+                request,
                 cancellationToken);
 
             if (!response.IsSuccessStatusCode)
@@ -71,14 +107,43 @@ public class ApiAuthService : IAuthService
                 return false;
             }
 
-            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
-            _accessToken = json.RootElement.GetProperty("success").GetString();
-            _httpClient.DefaultRequestHeaders.Authorization = string.IsNullOrEmpty(_accessToken)
-                ? null
-                : new AuthenticationHeaderValue("Bearer", _accessToken);
+            var tokens = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken);
 
-            CurrentUser = new UserProfile { Email = email };
+            if (tokens is null ||
+                string.IsNullOrWhiteSpace(tokens.AccessToken) ||
+                string.IsNullOrWhiteSpace(tokens.RefreshToken)
+            )
+            {
+                return false;
+            }
+
+            if (rememberMe)
+            {
+                await _tokenStore.SaveAsync(_baseUrl, deviceId, tokens.RefreshToken, cancellationToken);
+
+                await _tokenStore.SaveLastAccountAsync(_baseUrl, email, cancellationToken);
+            }
+            else
+            {
+                await _tokenStore.DeleteAsync(_baseUrl, deviceId, cancellationToken);
+
+                await _tokenStore.DeleteLastAccountAsync(_baseUrl, cancellationToken);
+            }
+
+            _rememberMe = rememberMe;
+            _deviceId = deviceId;
+            _accountEmail = email;
+            _tokens = tokens;
+            _refreshOutcomeUnknown = false;
+
+
+            CurrentUser = new UserProfile
+            {
+                Email = email
+            };
+
             AuthStateChanged?.Invoke(this, CurrentUser);
+
             return true;
         }
         catch (HttpRequestException)
@@ -89,14 +154,294 @@ public class ApiAuthService : IAuthService
         {
             return false;
         }
+        catch (JsonException)
+        {
+            return false;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+        catch (LatchkeyException)
+        {
+            return false;
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+        finally
+        {
+            _refreshLock.Release();
+        }
     }
 
-    public Task LogoutAsync(CancellationToken cancellationToken = default)
+    public async Task LogoutAsync(CancellationToken cancellationToken = default)
     {
-        _accessToken = null;
-        _httpClient.DefaultRequestHeaders.Authorization = null;
-        CurrentUser = null;
-        AuthStateChanged?.Invoke(this, null);
-        return Task.CompletedTask;
+        await _refreshLock.WaitAsync(cancellationToken);
+
+        try
+        {
+            if (_tokens is not null)
+            {
+                var request = new RefreshTokenRequest
+                {
+                    RefreshToken = _tokens.RefreshToken
+                };
+
+                using var response = await _httpClient.PostAsJsonAsync(
+                    BuildUrl("auth/logout"),
+                    request,
+                    cancellationToken
+                );
+
+                response.EnsureSuccessStatusCode();
+            }
+        }
+        finally
+        {
+            try
+            {
+                await ClearLocalAuthAsync();
+            }
+            finally
+            {
+                _refreshLock.Release();
+            }
+        }
     }
+
+    public async Task<string?> GetAccessTokenAsync(
+    CancellationToken cancellationToken = default)
+    {
+        await _refreshLock.WaitAsync(cancellationToken);
+
+        try
+        {
+            if (_tokens is null)
+            {
+                return null;
+            }
+
+            var now = DateTime.UtcNow;
+
+            if (_tokens.AccessTokenExpiresAtUtc > now.Add(RefreshThreshold))
+            {
+                return _tokens.AccessToken;
+            }
+
+            return await RefreshAsync(_tokens.RefreshToken, cancellationToken);
+        }
+        finally
+        {
+            _refreshLock.Release();
+        }
+    }
+
+    private async Task<string?> RefreshAsync(string refreshToken, CancellationToken cancellationToken)
+    {
+        if (_refreshOutcomeUnknown)
+        {
+            return null;
+        }
+
+        var request = new RefreshTokenRequest
+        {
+            RefreshToken = refreshToken
+        };
+
+        cancellationToken.ThrowIfCancellationRequested();
+
+        _refreshOutcomeUnknown = true;
+
+        try
+        {
+            using var response = await _httpClient.PostAsJsonAsync(
+                BuildUrl("auth/refresh"),
+                request,
+                cancellationToken
+            );
+
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                await ClearLocalAuthAsync();
+                return null;
+            }
+
+            if (!response.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            var tokens = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken);
+
+            if (tokens is null || string.IsNullOrWhiteSpace(tokens.AccessToken) || string.IsNullOrWhiteSpace(tokens.RefreshToken))
+            {
+                return null;
+            }
+
+            _tokens = tokens;
+            _refreshOutcomeUnknown = false;
+
+            if (_rememberMe)
+            {
+                await _tokenStore.SaveAsync(_baseUrl, _deviceId, tokens.RefreshToken, CancellationToken.None);
+            }
+
+            return tokens.AccessToken;
+        }
+        catch (HttpRequestException exception) when (exception.InnerException is SocketException
+        {
+            SocketErrorCode: SocketError.ConnectionRefused
+        })
+        {
+            _refreshOutcomeUnknown = false;
+            return null;
+        }
+        catch (HttpRequestException)
+        {
+            return null;
+        }
+        catch (OperationCanceledException)
+            when (!cancellationToken.IsCancellationRequested)
+        {
+            return null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+        catch (LatchkeyException)
+        {
+            return null;
+        }
+    }
+
+    private async Task ClearLocalAuthAsync()
+    {
+        var deviceId = _deviceId;
+        var email = _accountEmail;
+
+        _tokens = null;
+        _deviceId = Guid.Empty;
+        _accountEmail = null;
+        _rememberMe = false;
+        _refreshOutcomeUnknown = false;
+        CurrentUser = null;
+
+        try
+        {
+            if (deviceId != Guid.Empty)
+            {
+                await _tokenStore.DeleteAsync(
+                    _baseUrl,
+                    deviceId,
+                    CancellationToken.None);
+            }
+
+            var lastAccount = await _tokenStore.LoadLastAccountAsync(
+                _baseUrl,
+                CancellationToken.None);
+
+            if (email is not null &&
+                string.Equals(
+                    email,
+                    lastAccount,
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                await _tokenStore.DeleteLastAccountAsync(
+                    _baseUrl,
+                    CancellationToken.None);
+            }
+        }
+        finally
+        {
+            AuthStateChanged?.Invoke(this, null);
+        }
+    }
+
+    public async Task<bool> RestoreAsync(CancellationToken cancellationToken = default)
+    {
+        await _refreshLock.WaitAsync(cancellationToken);
+
+        try
+        {
+            if (IsAuthenticated)
+            {
+                return true;
+            }
+
+            var email = await _tokenStore.LoadLastAccountAsync(
+                _baseUrl,
+                cancellationToken);
+
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                return false;
+            }
+
+            var deviceId = await DeviceIdentity.GetOrCreateAsync(
+                _baseUrl,
+                email,
+                cancellationToken);
+
+            var refreshToken = await _tokenStore.LoadAsync(
+                _baseUrl,
+                deviceId,
+                cancellationToken);
+
+            if (string.IsNullOrWhiteSpace(refreshToken))
+            {
+                return false;
+            }
+
+            _deviceId = deviceId;
+            _accountEmail = email;
+            _rememberMe = true;
+
+            var accessToken = await RefreshAsync(
+                refreshToken,
+                cancellationToken);
+
+            if (accessToken is null)
+            {
+                return false;
+            }
+
+            CurrentUser = new UserProfile
+            {
+                Email = email
+            };
+
+            AuthStateChanged?.Invoke(this, CurrentUser);
+
+            return true;
+        }
+        catch (LatchkeyException)
+        {
+            return false;
+        }
+        catch (IOException)
+        {
+            return false;
+        }
+        catch (InvalidDataException)
+        {
+            return false;
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return false;
+        }
+        finally
+        {
+            _refreshLock.Release();
+        }
+    }
+
+
 }

@@ -135,9 +135,18 @@ public partial class MainViewModel : ObservableObject
 
         _initialized = true;
 
-
         Chats.Clear();
-    
+
+        LoginViewModel.IsLoading = true;
+
+        try
+        {
+            await _authService.RestoreAsync();
+        }
+        finally
+        {
+            LoginViewModel.IsLoading = false;
+        }
     }
 
     private void OnAuthStateChanged(object? sender, UserProfile? user)

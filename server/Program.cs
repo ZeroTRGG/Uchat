@@ -1,10 +1,15 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.Extensions.Options;
 using Microsoft.OpenApi;
 using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using AeroChat.Shared;
+using server.Auth.SigningKeys;
+using server.Auth;
+using AeroChat.Shared.Auth;
+
 
 /* This is the important CAMEL, he is important and that's it
  _______\\__
@@ -30,32 +35,69 @@ int port = ArgsParse();
 CheckDaemon();
 
 var builder = WebApplication.CreateBuilder(args.Where(a => a != "--daemon").ToArray());
-builder.Logging.ClearProviders();
 
-builder.WebHost.ConfigureKestrel(options => options.ListenAnyIP(port));
-
-builder.Services.AddAuthorization();
-builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-    .AddJwtBearer(options =>
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.ListenAnyIP(port, endpoint =>
     {
-        options.TokenValidationParameters = new TokenValidationParameters
-        {
-            ValidateIssuer = true,
-
-            ValidIssuer = AuthOptions.ISSUER,
-
-            ValidateAudience = true,
-
-            ValidAudience = AuthOptions.AUDIENCE,
-
-            ValidateLifetime = true,
-
-            IssuerSigningKey = AuthOptions.GetSymmetricSecurityKey(),
-
-            ValidateIssuerSigningKey = true,
-         };
+        endpoint.UseHttps();
+    });
 });
 
+builder.Services.AddAuthorization();
+builder.Services.AddOptions<JwtOptions>()
+    .Bind(builder.Configuration
+    .GetSection(JwtOptions.SectionName))
+    .Validate(options => !string.IsNullOrWhiteSpace(options.Issuer), "JWT issuer is required.")
+    .Validate(options => !string.IsNullOrWhiteSpace(options.Audience), "JWT audience is required.")
+    .Validate(options => options.AccessTokenLifetime > TimeSpan.Zero, "Access token lifetime must be positive.")
+    .Validate(options => options.ClockSkew >= TimeSpan.Zero, "Clock skew cannot be negative.")
+    .Validate(options => options.KeyRotationInterval > TimeSpan.Zero, "Key rotation interval must be positive.")
+    .ValidateOnStart();
+
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer();
+
+builder.Services
+    .AddOptions<JwtBearerOptions>(
+        JwtBearerDefaults.AuthenticationScheme)
+    .Configure<SigningKeyProvider, IOptions<JwtOptions>>(
+        (bearerOptions, keyProvider, jwtOptions) =>
+        {
+            var jwt = jwtOptions.Value;
+            bearerOptions.MapInboundClaims = false;
+
+            bearerOptions.TokenValidationParameters =
+               new TokenValidationParameters
+               {
+                   ValidateIssuer = true,
+                   ValidIssuer = jwt.Issuer,
+
+                   ValidateAudience = true,
+                   ValidAudience = jwt.Audience,
+
+                   ValidateLifetime = true,
+                   RequireExpirationTime = true,
+                   ClockSkew = jwt.ClockSkew,
+
+                   RequireSignedTokens = true,
+                   ValidateIssuerSigningKey = true,
+
+                   ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+
+                   TryAllIssuerSigningKeys = false,
+
+                   IssuerSigningKeyResolver = (_, _, keyId, _) =>
+                   {
+                       var key = keyProvider.ResolveKey(keyId);
+
+                       return key is null ? [] : [key];
+                   }
+
+               };
+        });
 
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options => //ХУЙНЯ С JWT METANIT.COM
@@ -77,10 +119,26 @@ builder.Services.AddSwaggerGen(options => //ХУЙНЯ С JWT METANIT.COM
 
 builder.Services.AddDbContext<ApplicationDbContext>();
 builder.Services.AddScoped<AuthService>();
+builder.Services.AddScoped<RefreshTokenService>();
 
+builder.Services.AddDataProtection();
+
+builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddSingleton<LocalSigningKeyStore>();
+builder.Services.AddSingleton<SigningKeyProvider>();
+builder.Services.AddSingleton<JwtTokenService>();
+
+builder.Services.AddHostedService<KeyRotationService>();
 
 var app = builder.Build();
 
+var keyProvider = app.Services.GetRequiredService<SigningKeyProvider>();
+
+var cancellationToken = app.Lifetime.ApplicationStopping;
+
+await keyProvider.InitializeAsync(cancellationToken);
+await keyProvider.RotateAsync(cancellationToken);
+await keyProvider.CleanupAsync(cancellationToken);
 
 if (app.Environment.IsDevelopment())
 {
@@ -88,38 +146,77 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-
-
 app.MapGet("/hello", () =>
 {
     return Results.Ok(new { message = "test!" });
 }).RequireAuthorization();
 
 
-
-
-app.MapPost("/auth/register",async( Reginfo request, AuthService authService, CancellationToken cancellationToken) =>
+app.MapPost("/auth/register", async (RegisterRequest request, AuthService authService, CancellationToken cancellationToken) =>
 {
-    var success = await authService.RegisterAsync(request.Name, request.Mail, request.Password,  cancellationToken);
+    var success = await authService.RegisterAsync(
+        request,
+        cancellationToken
+    );
 
     if (!success)
         return Results.BadRequest(new { message = "Registration failed." });
 
     return Results.Ok(new { message = "account created" });
-
 });
 
-app.MapPost("/auth/Login",async(logininfo request, AuthService authService, CancellationToken cancellationToken) =>
+app.MapPost("/auth/login", async (
+    LoginRequest request,
+    AuthService authService,
+    HttpContext httpContext,
+    CancellationToken cancellationToken) =>
 {
-    var success = await authService.LoginAsync(request.Mail, request.Password,  cancellationToken);
+    if (request.DeviceId == Guid.Empty)
+    {
+        return Results.BadRequest();
+    }
 
-    if (success is null)
+    var tokens = await authService.LoginAsync(request, cancellationToken);
+
+    if (tokens is null)
+    {
         return Results.Unauthorized();
+    }
 
+    httpContext.Response.Headers.CacheControl = "no-store";
 
-    return Results.Ok(new { success });
+    return Results.Ok(tokens);
 });
 
+app.MapPost("/auth/refresh", async (
+    RefreshTokenRequest request,
+    RefreshTokenService refreshTokenService,
+    HttpContext httpContext,
+    CancellationToken cancellationToken) =>
+{
+    var tokens = await refreshTokenService.RotateAsync(request.RefreshToken, cancellationToken);
+
+    if (tokens is null)
+    {
+        return Results.Unauthorized();
+    }
+
+    httpContext.Response.Headers.CacheControl = "no-store";
+
+    return Results.Ok(tokens);
+});
+
+app.MapPost("/auth/logout", async (
+    RefreshTokenRequest request,
+    RefreshTokenService refreshTokenService,
+    CancellationToken cancellationToken) =>
+{
+    await refreshTokenService.LogoutAsync(
+        request.RefreshToken,
+        cancellationToken);
+
+    return Results.NoContent();
+});
 
 try
 {
@@ -128,7 +225,7 @@ try
 catch (IOException ex)
 {
     Console.Error.WriteLine($"Error: Failed to bind port {port}: {ex.Message}");
-    Environment.Exit(1); 
+    Environment.Exit(1);
 }
 
 bool IsPortAvailable(int importantPort)
@@ -219,18 +316,3 @@ int ArgsParse()
 
     return parsedPort;
 }
-
-
-class Reginfo //пока тут будет потом перенесем
-{
-    public string? Name { get; set; }
-    public string Mail { get; set; }
-    public string? Password { get; set; }
-}
-
-class logininfo //пока тут будет потом перенесем
-{
-    public string Mail { get; set; }
-    public string? Password { get; set; }
-}
-
