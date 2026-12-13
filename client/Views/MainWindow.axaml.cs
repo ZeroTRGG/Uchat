@@ -18,6 +18,7 @@ public partial class MainWindow : Window
 
         DataContextChanged += OnDataContextChanged;
         Loaded += OnLoaded;
+        MessagesScrollViewer.ScrollChanged += (_, _) => OnMessagesScrolled();
         ShellGrid.SizeChanged += (_, e) => ApplyChatListLimit(e.NewSize.Width);
     }
 
@@ -25,7 +26,7 @@ public partial class MainWindow : Window
     private void ApplyChatListLimit(double totalWidth)
     {
         const double railAndSplitter = 64 + 5;
-        const double minConversation = 240;
+        const double minConversation = 360;
 
         var column = ShellGrid.ColumnDefinitions[1];
         var limit = Math.Min(totalWidth * 0.75, totalWidth - railAndSplitter - minConversation);
@@ -102,6 +103,8 @@ public partial class MainWindow : Window
         if (_viewModel is not null)
         {
             _viewModel.ScrollToBottomRequested -= OnScrollToBottomRequested;
+            _viewModel.IncomingMessageShown -= OnIncomingMessageShown;
+            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         }
 
         _viewModel = DataContext as MainViewModel;
@@ -109,12 +112,94 @@ public partial class MainWindow : Window
         if (_viewModel is not null)
         {
             _viewModel.ScrollToBottomRequested += OnScrollToBottomRequested;
+            _viewModel.IncomingMessageShown += OnIncomingMessageShown;
+            _viewModel.PropertyChanged += OnViewModelPropertyChanged;
         }
+
+        UpdateContentPlacement();
 
         ScrollMessagesToEnd();
     }
 
-    private void OnScrollToBottomRequested(object? sender, EventArgs e) => ScrollMessagesToEnd();
+    // ------------------------------------------------ "Scroll to newest" button
+
+    /// <summary>Closer to the end than this counts as reading the newest messages.</summary>
+    private const double BottomThreshold = 60;
+
+    /// <summary>Messages from others that arrived while the reader was scrolled up.</summary>
+    private int _unseenCount;
+
+    private bool IsNearBottom =>
+        MessagesScrollViewer.Offset.Y
+        >= MessagesScrollViewer.Extent.Height - MessagesScrollViewer.Viewport.Height - BottomThreshold;
+
+    private void OnScrollToBottomRequested(object? sender, EventArgs e)
+    {
+        _unseenCount = 0;
+        ScrollMessagesToEnd();
+    }
+
+    private void OnIncomingMessageShown(object? sender, EventArgs e)
+    {
+        // Checked before the new message is laid out, so this is where the reader was.
+        if (IsNearBottom)
+        {
+            ScrollMessagesToEnd();
+            return;
+        }
+
+        _unseenCount++;
+        UpdateScrollDownButton();
+    }
+
+    private void OnMessagesScrolled()
+    {
+        if (IsNearBottom)
+        {
+            _unseenCount = 0;
+        }
+
+        UpdateScrollDownButton();
+    }
+
+    private void OnScrollDownTapped(object? sender, TappedEventArgs e)
+    {
+        _unseenCount = 0;
+        ScrollMessagesToEnd();
+        e.Handled = true;
+    }
+
+    private void UpdateScrollDownButton()
+    {
+        ScrollDownButton.IsVisible = !IsNearBottom;
+        UnseenBadge.IsVisible = _unseenCount > 0;
+        UnseenCount.Text = _unseenCount > 99 ? "99+" : _unseenCount.ToString();
+    }
+
+    /// <summary>Below this width the Call / Video buttons drop their labels so the chat name stays readable.</summary>
+    private const double CompactHeaderWidth = 480;
+
+    private void OnChatHeaderSizeChanged(object? sender, SizeChangedEventArgs e) =>
+        ChatHeaderGrid.Classes.Set("compactHeader", e.NewSize.Width < CompactHeaderWidth);
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MainViewModel.IsChatsTab))
+        {
+            UpdateContentPlacement();
+        }
+    }
+
+    /// <summary>
+    /// The chat list (and its splitter) is only shown on the Chats tab; on the other tabs the
+    /// content spreads over its column too, instead of leaving an empty strip there.
+    /// </summary>
+    private void UpdateContentPlacement()
+    {
+        var chatsTab = _viewModel?.IsChatsTab ?? true;
+        Grid.SetColumn(ContentPanel, chatsTab ? 3 : 1);
+        Grid.SetColumnSpan(ContentPanel, chatsTab ? 1 : 3);
+    }
 
     private void ScrollMessagesToEnd()
     {
