@@ -4,12 +4,31 @@
              RequestedThemeVariant="Light">
 
   <Application.Resources>
-    <!-- Fluent TextBox resources tuned for the Aero palette. -->
-    <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#8C9AA8" />
-    <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#8C9AA8" />
-    <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#9BA8B5" />
-    <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#7CC7F2" />
-    <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#6648C6F7" />
+    <ResourceDictionary>
+      <!-- Fluent TextBox resources tuned for the Aero palette (light and dark). -->
+      <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Light">
+          <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#8C9AA8" />
+          <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#8C9AA8" />
+          <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#9BA8B5" />
+          <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#7CC7F2" />
+          <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#6648C6F7" />
+        </ResourceDictionary>
+        <ResourceDictionary x:Key="Dark">
+          <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#7F93A6" />
+          <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#7F93A6" />
+          <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#8EA2B4" />
+          <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#5DB2F5" />
+          <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#8048A6E8" />
+          <SolidColorBrush x:Key="TextControlForeground" Color="#E4EDF6" />
+          <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#E4EDF6" />
+          <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F2F7FC" />
+          <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="#1C2D40" />
+          <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="#20334A" />
+          <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="#4D6E8F" />
+        </ResourceDictionary>
+      </ResourceDictionary.ThemeDictionaries>
+    </ResourceDictionary>
   </Application.Resources>
 
   <Application.Styles>

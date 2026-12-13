@@ -109,6 +109,8 @@
       </Border.Background>
     </Border>
 
+    <Border Background="{DynamicResource WallpaperDimBrush}" IsHitTestVisible="False" />
+
     <!-- Top Windows XP decorative bar with orange accent line -->
     <Grid VerticalAlignment="Top" Height="40">
       <Border Background="#4D0E3966" />
@@ -278,10 +280,10 @@
                       <TextBlock Text="{Binding DisplayName}"
                                  FontSize="14"
                                  FontWeight="Bold"
-                                 Foreground="{StaticResource TextPrimaryBrush}" />
+                                 Foreground="{DynamicResource TextPrimaryBrush}" />
                       <TextBlock Text="{Binding Email}"
                                  FontSize="11"
-                                 Foreground="{StaticResource TextSecondaryBrush}" />
+                                 Foreground="{DynamicResource TextSecondaryBrush}" />
                     </StackPanel>
 
                     <!-- XP Arrow Button -->
@@ -325,8 +327,8 @@
       <!-- Right Column: Glass Credentials Form Card -->
       <Border Grid.Column="2"
               CornerRadius="18"
-              Background="#F2FFFFFF"
-              BorderBrush="#E6FFFFFF"
+              Background="{DynamicResource SurfaceBrush}"
+              BorderBrush="{DynamicResource SurfaceBorderBrush}"
               BorderThickness="1.5"
               BoxShadow="0 18 50 0 #59002244"
               Padding="32,22"
@@ -341,16 +343,16 @@
             <TextBlock Text="{Binding FormTitle}"
                        FontSize="20"
                        FontWeight="Bold"
-                       Foreground="{StaticResource TextPrimaryBrush}" />
+                       Foreground="{DynamicResource TextPrimaryBrush}" />
             <TextBlock Text="{Binding FormSubtitle}"
                        FontSize="12"
-                       Foreground="{StaticResource TextSecondaryBrush}" />
+                       Foreground="{DynamicResource TextSecondaryBrush}" />
           </StackPanel>
 
           <!-- Error Alert Banner -->
           <Border CornerRadius="10"
-                  Background="#FFEBF0"
-                  BorderBrush="#FFB8C6"
+                  Background="{DynamicResource ErrorBoxBrush}"
+                  BorderBrush="{DynamicResource ErrorBoxBorderBrush}"
                   BorderThickness="1"
                   Padding="12,8"
                   IsVisible="{Binding ErrorMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}">
@@ -365,7 +367,7 @@
                          Margin="8,0,0,0"
                          Text="{Binding ErrorMessage}"
                          FontSize="12"
-                         Foreground="#B31A10"
+                         Foreground="{DynamicResource ErrorBoxTextBrush}"
                          FontWeight="SemiBold"
                          VerticalAlignment="Center"
                          TextWrapping="Wrap" />
@@ -383,14 +385,14 @@
               <TextBlock Text="Display Name"
                          FontSize="11"
                          FontWeight="SemiBold"
-                         Foreground="{StaticResource TextSecondaryBrush}" />
+                         Foreground="{DynamicResource TextSecondaryBrush}" />
               <TextBox Text="{Binding DisplayName, Mode=TwoWay}"
                        Classes.error="{Binding HasDisplayNameError}"
                        Watermark="e.g. Alex Chen"
                        Height="36"
                        CornerRadius="8"
-                       BorderBrush="{StaticResource GlassBorderBrush}"
-                       Background="#F7FBFF" />
+                       BorderBrush="{DynamicResource GlassBorderBrush}"
+                       Background="{DynamicResource InputBackgroundBrush}" />
               <TextBlock Classes="fieldError"
                          Text="{Binding DisplayNameError}"
                          IsVisible="{Binding HasDisplayNameError}" />
@@ -401,14 +403,14 @@
               <TextBlock Text="Email"
                          FontSize="11"
                          FontWeight="SemiBold"
-                         Foreground="{StaticResource TextSecondaryBrush}" />
+                         Foreground="{DynamicResource TextSecondaryBrush}" />
               <TextBox Text="{Binding UsernameOrEmail, Mode=TwoWay}"
                        Classes.error="{Binding HasEmailError}"
                        Watermark="e.g. alex.chen@aero.chat"
                        Height="36"
                        CornerRadius="8"
-                       BorderBrush="{StaticResource GlassBorderBrush}"
-                       Background="#F7FBFF" />
+                       BorderBrush="{DynamicResource GlassBorderBrush}"
+                       Background="{DynamicResource InputBackgroundBrush}" />
               <TextBlock Classes="fieldError"
                          Text="{Binding EmailError}"
                          IsVisible="{Binding HasEmailError}" />
@@ -419,15 +421,15 @@
               <TextBlock Text="Password"
                          FontSize="11"
                          FontWeight="SemiBold"
-                         Foreground="{StaticResource TextSecondaryBrush}" />
+                         Foreground="{DynamicResource TextSecondaryBrush}" />
               <TextBox Text="{Binding Password, Mode=TwoWay}"
                        Classes.error="{Binding HasPasswordError}"
                        PasswordChar="•"
                        Watermark="Enter password (min. 3 characters)"
                        Height="36"
                        CornerRadius="8"
-                       BorderBrush="{StaticResource GlassBorderBrush}"
-                       Background="#F7FBFF" />
+                       BorderBrush="{DynamicResource GlassBorderBrush}"
+                       Background="{DynamicResource InputBackgroundBrush}" />
               <TextBlock Classes="fieldError"
                          Text="{Binding PasswordError}"
                          IsVisible="{Binding HasPasswordError}" />
@@ -438,15 +440,15 @@
               <TextBlock Text="Confirm Password"
                          FontSize="11"
                          FontWeight="SemiBold"
-                         Foreground="{StaticResource TextSecondaryBrush}" />
+                         Foreground="{DynamicResource TextSecondaryBrush}" />
               <TextBox Text="{Binding ConfirmPassword, Mode=TwoWay}"
                        Classes.error="{Binding HasConfirmPasswordError}"
                        PasswordChar="•"
                        Watermark="Repeat your password"
                        Height="36"
                        CornerRadius="8"
-                       BorderBrush="{StaticResource GlassBorderBrush}"
-                       Background="#F7FBFF" />
+                       BorderBrush="{DynamicResource GlassBorderBrush}"
+                       Background="{DynamicResource InputBackgroundBrush}" />
               <TextBlock Classes="fieldError"
                          Text="{Binding ConfirmPasswordError}"
                          IsVisible="{Binding HasConfirmPasswordError}" />
@@ -457,7 +459,7 @@
                       Margin="0,4,0,0">
               <TextBlock Text="Remember my credentials on this PC"
                          FontSize="12"
-                         Foreground="{StaticResource TextSecondaryBrush}" />
+                         Foreground="{DynamicResource TextSecondaryBrush}" />
             </CheckBox>
           </StackPanel>
 
@@ -487,14 +489,14 @@
 
           <!-- Social Divider: — Or connect with — -->
           <Grid ColumnDefinitions="*,Auto,*" Margin="0,2,0,0" VerticalAlignment="Center">
-            <Border Height="1" Background="#26002244" VerticalAlignment="Center" />
+            <Border Height="1" Background="{DynamicResource DividerBrush}" VerticalAlignment="Center" />
             <TextBlock Grid.Column="1"
                        Text="— Or connect with —"
                        FontSize="11"
                        FontWeight="SemiBold"
-                       Foreground="{StaticResource TextSecondaryBrush}"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
                        Margin="10,0" />
-            <Border Grid.Column="2" Height="1" Background="#26002244" VerticalAlignment="Center" />
+            <Border Grid.Column="2" Height="1" Background="{DynamicResource DividerBrush}" VerticalAlignment="Center" />
           </Grid>
 
           <!-- 3 Social Buttons: Google, GitHub, LinkedIn -->
@@ -564,7 +566,7 @@
                       Margin="0,2,0,0">
             <TextBlock Text="{Binding TogglePromptText}"
                        FontSize="12"
-                       Foreground="{StaticResource TextSecondaryBrush}"
+                       Foreground="{DynamicResource TextSecondaryBrush}"
                        VerticalAlignment="Center" />
             <Button Classes="jelly glass"
                     Height="24"
@@ -573,7 +575,7 @@
               <TextBlock Text="{Binding ToggleActionText}"
                          FontSize="12"
                          FontWeight="Bold"
-                         Foreground="#0E71CE" />
+                         Foreground="{DynamicResource AccentTextBrush}" />
             </Button>
           </StackPanel>
 
