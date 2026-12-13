@@ -23,9 +23,14 @@ public partial class App : Application
 
             var authService = new ApiAuthService(Program.ServerHost, Program.ServerPort);
             var chatConnection = new ChatConnection($"http://{Program.ServerHost}:{Program.ServerPort}/");
-            var viewModel = new MainViewModel(authService, chatConnection);
+            var soundService = new SoundService();
+            var viewModel = new MainViewModel(authService, chatConnection, soundService);
 
-            desktop.Exit += (_, _) => chatConnection.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
+            desktop.Exit += (_, _) =>
+            {
+                soundService.Dispose();
+                chatConnection.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
+            };
 
             desktop.MainWindow = new MainWindow
             {
