@@ -1,5 +1,4 @@
 using System.Net.Http.Json;
-using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Net;
 using System.Net.Sockets;
@@ -14,7 +13,6 @@ public class ApiAuthService : IAuthService
     private TokenResponse? _tokens;
     private Guid _deviceId;
     private string? _accountEmail;
-    private bool _refreshOutcomeUnknown;
     private bool _rememberMe;
 
     private readonly HttpClient _httpClient = new(
@@ -148,7 +146,6 @@ public class ApiAuthService : IAuthService
             _deviceId = deviceId;
             _accountEmail = email;
             _tokens = tokens;
-            _refreshOutcomeUnknown = false;
 
 
             CurrentUser = new UserProfile
@@ -251,10 +248,6 @@ public class ApiAuthService : IAuthService
 
     private async Task<string?> RefreshAsync(string refreshToken, CancellationToken cancellationToken)
     {
-        if (_refreshOutcomeUnknown)
-        {
-            return null;
-        }
 
         var request = new RefreshTokenRequest
         {
@@ -263,7 +256,7 @@ public class ApiAuthService : IAuthService
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        _refreshOutcomeUnknown = true;
+        var clearAuth = true;
 
         try
         {
@@ -273,12 +266,6 @@ public class ApiAuthService : IAuthService
                 cancellationToken
             );
 
-            if (response.StatusCode == HttpStatusCode.Unauthorized)
-            {
-                await ClearLocalAuthAsync();
-                return null;
-            }
-
             if (!response.IsSuccessStatusCode)
             {
                 return null;
@@ -286,18 +273,18 @@ public class ApiAuthService : IAuthService
 
             var tokens = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken);
 
-            if (tokens is null || string.IsNullOrWhiteSpace(tokens.AccessToken) || string.IsNullOrWhiteSpace(tokens.RefreshToken))
+            if (tokens is null || string.IsNullOrWhiteSpace(tokens.AccessToken) || string.IsNullOrWhiteSpace(tokens.RefreshToken) || tokens.AccessTokenExpiresAtUtc <= DateTime.UtcNow)
             {
                 return null;
             }
-
-            _tokens = tokens;
-            _refreshOutcomeUnknown = false;
 
             if (_rememberMe)
             {
                 await _tokenStore.SaveAsync(_baseUrl, _deviceId, tokens.RefreshToken, CancellationToken.None);
             }
+
+            _tokens = tokens;
+            clearAuth = false;
 
             return tokens.AccessToken;
         }
@@ -306,25 +293,32 @@ public class ApiAuthService : IAuthService
             SocketErrorCode: SocketError.ConnectionRefused
         })
         {
-            _refreshOutcomeUnknown = false;
+            clearAuth = false;
             return null;
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException exception) when (exception.HttpRequestError is HttpRequestError.NameResolutionError
+            or HttpRequestError.SecureConnectionError
+        )
+        {
+            clearAuth = false;
+            return null;
+        }
+        catch (Exception exception) when (exception is HttpRequestException
+            or OperationCanceledException
+            or JsonException
+            or LatchkeyException
+            or IOException
+            or UnauthorizedAccessException
+        )
         {
             return null;
         }
-        catch (OperationCanceledException)
-            when (!cancellationToken.IsCancellationRequested)
+        finally
         {
-            return null;
-        }
-        catch (JsonException)
-        {
-            return null;
-        }
-        catch (LatchkeyException)
-        {
-            return null;
+            if (clearAuth)
+            {
+                await ClearLocalAuthAsync();
+            }
         }
     }
 
@@ -337,7 +331,6 @@ public class ApiAuthService : IAuthService
         _deviceId = Guid.Empty;
         _accountEmail = null;
         _rememberMe = false;
-        _refreshOutcomeUnknown = false;
         CurrentUser = null;
 
         try
