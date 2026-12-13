@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using AeroChat.Models;
 using AeroChat.Services;
 using Avalonia.Threading;
@@ -22,6 +23,7 @@ public partial class MainViewModel : ObservableObject
 
     private readonly IAuthService _authService;
     private readonly ChatConnection _chatConnection;
+    private readonly ISoundService _soundService;
     private readonly HashSet<string> _loadedChats = new();
     private readonly HashSet<int> _deletedMessages = new();
     private int _currentUserId;
@@ -31,11 +33,12 @@ public partial class MainViewModel : ObservableObject
     private int _callSeconds;
     private bool _initialized;
 
-    public MainViewModel(IAuthService authService, ChatConnection chatConnection)
+    public MainViewModel(IAuthService authService, ChatConnection chatConnection, ISoundService? soundService = null)
     {
         _authService = authService;
         _chatConnection = chatConnection;
-        _chatConnection.MessageChanged += message => Dispatcher.UIThread.Post(() => ApplyMessage(message, isLive: true));
+        _soundService = soundService ?? NullSoundService.Instance;
+        _chatConnection.MessageChanged += (message, isLive) => Dispatcher.UIThread.Post(() => ApplyMessage(message, isLive));
         _chatConnection.ChatCreated += chat => Dispatcher.UIThread.Post(() => AddChat(chat));
         _chatConnection.ChatUpdated += chat => Dispatcher.UIThread.Post(() => AddChat(chat));
         _chatConnection.ChatRemoved += chatId => Dispatcher.UIThread.Post(() => RemoveChat(chatId));
@@ -51,6 +54,9 @@ public partial class MainViewModel : ObservableObject
             _authService,
             navigateBackToChats: () => ActiveTab = NavigationTab.Chats,
             showToast: ShowToast);
+
+        SyncSoundSettings();
+        SettingsViewModel.Settings.PropertyChanged += OnAppSettingsPropertyChanged;
 
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.8) };
         _toastTimer.Tick += (_, _) =>
@@ -771,6 +777,11 @@ public partial class MainViewModel : ObservableObject
         var chat = Chats.FirstOrDefault(c => c.Id == dto.ChatId.ToString());
         if (chat is null)
         {
+            if (isLive && !dto.IsDeleted && _currentUserId > 0 && dto.SenderId != _currentUserId)
+            {
+                _soundService.Play(SoundEffect.MessageReceived);
+            }
+
             _ = RefreshChatsAsync();
             return;
         }
@@ -818,6 +829,11 @@ public partial class MainViewModel : ObservableObject
             if (isLive && !message.IsOutgoing && chat != SelectedChat)
             {
                 chat.UnreadCount++;
+            }
+
+            if (isLive && !message.IsOutgoing && _currentUserId > 0 && !chat.IsMuted && chat.NotificationSoundEnabled)
+            {
+                _soundService.Play(SoundEffect.MessageReceived);
             }
         }
 
@@ -895,5 +911,19 @@ public partial class MainViewModel : ObservableObject
 
         _toastTimer.Stop();
         _toastTimer.Start();
+    }
+
+    private void SyncSoundSettings()
+    {
+        _soundService.IsEnabled = SettingsViewModel.Settings.PlaySoundOnMessage;
+        _soundService.Volume = SettingsViewModel.Settings.SoundVolume;
+    }
+
+    private void OnAppSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(AppSettings.PlaySoundOnMessage) or nameof(AppSettings.SoundVolume))
+        {
+            SyncSoundSettings();
+        }
     }
 }
