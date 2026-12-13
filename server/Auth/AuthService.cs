@@ -2,6 +2,7 @@ using AeroChat.Shared.Auth;
 using Microsoft.EntityFrameworkCore;
 using server.Datainfo;
 using System.ComponentModel.DataAnnotations;
+using Microsoft.Data.Sqlite;
 
 namespace server.Auth;
 
@@ -13,6 +14,7 @@ internal sealed class AuthService(
 {
     private const int MinPasswordLength = 3;
     private const int BcryptWorkFactor = 12;
+    private const int SqliteConstraintUnique = 2067;
 
     public async Task<TokenResponse?> LoginAsync(
         LoginRequest request,
@@ -112,9 +114,20 @@ internal sealed class AuthService(
         };
 
         context.users.Add(newUser);
+        try
+        {
+            await context.SaveChangesAsync(cancellationToken);
 
-        await context.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException exception) when (exception.InnerException is SqliteException
+        {
+            SqliteExtendedErrorCode: SqliteConstraintUnique
+        })
+        {
+            context.Entry(newUser).State = EntityState.Detached;
 
-        return true;
+            return false;
+        }
     }
 }
