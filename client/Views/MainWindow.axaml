@@ -81,6 +81,7 @@
         <TextBlock Grid.Column="2"
                    Classes="time"
                    Text="{Binding LastMessageTime}"
+                   IsVisible="{Binding $parent[Window].DataContext.IsServerOnline}"
                    HorizontalAlignment="Right"
                    VerticalAlignment="Center" />
 
@@ -88,6 +89,7 @@
                    Grid.Column="1"
                    Classes="preview"
                    Text="{Binding PreviewText}"
+                   IsVisible="{Binding $parent[Window].DataContext.IsServerOnline}"
                    Margin="10,1,8,0"
                    VerticalAlignment="Center" />
 
@@ -627,6 +629,7 @@
               <!-- Message canvas -->
               <Panel Grid.Row="1">
                 <ScrollViewer x:Name="MessagesScrollViewer"
+                              IsVisible="{Binding IsServerOnline}"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
                   <StackPanel Margin="22,16,14,18">
@@ -641,6 +644,7 @@
                       <TextBlock Text="Today"
                                  FontSize="11"
                                  Foreground="{StaticResource TextSecondaryBrush}" />
+                      
                     </Border>
 
                     <ItemsControl ItemsSource="{Binding SelectedChat.Messages}"
@@ -653,6 +657,33 @@
                     </ItemsControl>
                   </StackPanel>
                 </ScrollViewer>
+
+                <!-- Reconnecting overlay -->
+                <Border IsVisible="{Binding !IsServerOnline}"
+                        MaxWidth="360"
+                        Margin="24"
+                        Padding="28,24"
+                        CornerRadius="16"
+                        Background="#F2FFFFFF"
+                        BorderBrush="#E6FFFFFF"
+                        BorderThickness="1"
+                        BoxShadow="0 12 32 0 #40002F55"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                  <StackPanel Spacing="10" HorizontalAlignment="Center">
+                    <TextBlock Text="Connection lost"
+                               FontSize="18"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource TextPrimaryBrush}"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="Waiting for server to reconnect…"
+                               FontSize="12"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               HorizontalAlignment="Center" />
+                  </StackPanel>
+                </Border>
 
                 <!-- Emoji Picker Popup -->
                 <Border HorizontalAlignment="Right"
@@ -826,6 +857,7 @@
 
               <!-- Composer bar -->
               <Border Grid.Row="2"
+                      IsEnabled="{Binding IsServerOnline}"
                       Background="{StaticResource InputBarBrush}"
                       BorderBrush="{StaticResource GlassBorderBrush}"
                       BorderThickness="0,1,0,0">
