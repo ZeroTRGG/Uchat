@@ -52,6 +52,7 @@ public partial class MainViewModel : ObservableObject
         LoginViewModel = new LoginViewModel(_authService);
         SettingsViewModel = new SettingsViewModel(
             _authService,
+            _chatConnection,
             navigateBackToChats: () => ActiveTab = NavigationTab.Chats,
             showToast: ShowToast);
 
@@ -639,6 +640,7 @@ public partial class MainViewModel : ObservableObject
         }
 
         MessageText = string.Empty;
+        IsEmojiPickerOpen = false;
         try
         {
             await _chatConnection.SendAsync(int.Parse(chat.Id), body);
@@ -663,6 +665,7 @@ public partial class MainViewModel : ObservableObject
             var me = await _chatConnection.ConnectAsync(token);
             IsServerOnline = true;
             _currentUserId = me.Id;
+            _ = SettingsViewModel.LoadProfileAsync();
             await RefreshChatsAsync();
         }
         catch (Exception e) when (e is HttpRequestException or InvalidOperationException)

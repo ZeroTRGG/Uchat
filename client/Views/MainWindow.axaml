@@ -4,6 +4,7 @@
         xmlns:converters="using:AeroChat.Converters"
         xmlns:views="using:AeroChat.Views"
         xmlns:vm="using:AeroChat.ViewModels"
+        xmlns:services="using:AeroChat.Services"
         x:Class="AeroChat.Views.MainWindow"
         Title="AeroChat — People closer"
         Width="1280"
@@ -268,9 +269,15 @@
         </Panel>
 
         <!-- ============================ Main shell ============================ -->
-        <Grid Grid.Row="1"
-              ColumnDefinitions="64,Auto,*"
+        <Grid x:Name="ShellGrid"
+              Grid.Row="1"
               IsVisible="{Binding IsAuthenticated}">
+          <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="64" />
+            <ColumnDefinition Width="300" MinWidth="220" MaxWidth="560" />
+            <ColumnDefinition Width="5" />
+            <ColumnDefinition Width="*" MinWidth="240" />
+          </Grid.ColumnDefinitions>
 
           <!-- ========================== Navigation rail ========================= -->
           <Border Grid.Column="0"
@@ -427,13 +434,28 @@
             </Grid>
           </Border>
 
+          <!-- Drag this bar left/right to resize the chat list (like Telegram) -->
+          <GridSplitter Grid.Column="2"
+                        Width="5"
+                        ResizeDirection="Columns"
+                        ResizeBehavior="PreviousAndNext"
+                        Background="#33FFFFFF"
+                        Cursor="SizeWestEast"
+                        ToolTip.Tip="Drag to resize" />
+
           <!-- ============================ Chat panel =========================== -->
-          <Grid Grid.Column="2">
+          <Grid Grid.Column="3" ClipToBounds="True">
 
             <Grid IsVisible="{Binding IsChatsTab}">
-              <!-- Always-present Aero Bliss background for Chats tab -->
+              <!-- Chat wallpaper: Bliss by default, or a colour / picture chosen in Settings -->
               <Image Source="avares://AeroChat/Assets/bliss.jpg"
-                     Stretch="UniformToFill" />
+                     Stretch="UniformToFill"
+                     IsVisible="{Binding UseDefault, Source={x:Static services:ChatBackground.Instance}}" />
+              <Border Background="{Binding GradientBrush, Source={x:Static services:ChatBackground.Instance}}"
+                      IsVisible="{Binding UseGradient, Source={x:Static services:ChatBackground.Instance}}" />
+              <Image Source="{Binding CustomBitmap, Source={x:Static services:ChatBackground.Instance}}"
+                     Stretch="UniformToFill"
+                     IsVisible="{Binding UseCustom, Source={x:Static services:ChatBackground.Instance}}" />
               <Border IsHitTestVisible="False">
                 <Border.Background>
                   <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
@@ -492,7 +514,8 @@
               </Border>
 
               <Grid IsVisible="{Binding HasSelectedChat}"
-                    RowDefinitions="65,*,65">
+                    RowDefinitions="65,*,65"
+                    ClipToBounds="True">
 
               <!-- Chat header -->
               <Border Grid.Row="0"
