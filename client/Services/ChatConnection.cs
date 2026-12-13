@@ -11,6 +11,7 @@ public sealed class ChatConnection : IAsyncDisposable
     private readonly HttpClient _http;
     private readonly HubConnection _hub;
     private string? _token;
+    private int _sipPort;
     private long _lastVersion;
     private long? _syncFrom;
 
@@ -43,6 +44,7 @@ public sealed class ChatConnection : IAsyncDisposable
         };
         _hub.Reconnected += async _ =>
         {
+            await RegisterSipEndpointAsync();
             if (ChatsRefreshRequested is not null)
             {
                 await ChatsRefreshRequested.Invoke();
@@ -52,14 +54,16 @@ public sealed class ChatConnection : IAsyncDisposable
         };
     }
 
-    public async Task<UserDto> ConnectAsync(string token)
+    public async Task<UserDto> ConnectAsync(string token, int sipPort)
     {
+        _sipPort = sipPort;
         _token = token;
         _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         Interlocked.Exchange(ref _lastVersion, 0);
         _syncFrom = null;
 
         await _hub.StartAsync();
+        await RegisterSipEndpointAsync();
         return await _http.GetFromJsonAsync<UserDto>("users/me")
             ?? throw new InvalidOperationException("The server did not return the user.");
     }
@@ -119,9 +123,18 @@ public sealed class ChatConnection : IAsyncDisposable
 
     public Task SendAsync(int chatId, string body) => _hub.InvokeAsync("SendMessage", chatId, body);
 
-    public Task RegisterSipEndpointAsync(int port)
+    private async Task RegisterSipEndpointAsync()
     {
-        return _hub.InvokeAsync("RegisterSipEndpoint", port);
+        try
+        {
+            await _hub.InvokeAsync("RegisterSipEndpoint", _sipPort);
+            SipCallService.Log($"Registered SIP port {_sipPort}");
+        }
+        catch (Exception ex)
+        {
+            // Voice registration must not prevent chat synchronization.
+            SipCallService.Log($"SIP registration failed: {ex}");
+        }
     }
 
     public Task<Dictionary<int, string>> GetSipDestinationsAsync(int chatId)
