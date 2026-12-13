@@ -40,7 +40,10 @@ public partial class MainViewModel : ObservableObject
         _chatConnection.ChatUpdated += chat => Dispatcher.UIThread.Post(() => AddChat(chat));
         _chatConnection.ChatRemoved += chatId => Dispatcher.UIThread.Post(() => RemoveChat(chatId));
         _chatConnection.OnlineChanged += online => Dispatcher.UIThread.Post(() =>
-            ShowToast(online ? "Connected again." : "Connection lost. Reconnecting…"));
+        {
+            IsServerOnline = online;
+            ShowToast(online ? "Connected again." : "Connection lost. Reconnecting…");
+        });
         _chatConnection.ChatsRefreshRequested += () => Dispatcher.UIThread.InvokeAsync(
             () => RefreshChatsAsync(throwOnError: true));
 
@@ -89,6 +92,9 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     private bool _isAuthenticated;
+
+    [ObservableProperty]
+    private bool _isServerOnline = true;
 
     [ObservableProperty]
     private UserProfile? _currentUser;
@@ -238,6 +244,7 @@ public partial class MainViewModel : ObservableObject
 
     private void ResetSessionState()
     {
+        IsServerOnline = true;
         StopCallTimer();
         IsInCall = false;
         IsCallMuted = false;
@@ -654,11 +661,13 @@ public partial class MainViewModel : ObservableObject
         try
         {
             var me = await _chatConnection.ConnectAsync(token);
+            IsServerOnline = true;
             _currentUserId = me.Id;
             await RefreshChatsAsync();
         }
         catch (Exception e) when (e is HttpRequestException or InvalidOperationException)
         {
+            IsServerOnline = false;
             ShowToast("Cannot connect to the server.");
         }
     }
@@ -694,7 +703,8 @@ public partial class MainViewModel : ObservableObject
 
             foreach (var chat in serverChats)
             {
-                AddChat(chat);
+                var added = AddChat(chat);
+                _ = LoadHistoryAsync(added);
             }
         }
 
