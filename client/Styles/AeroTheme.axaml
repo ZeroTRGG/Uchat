@@ -243,8 +243,7 @@
                   Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="{TemplateBinding BorderThickness}"
-                  CornerRadius="{TemplateBinding CornerRadius}"
-                  BoxShadow="0 2 6 0 #33002F55" />
+                  CornerRadius="{TemplateBinding CornerRadius}" />
           <Border Name="PART_JellyGloss"
                   CornerRadius="{TemplateBinding CornerRadius}"
                   Margin="1"
@@ -258,7 +257,7 @@
               </LinearGradientBrush>
             </Border.Background>
           </Border>
-          <ContentPresenter Name="PART_ContentPresenter"
+          <ContentPresenter Name="PART_JellyContent"
                             Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
                             Padding="{TemplateBinding Padding}"
@@ -430,6 +429,23 @@
   <Style Selector="TextBox.composer:focus">
     <Setter Property="BorderBrush" Value="#7CC7F2" />
     <Setter Property="Background" Value="#FFFFFFFF" />
+  </Style>
+
+  <Style Selector="TextBox.error">
+    <Setter Property="BorderBrush" Value="#D9414E" />
+    <Setter Property="Background" Value="#FFF7F8" />
+  </Style>
+
+  <Style Selector="TextBox.error:focus">
+    <Setter Property="BorderBrush" Value="#D92B20" />
+    <Setter Property="Background" Value="#FFFFFFFF" />
+  </Style>
+
+  <Style Selector="TextBlock.fieldError">
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Foreground" Value="#C62828" />
+    <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
   <!-- ============================ Chat list ============================= -->

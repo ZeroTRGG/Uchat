@@ -50,35 +50,47 @@ public class ApiAuthService : IAuthService
 
     public event EventHandler<UserProfile?>? AuthStateChanged;
 
-    public async Task<bool> RegisterAsync(string username, string email, string password, CancellationToken cancellationToken = default)
+    public async Task<AuthOperationResult> RegisterAsync(
+        string displayName,
+        string email,
+        string password,
+        CancellationToken cancellationToken = default
+    )
     {
         try
         {
             var request = new RegisterRequest
             {
-                Name = username,
-                Mail = email,
+                Name = displayName.Trim(),
+                Mail = email.Trim(),
                 Password = password
             };
 
-            using var response = await _httpClient.PostAsJsonAsync(
-                BuildUrl("auth/register"),
-                request,
-                cancellationToken);
+            using var response = await _httpClient.PostAsJsonAsync(BuildUrl("auth/register"), request, cancellationToken);
 
-            return response.IsSuccessStatusCode;
+            if (response.IsSuccessStatusCode)
+            {
+                return new AuthOperationResult(true);
+            }
+
+            if (response.StatusCode == HttpStatusCode.BadRequest)
+            {
+                return new AuthOperationResult(false, "Registration rejected. Check your email and display name.", AuthFailureReason.RegistrationRejected);
+            }
+
+            return new AuthOperationResult(false, "Unexpected server response.", AuthFailureReason.UnexpectedResponse);
         }
         catch (HttpRequestException)
         {
-            return false;
+            return new AuthOperationResult(false, "Cannot connect to the server.", AuthFailureReason.NetworkUnavailable);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return false;
+            return new AuthOperationResult(false, "Connection timed out.", AuthFailureReason.Timeout);
         }
     }
 
-    public async Task<bool> LoginAsync(string email, string password, bool rememberMe = false, CancellationToken cancellationToken = default)
+    public async Task<AuthOperationResult> LoginAsync(string email, string password, bool rememberMe = false, CancellationToken cancellationToken = default)
     {
         await _refreshLock.WaitAsync(cancellationToken);
 
@@ -102,19 +114,21 @@ public class ApiAuthService : IAuthService
                 request,
                 cancellationToken);
 
+            if (response.StatusCode == HttpStatusCode.Unauthorized)
+            {
+                return new AuthOperationResult(false, "Invalid email or password.", AuthFailureReason.InvalidCredentials);
+            }
+
             if (!response.IsSuccessStatusCode)
             {
-                return false;
+                return new AuthOperationResult(false, "Unexpected server response.", AuthFailureReason.UnexpectedResponse);
             }
 
             var tokens = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken);
 
-            if (tokens is null ||
-                string.IsNullOrWhiteSpace(tokens.AccessToken) ||
-                string.IsNullOrWhiteSpace(tokens.RefreshToken)
-            )
+            if (tokens is null || string.IsNullOrWhiteSpace(tokens.AccessToken) || string.IsNullOrWhiteSpace(tokens.RefreshToken))
             {
-                return false;
+                return new AuthOperationResult(false, "Invalid token response.", AuthFailureReason.UnexpectedResponse);
             }
 
             if (rememberMe)
@@ -144,35 +158,28 @@ public class ApiAuthService : IAuthService
 
             AuthStateChanged?.Invoke(this, CurrentUser);
 
-            return true;
+            return new AuthOperationResult(true);
         }
         catch (HttpRequestException)
         {
-            return false;
+            return new AuthOperationResult(false, "Cannot connect to the server.", AuthFailureReason.NetworkUnavailable);
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            return false;
+            return new AuthOperationResult(false, "Connection timed out.", AuthFailureReason.Timeout);
         }
         catch (JsonException)
         {
-            return false;
+            return new AuthOperationResult(false, "Invalid server response.", AuthFailureReason.UnexpectedResponse);
         }
-        catch (IOException)
+        catch (Exception exception) when (
+            exception is IOException
+            or UnauthorizedAccessException
+            or LatchkeyException
+            or InvalidDataException
+        )
         {
-            return false;
-        }
-        catch (UnauthorizedAccessException)
-        {
-            return false;
-        }
-        catch (LatchkeyException)
-        {
-            return false;
-        }
-        catch (InvalidDataException)
-        {
-            return false;
+            return new AuthOperationResult(false, "Cannot access local credential storage.", AuthFailureReason.LocalStorageUnavailable);
         }
         finally
         {
