@@ -27,6 +27,14 @@ public partial class Message : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowReadReceipt))]
     private bool _isRead;
 
+    [ObservableProperty]
+    private string _senderName = string.Empty;
+
+    [ObservableProperty]
+    private bool _isEdited;
+
+    public long Version { get; set; }
+
     /// <summary>Outgoing, read messages get the double check mark.</summary>
     public bool ShowReadReceipt => IsOutgoing && IsRead;
 

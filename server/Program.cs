@@ -8,6 +8,8 @@ using System.Net.Sockets;
 using AeroChat.Shared;
 using server.Auth.SigningKeys;
 using server.Auth;
+using Microsoft.EntityFrameworkCore;
+using server.Chats;
 using AeroChat.Shared.Auth;
 
 
@@ -67,7 +69,7 @@ builder.Services
         (bearerOptions, keyProvider, jwtOptions) =>
         {
             var jwt = jwtOptions.Value;
-            bearerOptions.MapInboundClaims = false;
+            bearerOptions.MapInboundClaims = true;
 
             bearerOptions.TokenValidationParameters =
                new TokenValidationParameters
@@ -118,8 +120,12 @@ builder.Services.AddSwaggerGen(options => //ХУЙНЯ С JWT METANIT.COM
 });
 
 builder.Services.AddDbContext<ApplicationDbContext>();
+
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<RefreshTokenService>();
+builder.Services.AddScoped<ChatService>();
+
+builder.Services.AddSignalR();
 
 builder.Services.AddDataProtection();
 
@@ -132,13 +138,22 @@ builder.Services.AddHostedService<KeyRotationService>();
 
 var app = builder.Build();
 
-var keyProvider = app.Services.GetRequiredService<SigningKeyProvider>();
-
 var cancellationToken = app.Lifetime.ApplicationStopping;
+
+var keyProvider = app.Services
+    .GetRequiredService<SigningKeyProvider>();
 
 await keyProvider.InitializeAsync(cancellationToken);
 await keyProvider.RotateAsync(cancellationToken);
 await keyProvider.CleanupAsync(cancellationToken);
+
+await using (var scope = app.Services.CreateAsyncScope())
+{
+    var context = scope.ServiceProvider
+        .GetRequiredService<ApplicationDbContext>();
+
+    await context.Database.MigrateAsync(cancellationToken);
+}
 
 if (app.Environment.IsDevelopment())
 {
@@ -217,6 +232,8 @@ app.MapPost("/auth/logout", async (
 
     return Results.NoContent();
 });
+
+app.MapChatEndpoints();
 
 try
 {

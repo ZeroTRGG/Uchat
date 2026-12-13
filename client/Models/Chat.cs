@@ -31,6 +31,9 @@ public partial class Chat : ObservableObject
     private string _lastMessageTime = string.Empty;
 
     [ObservableProperty]
+    private DateTimeOffset _lastMessageAt = DateTimeOffset.MinValue;
+
+    [ObservableProperty]
     private int _unreadCount;
 
     [ObservableProperty]
@@ -41,6 +44,9 @@ public partial class Chat : ObservableObject
 
     [ObservableProperty]
     private bool _isPinned;
+
+    [ObservableProperty]
+    private bool _isGroup;
 
     [ObservableProperty]
     private string? _customTheme;
