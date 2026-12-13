@@ -18,6 +18,18 @@ public partial class MainWindow : Window
 
         DataContextChanged += OnDataContextChanged;
         Loaded += OnLoaded;
+        ShellGrid.SizeChanged += (_, e) => ApplyChatListLimit(e.NewSize.Width);
+    }
+
+    /// <summary>The chat list may be dragged up to 75% of the window, keeping room for the conversation.</summary>
+    private void ApplyChatListLimit(double totalWidth)
+    {
+        const double railAndSplitter = 64 + 5;
+        const double minConversation = 240;
+
+        var column = ShellGrid.ColumnDefinitions[1];
+        var limit = Math.Min(totalWidth * 0.75, totalWidth - railAndSplitter - minConversation);
+        column.MaxWidth = Math.Max(column.MinWidth, limit);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
