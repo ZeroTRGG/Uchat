@@ -415,9 +415,8 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            var me = await _chatConnection.ConnectAsync(token);
+            var me = await _chatConnection.ConnectAsync(token, _sipCallService.Port);
             _currentUserId = me.Id;
-            await _chatConnection.RegisterSipEndpointAsync(_sipCallService.Port);
 
             await RefreshChatsAsync();
         }
@@ -660,7 +659,7 @@ public partial class MainViewModel : ObservableObject
             if (destinations.Count == 0)
             {
                 ResetCall();
-                ShowToast("User is unavailable");
+                ShowToast("No call address for this user. Ask them to reconnect.");
                 return;
             }
 
@@ -668,6 +667,7 @@ public partial class MainViewModel : ObservableObject
             if (version != _callVersion)
                 return;
 
+            SipCallService.Log($"Call connected: {connected}");
             if (connected)
             {
                 ActiveCallStatus = "Connected";
@@ -679,8 +679,9 @@ public partial class MainViewModel : ObservableObject
                 ShowToast("Call was declined, unanswered or could not connect");
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            SipCallService.Log(ex.ToString());
             if (version == _callVersion)
             {
                 ResetCall();
@@ -701,6 +702,7 @@ public partial class MainViewModel : ObservableObject
             if (version != _callVersion)
                 return;
 
+            SipCallService.Log($"Call connected: {connected}");
             if (connected)
             {
                 ActiveCallStatus = "Connected";
@@ -712,8 +714,9 @@ public partial class MainViewModel : ObservableObject
                 ShowToast("Could not accept the call");
             }
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            SipCallService.Log(ex.ToString());
             if (version == _callVersion)
             {
                 ResetCall();
