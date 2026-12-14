@@ -80,14 +80,14 @@
 
         <TextBlock Grid.Column="2"
                    Classes="time"
-                   Text="{Binding LastMessageTime}"
+                   IsVisible="{Binding $parent[Window].DataContext.IsServerOnline}" Text="{Binding LastMessageTime}"
                    HorizontalAlignment="Right"
                    VerticalAlignment="Center" />
 
         <TextBlock Grid.Row="1"
                    Grid.Column="1"
                    Classes="preview"
-                   Text="{Binding PreviewText}"
+                   IsVisible="{Binding $parent[Window].DataContext.IsServerOnline}" Text="{Binding PreviewText}"
                    Margin="10,1,8,0"
                    VerticalAlignment="Center" />
 
@@ -212,7 +212,8 @@
               <StackPanel Orientation="Horizontal"
                           Spacing="8"
                           VerticalAlignment="Center">
-                <Border Width="20"
+                <TextBlock Classes="terminalPrompt" Text="&gt;_" VerticalAlignment="Center" FontSize="16" />
+                <Border Classes="brandIcon" Width="20"
                         Height="20"
                         CornerRadius="{DynamicResource Radius10}"
                         Background="{DynamicResource BlueJellyBrush}"
@@ -297,7 +298,7 @@
 
         <!-- ============================ Main shell ============================ -->
         <Grid x:Name="MainShell" Classes="mainShell" Grid.Row="1" RowDefinitions="0,*"
-              ColumnDefinitions="64,Auto,*"
+              ColumnDefinitions="64,280,5,*"
               IsVisible="{Binding IsAuthenticated}">
 
           <!-- ========================== Navigation rail ========================= -->
@@ -447,8 +448,16 @@
             </Border>
 
           </Grid>
+          <GridSplitter x:Name="DirectorySplitter" Grid.Row="1" Grid.Column="2"
+                        Width="5"
+                        ResizeDirection="Columns"
+                        ResizeBehavior="PreviousAndNext"
+                        Background="#33FFFFFF"
+                        Cursor="SizeWestEast"
+                        ToolTip.Tip="Drag to resize" />
+
           <!-- ============================ Chat panel =========================== -->
-          <Grid x:Name="ContentPanel" Classes="contentPanel" Grid.Column="2" Grid.Row="1">
+          <Grid x:Name="ContentPanel" Classes="contentPanel" Grid.Column="3" ClipToBounds="True" Grid.Row="1">
 
             <Grid x:Name="StandardChatHost">
             <Grid IsVisible="{Binding IsChatsTab}">
@@ -644,7 +653,7 @@
 
               <!-- Message canvas -->
               <Panel Grid.Row="1">
-                <ScrollViewer x:Name="MessagesScrollViewer"
+                <ScrollViewer x:Name="MessagesScrollViewer" IsVisible="{Binding IsServerOnline}"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
                   <StackPanel Classes="messageCanvas">
@@ -669,6 +678,33 @@
                     </ItemsControl>
                   </StackPanel>
                 </ScrollViewer>
+
+                <!-- Reconnecting overlay -->
+                <Border IsVisible="{Binding !IsServerOnline}"
+                        MaxWidth="360"
+                        Margin="24"
+                        Padding="28,24"
+                        CornerRadius="16"
+                        Background="{DynamicResource ChatListBrush}"
+                        BorderBrush="#E6FFFFFF"
+                        BorderThickness="1"
+                        BoxShadow="0 12 32 0 #40002F55"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                  <StackPanel Spacing="10" HorizontalAlignment="Center">
+                    <TextBlock Text="Connection lost"
+                               FontSize="18"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="Waiting for server to reconnect…"
+                               FontSize="12"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               HorizontalAlignment="Center" />
+                  </StackPanel>
+                </Border>
 
                 <!-- Emoji Picker Popup -->
                 <Border HorizontalAlignment="Right"
@@ -796,13 +832,15 @@
 
               <!-- Composer bar -->
               <Border Grid.Row="2"
-                      Background="{DynamicResource InputBarBrush}"
+                      IsEnabled="{Binding IsServerOnline}" Background="{DynamicResource InputBarBrush}"
                       BorderBrush="{DynamicResource GlassBorderBrush}"
                       BorderThickness="0,1,0,0">
                 <Grid ColumnDefinitions="*,Auto,Auto"
                       Margin="14,0"
                       VerticalAlignment="Center">
 
+                  <TextBlock Classes="terminalPrompt" Text="&gt;" Margin="12,0,0,0" VerticalAlignment="Center"
+                             FontSize="16" ZIndex="1" IsHitTestVisible="False" />
                   <TextBox x:Name="ComposerBox"
                            Classes="composer"
                            Watermark="Type a message…"
@@ -1085,18 +1123,11 @@
                     BorderThickness="1"
                     BoxShadow="{DynamicResource ToastShadow}"
                     IsHitTestVisible="False">
-              <StackPanel Orientation="Horizontal" Spacing="8">
-                <PathIcon Data="{StaticResource IconSparkle}"
-                          Width="14"
-                          Height="14"
-                          Foreground="#2FAE1F"
-                          VerticalAlignment="Center" />
-                <TextBlock Text="{Binding ToastMessage}"
-                           FontSize="12"
-                           FontWeight="SemiBold"
-                           Foreground="{DynamicResource TextPrimaryBrush}"
-                           VerticalAlignment="Center" />
-              </StackPanel>
+              <TextBlock Text="{Binding ToastMessage}"
+                         FontSize="12"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextPrimaryBrush}"
+                         VerticalAlignment="Center" />
             </Border>
 
             <!-- Active Call Floating Banner -->
@@ -1246,14 +1277,14 @@
             </Border>
           </Grid>
         </Grid>
-        <Border Classes="desktopStatusBar" Grid.Row="2" Background="{DynamicResource PanelSurface}" Padding="3,2">
-          <Grid ColumnDefinitions="*,160">
-            <Border BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1,1,0,0" Padding="4,0">
-              <TextBlock Text="{Binding ActiveTabTitle}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" />
-            </Border>
-            <Border Grid.Column="1" BorderBrush="{DynamicResource DividerBrush}" BorderThickness="1,1,0,0" Padding="4,0" Margin="3,0,0,0">
-              <TextBlock Text="{Binding ChatCountLabel}" Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" />
-            </Border>
+        <Border Classes="desktopStatusBar" Grid.Row="2" Background="{DynamicResource PanelSurface}"
+                BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="0,1,0,0" Padding="12,0">
+          <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+            <TextBlock Text="~/aerochat" Foreground="{DynamicResource SectionAccent}" FontSize="11" />
+            <TextBlock Grid.Column="1" Text="{Binding ActiveTabTitle, StringFormat='/{0}'}"
+                       Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" />
+            <TextBlock Grid.Column="2" Text="{Binding ChatCountLabel}" IsVisible="{Binding IsChatsTab}"
+                       Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" />
           </Grid>
         </Border>
       </Grid>

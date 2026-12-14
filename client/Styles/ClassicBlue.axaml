@@ -7,13 +7,25 @@
   <SolidColorBrush x:Key="SelectedChatBrush" Color="#EDF0F5" />
   <SolidColorBrush x:Key="IncomingBubbleBorderBrush" Color="#D5DFE8" />
   <SolidColorBrush x:Key="OutgoingBubbleBorderBrush" Color="#C3D2E0" />
-  <SolidColorBrush x:Key="WindowButtonBrush" Color="#476888" />
+  <LinearGradientBrush x:Key="WindowButtonBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Color="#638DB7" Offset="0" />
+    <GradientStop Color="#385F88" Offset="1" />
+  </LinearGradientBrush>
   <SolidColorBrush x:Key="WindowButtonBorderBrush" Color="#7793AE" />
   <SolidColorBrush x:Key="TitleBarBrush" Color="#4E729A" />
   <SolidColorBrush x:Key="NavBrush" Color="#FFFFFF" />
-  <SolidColorBrush x:Key="GreenJellyBrush" Color="#6181A6" />
-  <SolidColorBrush x:Key="BlueJellyBrush" Color="#6181A6" />
-  <SolidColorBrush x:Key="RedJellyBrush" Color="#994F52" />
+  <LinearGradientBrush x:Key="GreenJellyBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Color="#528FD0" Offset="0" />
+    <GradientStop Color="#245FA6" Offset="1" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="BlueJellyBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Color="#528FD0" Offset="0" />
+    <GradientStop Color="#245FA6" Offset="1" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="RedJellyBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Color="#D26361" Offset="0" />
+    <GradientStop Color="#9C3239" Offset="1" />
+  </LinearGradientBrush>
   <SolidColorBrush x:Key="UnreadBadgeBrush" Color="#597DA3" />
   <SolidColorBrush x:Key="IncomingBubbleBrush" Color="#FFFFFF" />
   <SolidColorBrush x:Key="OutgoingBubbleBrush" Color="#F5F6F7" />
@@ -70,7 +82,7 @@
   <BoxShadows x:Key="PanelShadow">none</BoxShadows>
   <BoxShadows x:Key="WindowShadow">none</BoxShadows>
   <BoxShadows x:Key="LoginCardShadow">none</BoxShadows>
-  <BoxShadows x:Key="ButtonShadow">none</BoxShadows>
+  <BoxShadows x:Key="ButtonShadow">0 1 1 0 #40213550</BoxShadows>
   <BoxShadows x:Key="AvatarShadow">none</BoxShadows>
   <BoxShadows x:Key="ProfileActionShadow">none</BoxShadows>
   <BoxShadows x:Key="HeaderAvatarShadow">none</BoxShadows>

@@ -45,7 +45,10 @@ public partial class MainViewModel : ObservableObject
         _chatConnection.ChatUpdated += chat => Dispatcher.UIThread.Post(() => AddChat(chat));
         _chatConnection.ChatRemoved += chatId => Dispatcher.UIThread.Post(() => RemoveChat(chatId));
         _chatConnection.OnlineChanged += online => Dispatcher.UIThread.Post(() =>
-            ShowToast(online ? "Connected again." : "Connection lost. Reconnecting…"));
+        {
+            IsServerOnline = online;
+            ShowToast(online ? "Connected again." : "Connection lost. Reconnecting…");
+        });
         _chatConnection.ChatsRefreshRequested += () => Dispatcher.UIThread.InvokeAsync(
             () => RefreshChatsAsync(throwOnError: true));
 
@@ -54,6 +57,7 @@ public partial class MainViewModel : ObservableObject
         LoginViewModel = new LoginViewModel(_authService);
         SettingsViewModel = new SettingsViewModel(
             _authService,
+            _chatConnection,
             navigateBackToChats: () => ActiveTab = NavigationTab.Chats,
             showToast: ShowToast);
 
@@ -679,6 +683,7 @@ public partial class MainViewModel : ObservableObject
         }
 
         MessageText = string.Empty;
+        IsEmojiPickerOpen = false;
         try
         {
             await _chatConnection.SendAsync(int.Parse(chat.Id), body);
@@ -738,6 +743,9 @@ public partial class MainViewModel : ObservableObject
         or System.Text.Json.JsonException or System.Net.WebSockets.WebSocketException
         || e is AggregateException aggregate && aggregate.InnerExceptions.All(IsChatFailure);
 
+    [ObservableProperty]
+    private bool _isServerOnline = true;
+
     private async Task ConnectAsync()
     {
         var token = _authService.AccessToken;
@@ -751,6 +759,8 @@ public partial class MainViewModel : ObservableObject
             var me = await _chatConnection.ConnectAsync(token);
             if (_authService.AccessToken != token) return;
             _currentUserId = me.Id;
+            IsServerOnline = true;
+            _ = SettingsViewModel.LoadProfileAsync();
             await RefreshChatsAsync(throwOnError: true);
         }
         catch (Exception e) when (IsChatFailure(e))

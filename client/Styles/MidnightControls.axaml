@@ -1,111 +1,93 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
-  <!-- Win95 chrome surrounds a dark message log. All overrides stay in Midnight. -->
-  <Style Selector="Window.midnight TextBlock, Window.midnight TextBox, Window.midnight Button, Window.midnight ComboBox">
-    <Setter Property="TextElement.FontFamily" Value="Microsoft Sans Serif, Tahoma, Liberation Sans, sans-serif" />
+  <Style Selector="TextBlock.terminalPrompt, Border.desktopStatusBar, Window.midnight Border.brandIcon">
+    <Setter Property="IsVisible" Value="False" />
   </Style>
-  <Style Selector="Window.midnight Border#WindowFrame">
-    <Setter Property="BoxShadow" Value="inset 1 1 0 0 #909090, inset -1 -1 0 0 #000000" />
+  <Style Selector="Window.midnight TextBlock.terminalPrompt, Window.midnight Border.desktopStatusBar">
+    <Setter Property="IsVisible" Value="True" />
   </Style>
-  <Style Selector="Window.midnight TextBlock.titleBrand, Window.midnight TextBlock.titleSub">
-    <Setter Property="Foreground" Value="White" />
+  <Style Selector="Window.midnight TextBlock, Window.midnight TextBox, Window.midnight Button, Window.midnight CheckBox, Window.midnight ComboBox">
+    <Setter Property="TextElement.FontFamily" Value="avares://AeroChat/Assets/Fonts/JetBrainsMono#JetBrains Mono" />
   </Style>
-  <Style Selector="Window.midnight Button.jelly">
-    <Setter Property="Background" Value="{DynamicResource ButtonSurface}" />
-    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-    <Setter Property="FontWeight" Value="Normal" />
-    <Setter Property="Opacity" Value="1" />
-    <Setter Property="Template">
-      <ControlTemplate>
-        <Border Name="SystemOuter" Background="{TemplateBinding Background}" BorderBrush="#000000" BorderThickness="0,0,1,1">
-          <Border Name="SystemRaised" BorderBrush="#909090" BorderThickness="1,1,0,0">
-            <Border Name="SystemInner" BorderBrush="#545454" BorderThickness="0,0,1,1">
-              <ContentPresenter Name="SystemContent" Content="{TemplateBinding Content}"
-                                ContentTemplate="{TemplateBinding ContentTemplate}"
-                                Foreground="{TemplateBinding Foreground}"
-                                Padding="{TemplateBinding Padding}"
-                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-            </Border>
-          </Border>
-        </Border>
-      </ControlTemplate>
-    </Setter>
-  </Style>
-  <Style Selector="Window.midnight Button.jelly:pressed /template/ Border#SystemRaised">
-    <Setter Property="BorderBrush" Value="#545454" />
-  </Style>
-  <Style Selector="Window.midnight Button.jelly:pressed /template/ Border#SystemInner">
-    <Setter Property="BorderBrush" Value="#909090" />
-  </Style>
-  <Style Selector="Window.midnight Button.jelly:pressed /template/ ContentPresenter#SystemContent">
-    <Setter Property="RenderTransform" Value="translate(1px, 1px)" />
-  </Style>
-  <Style Selector="Window.midnight Button.jelly:disabled">
-    <Setter Property="Opacity" Value="0.55" />
-  </Style>
-  <Style Selector="Window.midnight Button.jelly:focus-visible /template/ Border#SystemInner">
-    <Setter Property="BorderBrush" Value="White" />
-    <Setter Property="BorderThickness" Value="1" />
-  </Style>
-  <Style Selector="Window.midnight Border.directoryToolbar">
-    <Setter Property="Background" Value="{DynamicResource ButtonSurface}" />
-  </Style>
-  <Style Selector="Window.midnight TextBlock.chatName">
-    <Setter Property="Foreground" Value="#FFFFFF" />
-  </Style>
-  <Style Selector="Window.midnight TextBlock.headerName">
+  <Style Selector="Window.midnight TextBlock.terminalPrompt, Window.midnight TextBlock.online, Window.midnight TextBlock.titleBrand, Window.midnight TextBlock.headerName, Window.midnight TextBlock.chatName, Window.midnight TextBlock.bubbleText">
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
   </Style>
-  <Style Selector="Window.midnight TextBlock.preview, Window.midnight TextBlock.time">
-    <Setter Property="Foreground" Value="#D7D7D7" />
+  <Style Selector="Window.midnight TextBlock.titleSub, Window.midnight TextBlock.preview, Window.midnight TextBlock.time">
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
-  <Style Selector="Window.midnight TextBlock.bubbleText">
-    <Setter Property="Foreground" Value="#FFFFFF" />
+  <Style Selector="Window.midnight Button.nav.active TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource SectionAccent}" />
   </Style>
-  <Style Selector="Window.midnight TextBlock.bubbleTime">
-    <Setter Property="Foreground" Value="#D7D7D7" />
-  </Style>
-  <Style Selector="Window.midnight TextBlock.messageSender">
-    <Setter Property="Foreground" Value="#FFFFFF" />
-  </Style>
-  <Style Selector="Window.midnight TextBox">
-    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-    <Setter Property="Background" Value="{DynamicResource InputSurface}" />
-    <Setter Property="BorderBrush" Value="#545454" />
-    <Setter Property="BorderThickness" Value="1" />
-  </Style>
-  <Style Selector="Window.midnight TextBox /template/ Border#PART_BorderElement">
-    <Setter Property="BoxShadow" Value="inset 1 1 0 0 #000000, inset -1 -1 0 0 #909090" />
+  <Style Selector="Window.midnight Button.nav.active PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource SectionAccent}" />
   </Style>
   <Style Selector="Window.midnight CheckBox">
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
   </Style>
-  <Style Selector="Window.midnight ComboBox">
-    <Setter Property="Background" Value="{DynamicResource ButtonSurface}" />
-    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
-    <Setter Property="BorderBrush" Value="#545454" />
+  <Style Selector="Window.midnight TextBlock.messageSender">
+    <Setter Property="Foreground" Value="{DynamicResource IncomingBubbleBorderBrush}" />
   </Style>
-  <Style Selector="Border.desktopStatusBar">
-    <Setter Property="IsVisible" Value="False" />
+  <Style Selector="Window.midnight Border.outgoing TextBlock.messageSender, Window.midnight ListBoxItem:selected TextBlock.chatName">
+    <Setter Property="Foreground" Value="{DynamicResource SectionAccent}" />
   </Style>
-  <Style Selector="Window.midnight Button.jelly.blue TextBlock, Window.midnight Button.jelly.green TextBlock, Window.midnight Button.jelly.red TextBlock">
+  <Style Selector="Window.midnight Border.bubble">
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+  </Style>
+  <Style Selector="Window.midnight Border.bubble.outgoing">
+    <Setter Property="BorderThickness" Value="0,0,2,0" />
+  </Style>
+  <Style Selector="Window.midnight Button.nav.active">
+    <Setter Property="Background" Value="{DynamicResource SelectedChatBrush}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SectionAccent}" />
+  </Style>
+  <Style Selector="Window.midnight ListBox.chatList ListBoxItem:selected /template/ Border#PART_Root">
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SectionAccent}" />
+  </Style>
+  <Style Selector="Window.midnight Button.jelly:not(.win)">
+    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorder}" />
+    <Setter Property="Padding" Value="7,0" />
+  </Style>
+  <Style Selector="Window.midnight Button.jelly.green, Window.midnight Button.jelly.blue">
+    <Setter Property="BorderBrush" Value="{DynamicResource SectionAccent}" />
+  </Style>
+  <Style Selector="Window.midnight Button.jelly.red">
+    <Setter Property="BorderBrush" Value="{DynamicResource DangerText}" />
+  </Style>
+  <Style Selector="Window.midnight Button.jelly:not(.win):pointerover /template/ Border#PART_JellyGloss">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="Background" Value="#18FFFFFF" />
+  </Style>
+  <Style Selector="Window.midnight Button.jelly.win">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Window.midnight Button.jelly.win:pointerover PathIcon, Window.midnight Button.jelly.win:focus-visible PathIcon">
+    <Setter Property="RenderTransform" Value="scale(1.2)" />
+  </Style>
+  <Style Selector="Window.midnight TextBox, Window.midnight ComboBox">
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    <Setter Property="Background" Value="{DynamicResource InputSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.midnight TextBox.composer">
+    <Setter Property="Padding" Value="32,0,10,0" />
+  </Style>
+  <Style Selector="Window.midnight TextBox:focus">
+    <Setter Property="BorderBrush" Value="{DynamicResource SectionAccent}" />
+    <Setter Property="Background" Value="{DynamicResource FieldFocus}" />
+  </Style>
+  <Style Selector="Window.midnight TextBox.error">
+    <Setter Property="BorderBrush" Value="{DynamicResource DangerText}" />
+    <Setter Property="Background" Value="{DynamicResource InvalidField}" />
+  </Style>
+  <Style Selector="Window.midnight CheckBox:checked /template/ Border#NormalRectangle">
+    <Setter Property="Background" Value="{DynamicResource SectionAccent}" />
   </Style>
   <Style Selector="Window.midnight Slider /template/ RepeatButton#PART_DecreaseButton">
-    <Setter Property="Background" Value="#545454" />
-  </Style>
-  <Style Selector="Window.midnight Slider /template/ Thumb#thumb">
-    <Setter Property="Width" Value="12" />
-    <Setter Property="Height" Value="20" />
-    <Setter Property="Template">
-      <ControlTemplate>
-        <Border Background="{DynamicResource ButtonSurface}" BorderBrush="Black" BorderThickness="0,0,1,1">
-          <Border BorderBrush="#909090" BorderThickness="1,1,0,0">
-            <Border BorderBrush="#545454" BorderThickness="0,0,1,1" />
-          </Border>
-        </Border>
-      </ControlTemplate>
-    </Setter>
+    <Setter Property="Background" Value="{DynamicResource SectionAccent}" />
   </Style>
 </Styles>
