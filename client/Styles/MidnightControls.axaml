@@ -90,4 +90,10 @@
   <Style Selector="Window.midnight Slider /template/ RepeatButton#PART_DecreaseButton">
     <Setter Property="Background" Value="{DynamicResource SectionAccent}" />
   </Style>
+  <Style Selector="Window.midnight Border.avatar, Window.midnight Border.selectedAvatar, Window.midnight Border.callAvatar, Window.midnight Border.loginAvatar">
+    <Setter Property="Background" Value="Black" />
+  </Style>
+  <Style Selector="Window.midnight TextBlock.avatarInitials">
+    <Setter Property="Foreground" Value="White" />
+  </Style>
 </Styles>

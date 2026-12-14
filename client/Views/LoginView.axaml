@@ -6,7 +6,6 @@
              x:Name="RootLoginView">
 
   <UserControl.Resources>
-    <converters:HexToBrushConverter x:Key="HexToBrush" />
 
   </UserControl.Resources>
 
@@ -166,7 +165,7 @@
                     <Border Width="42"
                             Height="42"
                             CornerRadius="{DynamicResource Radius21}"
-                            Background="{Binding ColorHex, Converter={StaticResource HexToBrush}}"
+                            Classes="loginAvatar"
                             BorderBrush="{DynamicResource ButtonBorder}"
                             BorderThickness="1"
                             BoxShadow="{DynamicResource ProfileActionShadow}">
@@ -182,7 +181,7 @@
                         <TextBlock Text="{Binding Initials}"
                                    FontSize="15"
                                    FontWeight="Bold"
-                                   Foreground="{DynamicResource ButtonTextBrush}"
+                                   Classes="avatarInitials"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center" />
                       </Grid>
