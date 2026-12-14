@@ -47,9 +47,6 @@
   <Style Selector="TextBlock.classicNavLabel">
     <Setter Property="IsVisible" Value="False" />
   </Style>
-  <Style Selector="Border.chatDirectory">
-    <Setter Property="Width" Value="280" />
-  </Style>
   <Style Selector="StackPanel.messageCanvas">
     <Setter Property="Margin" Value="22,16,14,18" />
   </Style>
@@ -114,17 +111,49 @@
     <Setter Property="BorderBrush" Value="#E7EAED" />
   </Style>
   <Style Selector="Window.vk2010 Button.jelly">
-    <Setter Property="BorderBrush" Value="#45688E" />
-    <Setter Property="FontWeight" Value="Normal" />
+    <Setter Property="BorderBrush" Value="#234F81" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="CornerRadius" Value="2" />
   </Style>
-  <Style Selector="Window.vk2010 Button.jelly:pointerover">
-    <Setter Property="Background" Value="#6D8CB0" />
-  </Style>
-  <Style Selector="Window.vk2010 Button.jelly:pressed">
-    <Setter Property="Background" Value="#4E729A" />
+  <Style Selector="Window.vk2010 Button.jelly:not(.win)">
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="12,0" />
   </Style>
   <Style Selector="Window.vk2010 Button.jelly.glass">
-    <Setter Property="BorderBrush" Value="#C0CAD5" />
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#F6F9FC" Offset="0" />
+        <GradientStop Color="#D5E0EB" Offset="1" />
+      </LinearGradientBrush>
+    </Setter>
+    <Setter Property="BorderBrush" Value="#98ACC1" />
+    <Setter Property="Foreground" Value="#294F76" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.jelly.red, Window.vk2010 Button.jelly.close">
+    <Setter Property="BorderBrush" Value="#802E32" />
+  </Style>
+  <!-- Keep the bevel separate from the action colour. -->
+  <Style Selector="Window.vk2010 Button.jelly /template/ Border#PART_JellyGloss">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1,1,1,0" />
+    <Setter Property="BorderBrush" Value="#50FFFFFF" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.jelly:pointerover, Window.vk2010 Button.jelly:pressed">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.jelly:pointerover /template/ Border#PART_JellyGloss">
+    <Setter Property="Background" Value="#18FFFFFF" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.jelly:pressed /template/ Border#PART_JellyGloss">
+    <Setter Property="Background" Value="#22002244" />
+    <Setter Property="BorderBrush" Value="#40001A36" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.jelly:pressed /template/ Border#PART_JellyBorder">
+    <Setter Property="BoxShadow" Value="none" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.jelly:pressed /template/ ContentPresenter">
+    <Setter Property="Margin" Value="0,1,0,-1" />
   </Style>
   <Style Selector="Window.vk2010 TextBox:focus">
     <Setter Property="BorderBrush" Value="#829AB1" />
@@ -136,19 +165,6 @@
   <Style Selector="Window.vk2010 TextBlock.online">
     <Setter Property="Foreground" Value="#777777" />
     <Setter Property="FontWeight" Value="Normal" />
-  </Style>
-  <Style Selector="Button.classicLink">
-    <Setter Property="Background" Value="Transparent" />
-    <Setter Property="Foreground" Value="#2B587A" />
-    <Setter Property="BorderThickness" Value="0" />
-    <Setter Property="CornerRadius" Value="0" />
-    <Setter Property="Padding" Value="3,2" />
-    <Setter Property="MinHeight" Value="22" />
-    <Setter Property="Cursor" Value="Hand" />
-  </Style>
-  <Style Selector="Button.classicLink:pointerover /template/ ContentPresenter">
-    <Setter Property="Background" Value="#E1E7ED" />
-    <Setter Property="Foreground" Value="#2B587A" />
   </Style>
   <Style Selector="Button.classicConversationRow">
     <Setter Property="HorizontalAlignment" Value="Stretch" />

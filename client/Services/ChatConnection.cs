@@ -64,6 +64,53 @@ public sealed class ChatConnection : IAsyncDisposable
             ?? throw new InvalidOperationException("The server did not return the user.");
     }
 
+    // ---- Profile (see docs/PROFILE_BACKEND.md for the server side) ----
+
+    public async Task<UserDto> GetMeAsync() =>
+        await _http.GetFromJsonAsync<UserDto>("users/me")
+            ?? throw new InvalidOperationException("The server did not return the user.");
+
+    public async Task<UserDto> UpdateProfileAsync(UpdateProfileRequest request)
+    {
+        using var response = await _http.PutAsJsonAsync("users/me", request);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<UserDto>()
+            ?? throw new InvalidOperationException("The server did not return the profile.");
+    }
+
+    public async Task<UserDto> UploadAvatarAsync(string filePath)
+    {
+        await using var stream = File.OpenRead(filePath);
+        using var content = new MultipartFormDataContent();
+        var file = new StreamContent(stream);
+        file.Headers.ContentType = new MediaTypeHeaderValue(
+            Path.GetExtension(filePath).ToLowerInvariant() switch
+            {
+                ".png" => "image/png",
+                ".webp" => "image/webp",
+                _ => "image/jpeg"
+            });
+        content.Add(file, "file", Path.GetFileName(filePath));
+
+        using var response = await _http.PutAsync("users/me/avatar", content);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<UserDto>()
+            ?? throw new InvalidOperationException("The server did not return the profile.");
+    }
+
+    public async Task DeleteAvatarAsync()
+    {
+        using var response = await _http.DeleteAsync("users/me/avatar");
+        response.EnsureSuccessStatusCode();
+    }
+
+    /// <summary>Downloads an avatar by the relative URL the server gave in <c>AvatarUrl</c>; null if it is gone.</summary>
+    public async Task<byte[]?> DownloadAvatarAsync(string avatarUrl)
+    {
+        using var response = await _http.GetAsync(avatarUrl.TrimStart('/'));
+        return response.IsSuccessStatusCode ? await response.Content.ReadAsByteArrayAsync() : null;
+    }
+
     public async Task DisconnectAsync()
     {
         _token = null;
