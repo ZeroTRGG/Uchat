@@ -18,7 +18,6 @@
         FontFamily="{StaticResource AeroFontFamily}">
 
   <Window.Resources>
-    <converters:HexToBrushConverter x:Key="HexToBrush" />
     <converters:CountToBoolConverter x:Key="CountToBool" />
 
     <!-- ============================ Chat list row ============================ -->
@@ -28,7 +27,7 @@
 
         <Grid Grid.RowSpan="2" Width="48" Height="48" VerticalAlignment="Center">
           <Border CornerRadius="{DynamicResource Radius24}"
-                  Background="{Binding AvatarColor, Converter={StaticResource HexToBrush}}"
+                  Classes="avatar"
                   BorderBrush="#99FFFFFF"
                   BorderThickness="1"
                   BoxShadow="{DynamicResource AvatarShadow}">
@@ -44,7 +43,7 @@
               <TextBlock Text="{Binding AvatarInitials}"
                          FontSize="16"
                          FontWeight="Bold"
-                         Foreground="White"
+                         Classes="avatarInitials"
                          HorizontalAlignment="Center"
                          VerticalAlignment="Center" />
             </Grid>
@@ -528,7 +527,7 @@
 
                   <Grid Classes="headingAvatar" Width="42" Height="42" VerticalAlignment="Center">
                     <Border CornerRadius="{DynamicResource Radius21}"
-                            Background="{Binding SelectedChat.AvatarColor, Converter={StaticResource HexToBrush}}"
+                            Classes="selectedAvatar"
                             BorderBrush="#99FFFFFF"
                             BorderThickness="1"
                             BoxShadow="{DynamicResource HeaderAvatarShadow}">
@@ -544,7 +543,7 @@
                         <TextBlock Text="{Binding SelectedChat.AvatarInitials}"
                                    FontSize="15"
                                    FontWeight="Bold"
-                                   Foreground="{DynamicResource ButtonTextBrush}"
+                                   Classes="avatarInitials"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center" />
                       </Grid>
@@ -977,14 +976,14 @@
                                 <Border Width="38"
                                         Height="38"
                                         CornerRadius="{DynamicResource Radius19}"
-                                        Background="{Binding AvatarColor, Converter={StaticResource HexToBrush}}"
+                                        Classes="avatar"
                                         BorderBrush="#B3FFFFFF"
                                         BorderThickness="1"
                                         BoxShadow="{DynamicResource HistoryAvatarShadow}">
                                   <TextBlock Text="{Binding AvatarInitials}"
                                              FontSize="13"
                                              FontWeight="Bold"
-                                             Foreground="White"
+                                             Classes="avatarInitials"
                                              HorizontalAlignment="Center"
                                              VerticalAlignment="Center" />
                                 </Border>
@@ -1093,8 +1092,8 @@
                                   CommandParameter="{Binding}" HorizontalAlignment="Stretch"
                                   HorizontalContentAlignment="Stretch" Background="Transparent" Padding="8">
                             <Grid ColumnDefinitions="36,*,Auto">
-                              <Border Background="{Binding AvatarColor, Converter={StaticResource HexToBrush}}" CornerRadius="{DynamicResource Radius18}" Height="36">
-                                <TextBlock Text="{Binding AvatarInitials}" Foreground="{DynamicResource ButtonTextBrush}" FontWeight="Bold"
+                              <Border Classes="avatar" CornerRadius="{DynamicResource Radius18}" Height="36">
+                                <TextBlock Text="{Binding AvatarInitials}" Classes="avatarInitials" FontWeight="Bold"
                                            HorizontalAlignment="Center" VerticalAlignment="Center" />
                               </Border>
                               <TextBlock Grid.Column="1" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"
@@ -1146,14 +1145,14 @@
                 <Border Width="40"
                         Height="40"
                         CornerRadius="{DynamicResource Radius20}"
-                        Background="{Binding ActiveCallAvatarColor, Converter={StaticResource HexToBrush}}"
+                        Classes="callAvatar"
                         BorderBrush="#FFFFFF"
                         BorderThickness="1.5"
                         BoxShadow="{DynamicResource CallAvatarGlow}">
                   <TextBlock Text="{Binding ActiveCallAvatarInitials}"
                              FontSize="14"
                              FontWeight="Bold"
-                             Foreground="White"
+                             Classes="avatarInitials"
                              HorizontalAlignment="Center"
                              VerticalAlignment="Center" />
                 </Border>

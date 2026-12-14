@@ -1,7 +1,9 @@
-<Styles xmlns="https://github.com/avaloniaui"
+<Styles xmlns:converters="using:AeroChat.Converters"
+        xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <Styles.Resources>
+    <converters:HexToBrushConverter x:Key="AvatarBrushConverter" />
     <SolidColorBrush x:Key="ButtonTextBrush" Color="White" />
     <!-- ============================ Typography ============================ -->
     <FontFamily x:Key="AeroFontFamily">avares://AeroChat/Assets/Fonts#Open Sans</FontFamily>
@@ -187,6 +189,22 @@
     <SolidColorBrush x:Key="CommandAccent" Color="#2D97E6" />
 
   </Styles.Resources>
+
+  <Style Selector="Border.avatar">
+    <Setter Property="Background" Value="{Binding AvatarColor, Converter={StaticResource AvatarBrushConverter}}" />
+  </Style>
+  <Style Selector="Border.selectedAvatar">
+    <Setter Property="Background" Value="{Binding SelectedChat.AvatarColor, Converter={StaticResource AvatarBrushConverter}}" />
+  </Style>
+  <Style Selector="Border.callAvatar">
+    <Setter Property="Background" Value="{Binding ActiveCallAvatarColor, Converter={StaticResource AvatarBrushConverter}}" />
+  </Style>
+  <Style Selector="Border.loginAvatar">
+    <Setter Property="Background" Value="{Binding ColorHex, Converter={StaticResource AvatarBrushConverter}}" />
+  </Style>
+  <Style Selector="TextBlock.avatarInitials">
+    <Setter Property="Foreground" Value="White" />
+  </Style>
 
   <!-- ============================ Base text ============================= -->
   <Style Selector="Window">
