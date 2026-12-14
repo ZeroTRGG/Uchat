@@ -6,7 +6,6 @@
              x:DataType="vm:SettingsViewModel">
 
   <UserControl.Resources>
-    <converters:HexToBrushConverter x:Key="HexToBrush" />
     <converters:PathToBitmapConverter x:Key="PathToBitmap" />
   </UserControl.Resources>
 
@@ -96,7 +95,7 @@
                           CornerRadius="48"
                           ClipToBounds="True"
                           HorizontalAlignment="Center"
-                          Background="{Binding AvatarColor, Converter={StaticResource HexToBrush}}"
+                          Classes="avatar"
                           BorderBrush="#99FFFFFF"
                           BorderThickness="2"
                           BoxShadow="0 4 12 0 #40003A66">
@@ -116,7 +115,7 @@
                                  IsVisible="{Binding AvatarPath, Converter={x:Static ObjectConverters.IsNull}}"
                                  FontSize="34"
                                  FontWeight="Bold"
-                                 Foreground="White"
+                                 Classes="avatarInitials"
                                  HorizontalAlignment="Center"
                                  VerticalAlignment="Center" />
                     </Grid>
