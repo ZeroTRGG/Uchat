@@ -7,6 +7,7 @@
 
   <UserControl.Resources>
     <converters:HexToBrushConverter x:Key="HexToBrush" />
+    <converters:PathToBitmapConverter x:Key="PathToBitmap" />
   </UserControl.Resources>
 
   <Grid>
@@ -75,7 +76,7 @@
           <!-- Divider -->
           <Border Height="1" Background="{DynamicResource DividerBrush}" />
 
-          <!-- Section 1: User Profile & Account -->
+          <!-- Section 1: Profile (Telegram style) -->
           <StackPanel Spacing="10">
             <TextBlock Text="USER ACCOUNT"
                        Classes="sectionTitle"
@@ -84,77 +85,181 @@
 
             <Border Classes="settingsSection" CornerRadius="{DynamicResource Radius12}"
                     BorderBrush="{DynamicResource GlassBorderBrush}"
-                    Padding="14,12">
-              <Grid ColumnDefinitions="48,*,Auto">
-                <!-- Avatar circle -->
-                <Border Width="46"
-                        Height="46"
-                        CornerRadius="{DynamicResource Radius23}"
-                        Background="{Binding CurrentUser.AvatarColor, Converter={StaticResource HexToBrush}}"
-                        BorderBrush="#99FFFFFF"
-                        BorderThickness="1"
-                        BoxShadow="{DynamicResource AvatarShadow}">
-                  <Grid>
-                    <Border CornerRadius="{DynamicResource Radius23}" IsHitTestVisible="False" Opacity="{DynamicResource GlossOpacity}">
-                      <Border.Background>
-                        <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                          <GradientStop Color="#66FFFFFF" Offset="0" />
-                          <GradientStop Color="#00FFFFFF" Offset="0.55" />
-                        </LinearGradientBrush>
-                      </Border.Background>
-                    </Border>
-                    <TextBlock Text="{Binding CurrentUser.AvatarInitials}"
-                               FontSize="16"
-                               FontWeight="Bold"
-                               Foreground="White"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center" />
-                  </Grid>
-                </Border>
+                    BorderThickness="1"
+                    Padding="20,18">
+              <StackPanel Spacing="16">
 
-                <!-- Profile details -->
-                <StackPanel Grid.Column="1"
-                            Margin="14,0,12,0"
-                            VerticalAlignment="Center"
-                            Spacing="2">
-                  <TextBlock Text="{Binding CurrentUser.DisplayName}"
-                             FontSize="15"
+                <!-- Big avatar, names -->
+                <StackPanel Spacing="8" HorizontalAlignment="Center">
+                  <Border Width="96"
+                          Height="96"
+                          CornerRadius="48"
+                          ClipToBounds="True"
+                          HorizontalAlignment="Center"
+                          Background="{Binding AvatarColor, Converter={StaticResource HexToBrush}}"
+                          BorderBrush="#99FFFFFF"
+                          BorderThickness="2"
+                          BoxShadow="0 4 12 0 #40003A66">
+                    <Grid>
+                      <Image Source="{Binding AvatarPath, Converter={StaticResource PathToBitmap}}"
+                             IsVisible="{Binding AvatarPath, Converter={x:Static ObjectConverters.IsNotNull}}"
+                             Stretch="UniformToFill" />
+                      <Border CornerRadius="48" IsHitTestVisible="False">
+                        <Border.Background>
+                          <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                            <GradientStop Color="#66FFFFFF" Offset="0" />
+                            <GradientStop Color="#00FFFFFF" Offset="0.55" />
+                          </LinearGradientBrush>
+                        </Border.Background>
+                      </Border>
+                      <TextBlock Text="{Binding AvatarInitials}"
+                                 IsVisible="{Binding AvatarPath, Converter={x:Static ObjectConverters.IsNull}}"
+                                 FontSize="34"
+                                 FontWeight="Bold"
+                                 Foreground="White"
+                                 HorizontalAlignment="Center"
+                                 VerticalAlignment="Center" />
+                    </Grid>
+                  </Border>
+
+                  <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center">
+                    <Button Classes="jelly blue"
+                            Height="28"
+                            Padding="12,0"
+                            Click="OnChangeAvatarClick">
+                      <TextBlock Text="Change photo"
+                                 FontSize="12"
+                                 FontWeight="SemiBold"
+                                 Foreground="White" />
+                    </Button>
+                    <Button Classes="jelly glass"
+                            Height="28"
+                            Padding="12,0"
+                            Command="{Binding RemoveAvatarCommand}"
+                            IsVisible="{Binding AvatarPath, Converter={x:Static ObjectConverters.IsNotNull}}">
+                      <TextBlock Text="Remove"
+                                 FontSize="12"
+                                 FontWeight="SemiBold"
+                                 Foreground="{DynamicResource TextSecondaryBrush}" />
+                    </Button>
+                  </StackPanel>
+
+                  <TextBlock Text="{Binding ProfileTitle}"
+                             FontSize="20"
                              FontWeight="Bold"
-                             Foreground="{DynamicResource TextPrimaryBrush}"
-                             TextTrimming="CharacterEllipsis" />
-                  <TextBlock Text="{Binding CurrentUser.Email}"
-                             FontSize="12"
-                             Foreground="{DynamicResource TextSecondaryBrush}"
-                             TextTrimming="CharacterEllipsis" />
-                  <TextBlock Text="{Binding CurrentUser.StatusMessage}"
-                             FontSize="11"
-                             Foreground="#2FAE1F"
+                             HorizontalAlignment="Center"
+                             Foreground="{DynamicResource TextPrimaryBrush}" />
+                  <TextBlock Text="{Binding ProfileHandle}"
+                             FontSize="13"
                              FontWeight="SemiBold"
-                             TextTrimming="CharacterEllipsis" />
+                             HorizontalAlignment="Center"
+                             Foreground="{DynamicResource SectionAccent}" />
+                  <TextBlock Text="{Binding CurrentUser.Email}"
+                             FontSize="11"
+                             HorizontalAlignment="Center"
+                             Foreground="{DynamicResource TextSecondaryBrush}" />
                 </StackPanel>
 
-                <!-- Logout Button -->
-                <Button Grid.Column="2"
-                        Classes="jelly red"
-                        Height="32"
-                        Padding="14,0"
-                        Command="{Binding LogoutCommand}"
-                        VerticalAlignment="Center"
-                        ToolTip.Tip="Sign out of AeroChat">
-                  <StackPanel Orientation="Horizontal" Spacing="6">
-                    <PathIcon Data="{StaticResource IconClose}"
-                              Width="12"
-                              Height="12"
-                              Foreground="{DynamicResource ButtonTextBrush}"
-                              VerticalAlignment="Center" />
-                    <TextBlock Text="Log Out"
+                <Border Height="1" Background="#26000000" />
+
+                <!-- Editable fields -->
+                <StackPanel Spacing="4">
+                  <TextBlock Text="Name"
+                             FontSize="11"
+                             Foreground="{DynamicResource TextSecondaryBrush}" />
+                  <TextBox Text="{Binding EditDisplayName, Mode=TwoWay}"
+                           Watermark="Your name"
+                           MaxLength="64"
+                           CornerRadius="8"
+                           Height="34" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                  <TextBlock Text="Username"
+                             FontSize="11"
+                             Foreground="{DynamicResource TextSecondaryBrush}" />
+                  <TextBox Text="{Binding EditUsername, Mode=TwoWay}"
+                           Watermark="username"
+                           MaxLength="32"
+                           CornerRadius="8"
+                           Height="34">
+                    <TextBox.InnerLeftContent>
+                      <TextBlock Text="@"
+                                 Margin="10,0,0,0"
+                                 FontWeight="Bold"
+                                 Foreground="{DynamicResource SectionAccent}"
+                                 VerticalAlignment="Center" />
+                    </TextBox.InnerLeftContent>
+                  </TextBox>
+                  <TextBlock Text="People can find you and add you to chats by @username."
+                             FontSize="11"
+                             Foreground="{DynamicResource TextSecondaryBrush}"
+                             TextWrapping="Wrap" />
+                </StackPanel>
+
+                <StackPanel Spacing="4">
+                  <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Bio"
+                               FontSize="11"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                    <TextBlock Grid.Column="1"
+                               Text="{Binding BioCounter}"
+                               FontSize="11"
+                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                  </Grid>
+                  <TextBox Text="{Binding EditBio, Mode=TwoWay}"
+                           Watermark="A few words about you"
+                           MaxLength="140"
+                           AcceptsReturn="True"
+                           TextWrapping="Wrap"
+                           CornerRadius="8"
+                           Height="70" />
+                </StackPanel>
+
+                <!-- Status + actions -->
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                  <Button Classes="jelly red"
+                          Height="32"
+                          Padding="14,0"
+                          Command="{Binding LogoutCommand}"
+                          VerticalAlignment="Center"
+                          ToolTip.Tip="Sign out of AeroChat">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                      <PathIcon Data="{StaticResource IconClose}"
+                                Width="12"
+                                Height="12"
+                                Foreground="White"
+                                VerticalAlignment="Center" />
+                      <TextBlock Text="Log Out"
+                                 FontSize="12"
+                                 FontWeight="SemiBold"
+                                 Foreground="White"
+                                 VerticalAlignment="Center" />
+                    </StackPanel>
+                  </Button>
+
+                  <TextBlock Grid.Column="1"
+                             Text="{Binding ProfileMessage}"
+                             Margin="12,0"
+                             FontSize="12"
+                             FontWeight="SemiBold"
+                             Foreground="{DynamicResource SectionAccent}"
+                             TextWrapping="Wrap"
+                             VerticalAlignment="Center" />
+
+                  <Button Grid.Column="2"
+                          Classes="jelly green"
+                          Height="32"
+                          Padding="18,0"
+                          IsEnabled="{Binding !IsProfileBusy}"
+                          Command="{Binding SaveProfileCommand}">
+                    <TextBlock Text="Save profile"
                                FontSize="12"
-                               FontWeight="SemiBold"
-                               Foreground="{DynamicResource ButtonTextBrush}"
-                               VerticalAlignment="Center" />
-                  </StackPanel>
-                </Button>
-              </Grid>
+                               FontWeight="Bold"
+                               Foreground="White" />
+                  </Button>
+                </Grid>
+              </StackPanel>
             </Border>
           </StackPanel>
 

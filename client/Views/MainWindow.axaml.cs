@@ -25,6 +25,7 @@ public partial class MainWindow : Window
     {
         Source = new Uri("avares://AeroChat/Styles/TeaGarden.axaml")
     };
+    private GridLength _directoryWidth = new(280);
     private ResourceInclude? _activePalette;
 
     public MainWindow()
@@ -33,6 +34,18 @@ public partial class MainWindow : Window
 
         DataContextChanged += OnDataContextChanged;
         Loaded += OnLoaded;
+        MainShell.SizeChanged += (_, e) => ApplyChatListLimit(e.NewSize.Width);
+    }
+
+    /// <summary>The chat list may be dragged up to 75% of the window, keeping room for the conversation.</summary>
+    private void ApplyChatListLimit(double totalWidth)
+    {
+        const double railAndSplitter = 64 + 5;
+        const double minConversation = 240;
+
+        var column = MainShell.ColumnDefinitions[1];
+        var limit = Math.Min(totalWidth * 0.75, totalWidth - railAndSplitter - minConversation);
+        column.MaxWidth = Math.Max(column.MinWidth, limit);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -138,7 +151,7 @@ public partial class MainWindow : Window
             Models.AppSettings.TeaGarden => _teaGarden,
             _ => null
         };
-        // Win 95 Dark shares Classic Blue's square geometry.
+        // Both themes use the same base resources for shadows and wallpaper.
         if (_activePalette != null && _activePalette != palette)
             Resources.MergedDictionaries.Remove(_activePalette);
         if (classic && !Resources.MergedDictionaries.Contains(_classicBlue))
@@ -154,8 +167,16 @@ public partial class MainWindow : Window
         // Keep the definitions in place: changing their count during a theme switch
         // invalidates Avalonia's cached cell ranges while controls move between rows.
         WindowBody.RowDefinitions[0].Height = new GridLength(vk2010 ? 42 : 32);
+        WindowBody.RowDefinitions[2].Height = new GridLength(midnight ? 24 : 0);
         MainShell.ColumnDefinitions[0].Width = new GridLength(vk2010 ? 150 : 64);
-        MainShell.ColumnDefinitions[1].Width = vk2010 ? new GridLength(0) : GridLength.Auto;
+        var directory = MainShell.ColumnDefinitions[1];
+        if (vk2010 && DirectoryPage.IsVisible)
+            _directoryWidth = directory.Width;
+        directory.MinWidth = vk2010 ? 0 : 200;
+        if (vk2010 || !DirectoryPage.IsVisible)
+            directory.Width = vk2010 ? new GridLength(0) : _directoryWidth;
+        MainShell.ColumnDefinitions[2].Width = new GridLength(vk2010 ? 0 : 5);
+        DirectorySplitter.IsVisible = !vk2010;
         DirectoryPage.IsVisible = !vk2010;
         StandardChatHost.IsVisible = !vk2010;
         ClassicChatHost.IsVisible = vk2010;
