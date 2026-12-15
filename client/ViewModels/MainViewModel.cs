@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using AeroChat.Models;
 using AeroChat.Services;
 using Avalonia.Threading;
+using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.AspNetCore.SignalR;
@@ -40,26 +41,37 @@ public partial class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(HasContacts));
         };
         _chatConnection = chatConnection;
-        _chatConnection.MessageChanged += message => Dispatcher.UIThread.Post(() => ApplyMessage(message, isLive: true));
-        _chatConnection.ChatCreated += chat => Dispatcher.UIThread.Post(() => AddChat(chat));
-        _chatConnection.ChatUpdated += chat => Dispatcher.UIThread.Post(() => AddChat(chat));
-        _chatConnection.ChatRemoved += chatId => Dispatcher.UIThread.Post(() => RemoveChat(chatId));
-        _chatConnection.OnlineChanged += online => Dispatcher.UIThread.Post(() =>
-        {
-            IsServerOnline = online;
-            ShowToast(online ? "Connected again." : "Connection lost. Reconnecting…");
-        });
-        _chatConnection.ChatsRefreshRequested += () => Dispatcher.UIThread.InvokeAsync(
-            () => RefreshChatsAsync(throwOnError: true));
-
-
-
         LoginViewModel = new LoginViewModel(_authService);
         SettingsViewModel = new SettingsViewModel(
             _authService,
             _chatConnection,
             navigateBackToChats: () => ActiveTab = NavigationTab.Chats,
             showToast: ShowToast);
+
+        _chatConnection.MessageChanged += message => Dispatcher.UIThread.Post(() => ApplyMessage(message, isLive: true));
+        _chatConnection.ChatCreated += chat => Dispatcher.UIThread.Post(() => AddChat(chat));
+        _chatConnection.ChatUpdated += chat => Dispatcher.UIThread.Post(() => AddChat(chat));
+        _chatConnection.ProfileChanged += profile => Dispatcher.UIThread.Post(() =>
+        {
+            if (profile.Id == _currentUserId)
+                _ = SettingsViewModel.SyncProfileAsync(profile);
+            else
+            {
+                foreach (var chat in Chats.Where(c => c.PeerId == profile.Id))
+                    UpdatePeer(chat, profile);
+                OnPropertyChanged(nameof(Contacts));
+                ApplyFilter();
+            }
+        });
+        _chatConnection.ChatRemoved += chatId => Dispatcher.UIThread.Post(() => RemoveChat(chatId));
+        _chatConnection.OnlineChanged += online => Dispatcher.UIThread.Post(() =>
+        {
+            IsServerOnline = online;
+            if (online) _ = SettingsViewModel.LoadProfileAsync();
+            ShowToast(online ? "Connected again." : "Connection lost. Reconnecting…");
+        });
+        _chatConnection.ChatsRefreshRequested += () => Dispatcher.UIThread.InvokeAsync(
+            () => RefreshChatsAsync(throwOnError: true));
 
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.8) };
         _toastTimer.Tick += (_, _) =>
@@ -113,19 +125,13 @@ public partial class MainViewModel : ObservableObject
     private bool _isCallVideoEnabled;
 
     [ObservableProperty]
-    private string _activeCallName = string.Empty;
+    private Chat? _activeCallContact;
 
     [ObservableProperty]
     private string _activeCallType = "Audio";
 
     [ObservableProperty]
     private string _activeCallStatus = "Ringing…";
-
-    [ObservableProperty]
-    private string? _activeCallAvatarColor;
-
-    [ObservableProperty]
-    private string _activeCallAvatarInitials = "AC";
 
     [ObservableProperty]
     private NavigationTab _activeTab = NavigationTab.Chats;
@@ -164,7 +170,7 @@ public partial class MainViewModel : ObservableObject
     private string _newGroupTitle = string.Empty;
 
     public IEnumerable<Chat> Contacts => Chats.Where(c => !c.IsGroup)
-        .DistinctBy(c => c.DisplayName).OrderBy(c => c.DisplayName);
+        .DistinctBy(c => c.PeerUsername ?? c.DisplayName).OrderBy(c => c.DisplayName);
     public bool HasContacts => Contacts.Any();
     public ObservableCollection<GroupMemberChoice> GroupMembers { get; } = new();
 
@@ -274,6 +280,7 @@ public partial class MainViewModel : ObservableObject
         SelectedChat = null;
         Chats.Clear();
         VisibleChats.Clear();
+        ActiveCallContact = null;
         CallHistory.Clear();
         _initialized = false;
         OnPropertyChanged(nameof(HasVisibleChats));
@@ -285,6 +292,7 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnSelectedChatChanged(Chat? value)
     {
+        CloseGroupEditor();
         if (value is not null)
         {
             if (ActiveTab != NavigationTab.Chats)
@@ -375,7 +383,7 @@ public partial class MainViewModel : ObservableObject
         GroupMembers.Clear();
         if (group)
             foreach (var contact in Contacts)
-                GroupMembers.Add(new GroupMemberChoice(contact.DisplayName));
+                GroupMembers.Add(new GroupMemberChoice(contact.PeerUsername ?? contact.DisplayName));
         NewChatName = string.Empty;
         NewGroupTitle = string.Empty;
         IsNewChatDialogOpen = true;
@@ -457,11 +465,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        BeginCall(
-            SelectedChat.DisplayName,
-            "Audio",
-            SelectedChat.AvatarColor,
-            SelectedChat.AvatarInitials);
+        BeginCall(SelectedChat, "Audio");
     }
 
     [RelayCommand]
@@ -473,11 +477,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        BeginCall(
-            SelectedChat.DisplayName,
-            "Video",
-            SelectedChat.AvatarColor,
-            SelectedChat.AvatarInitials);
+        BeginCall(SelectedChat, "Video");
     }
 
     [RelayCommand]
@@ -488,10 +488,7 @@ public partial class MainViewModel : ObservableObject
             return;
         }
 
-        var matchingChat = Chats.FirstOrDefault(c => !c.IsGroup &&
-            (string.IsNullOrEmpty(item.ChatId)
-                ? string.Equals(c.DisplayName, item.ContactName, StringComparison.OrdinalIgnoreCase)
-                : c.Id == item.ChatId));
+        var matchingChat = Chats.FirstOrDefault(c => !c.IsGroup && c.Id == item.Contact.Id);
         if (matchingChat is null)
         {
             ShowToast("This contact is unavailable.");
@@ -499,7 +496,7 @@ public partial class MainViewModel : ObservableObject
         }
 
         SelectChat(matchingChat);
-        BeginCall(item.ContactName, item.CallType, item.AvatarColor, item.AvatarInitials);
+        BeginCall(matchingChat, item.CallType);
     }
 
     [RelayCommand]
@@ -530,7 +527,7 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void EndCall()
     {
-        if (!IsInCall)
+        if (!IsInCall || ActiveCallContact is not { } contact)
         {
             return;
         }
@@ -543,10 +540,7 @@ public partial class MainViewModel : ObservableObject
 
         CallHistory.Insert(0, new CallHistoryItem
         {
-            ChatId = SelectedChat?.Id,
-            ContactName = ActiveCallName,
-            AvatarInitials = ActiveCallAvatarInitials,
-            AvatarColor = ActiveCallAvatarColor,
+            Contact = contact,
             Timestamp = $"Today, {DateTime.Now:HH:mm}",
             Direction = "Outgoing",
             CallType = ActiveCallType,
@@ -559,19 +553,16 @@ public partial class MainViewModel : ObservableObject
         IsCallVideoEnabled = false;
         _callSeconds = 0;
 
-        ShowToast($"Call with {ActiveCallName} ended.");
+        ActiveCallContact = null;
+        ShowToast($"Call with {contact.DisplayName} ended.");
     }
 
-    private void BeginCall(string contactName, string callType, string? avatarColor, string avatarInitials)
+    private void BeginCall(Chat contact, string callType)
     {
         StopCallTimer();
 
-        ActiveCallName = contactName;
+        ActiveCallContact = contact;
         ActiveCallType = callType;
-        ActiveCallAvatarColor = avatarColor;
-        ActiveCallAvatarInitials = string.IsNullOrWhiteSpace(avatarInitials)
-            ? UserProfile.ComputeInitials(contactName)
-            : avatarInitials;
         ActiveCallStatus = "Ringing…";
         IsCallMuted = false;
         IsCallVideoEnabled = string.Equals(callType, "Video", StringComparison.OrdinalIgnoreCase);
@@ -579,7 +570,7 @@ public partial class MainViewModel : ObservableObject
         IsInCall = true;
 
         _callTimer.Start();
-        ShowToast($"Calling {contactName} ({callType})…");
+        ShowToast($"Calling {contact.DisplayName} ({callType})…");
     }
 
     private void OnCallTimerTick(object? sender, EventArgs e)
@@ -632,6 +623,131 @@ public partial class MainViewModel : ObservableObject
         catch (Exception e) when (IsChatFailure(e))
         {
             CreationError = e is InvalidOperationException ? e.Message : "Check your connection and try again.";
+        }
+    }
+
+    [ObservableProperty]
+    private bool _isGroupEditorOpen;
+
+    [ObservableProperty]
+    private string _groupTitleDraft = string.Empty;
+
+    [ObservableProperty]
+    private string? _groupEditError;
+
+    [ObservableProperty]
+    private Avalonia.Media.Imaging.Bitmap? _groupPhotoPreview;
+
+    private string _originalGroupTitle = string.Empty;
+    private string? _groupPhotoPath;
+    private bool _removeGroupPhoto;
+
+    [RelayCommand]
+    private void EditGroup()
+    {
+        if (SelectedChat is not { IsGroup: true } group) return;
+        IsChatSettingsOpen = false;
+        GroupTitleDraft = _originalGroupTitle = group.DisplayName;
+        GroupPhotoPreview = group.Avatar;
+        GroupEditError = null;
+        IsGroupEditorOpen = true;
+    }
+
+    [RelayCommand]
+    private void CloseGroupEditor()
+    {
+        IsGroupEditorOpen = false;
+        ClearGroupPhotoDraft();
+        _removeGroupPhoto = false;
+    }
+
+    private void ClearGroupPhotoDraft()
+    {
+        // Only the picked preview belongs to this dialog. Chat avatars are shared.
+        var owned = _groupPhotoPath is null ? null : GroupPhotoPreview;
+        GroupPhotoPreview = null;
+        _groupPhotoPath = null;
+        owned?.Dispose();
+    }
+
+    [RelayCommand]
+    private async Task ChangeGroupPhotoAsync(IStorageProvider storage)
+    {
+        var group = SelectedChat;
+        if (!IsGroupEditorOpen || group is null) return;
+        try
+        {
+            var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = "Choose group photo",
+                FileTypeFilter = [FilePickerFileTypes.ImageAll]
+            });
+            if (files.Count == 0 || !IsGroupEditorOpen || SelectedChat != group) return;
+            if (files[0].TryGetLocalPath() is not { } path || new FileInfo(path).Length is 0 or > 5_000_000)
+            {
+                GroupEditError = "Choose a local image up to 5 MB.";
+                return;
+            }
+
+            using var stream = File.OpenRead(path);
+            var preview = Avalonia.Media.Imaging.Bitmap.DecodeToWidth(stream, 192);
+            ClearGroupPhotoDraft();
+            _groupPhotoPath = path;
+            _removeGroupPhoto = false;
+            GroupPhotoPreview = preview;
+            GroupEditError = null;
+        }
+        catch (Exception e) when (IsChatFailure(e) || e is UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            GroupEditError = "Could not open this image. Try another photo.";
+        }
+    }
+
+    [RelayCommand]
+    private void RemoveGroupPhoto()
+    {
+        ClearGroupPhotoDraft();
+        _removeGroupPhoto = SelectedChat?.Avatar is not null;
+        GroupEditError = null;
+    }
+
+    [RelayCommand]
+    private async Task SaveGroupAsync()
+    {
+        if (!IsGroupEditorOpen || SelectedChat is not { IsGroup: true } group ||
+            !int.TryParse(group.Id, out var id)) return;
+        var title = GroupTitleDraft.Trim();
+        if (title.Length is 0 or > 50)
+        {
+            GroupEditError = "Enter a group name of 1–50 characters.";
+            return;
+        }
+
+        GroupEditError = null;
+        var renamed = false;
+        try
+        {
+            if (title != _originalGroupTitle)
+            {
+                await _chatConnection.RenameGroupAsync(id, title);
+                if (SelectedChat != group) return;
+                _originalGroupTitle = title;
+                renamed = true;
+            }
+            if (_groupPhotoPath is { } path)
+                await _chatConnection.UploadGroupAvatarAsync(id, path);
+            else if (_removeGroupPhoto)
+                await _chatConnection.DeleteGroupAvatarAsync(id);
+
+            if (SelectedChat != group) return;
+            CloseGroupEditor();
+            ShowToast("Group updated.");
+        }
+        catch (Exception e) when (IsChatFailure(e) || e is UnauthorizedAccessException)
+        {
+            if (SelectedChat == group)
+                GroupEditError = renamed ? "Name saved. Could not update the photo. Try again."
+                                         : "Could not update the group. Try again.";
         }
     }
 
@@ -850,26 +966,54 @@ public partial class MainViewModel : ObservableObject
     private Chat AddChat(ChatDto dto)
     {
         var id = dto.Id.ToString();
-        var existing = Chats.FirstOrDefault(c => c.Id == id);
-        if (existing is not null)
+        var chat = Chats.FirstOrDefault(c => c.Id == id);
+        var isNew = chat is null;
+        chat ??= new Chat { Id = id, AvatarColor = AvatarColors[dto.Id % AvatarColors.Length] };
+        chat.IsGroup = dto.Title is not null || dto.Members.Count > 2;
+        if (!chat.IsGroup && dto.Members.FirstOrDefault(m => m.Id != _currentUserId) is { } peer)
+            UpdatePeer(chat, peer);
+        else
         {
-            return existing;
+            chat.PeerId = null;
+            chat.PeerUsername = null;
+            UpdateAvatar(chat, dto.AvatarUrl);
+            chat.DisplayName = dto.Title ?? "Chat";
+            chat.AvatarInitials = UserProfile.ComputeInitials(chat.DisplayName);
         }
-
-        var name = dto.Title
-            ?? dto.Members.FirstOrDefault(m => m.Id != _currentUserId)?.Username
-            ?? "Chat";
-        var chat = new Chat
-        {
-            Id = id,
-            DisplayName = name,
-            IsGroup = dto.Title is not null,
-            AvatarInitials = name.Length >= 2 ? name[..2].ToUpperInvariant() : name.ToUpperInvariant(),
-            AvatarColor = AvatarColors[dto.Id % AvatarColors.Length]
-        };
-        Chats.Add(chat);
+        if (isNew) Chats.Add(chat);
         ApplyFilter();
         return chat;
+    }
+
+    private void UpdatePeer(Chat chat, UserDto peer)
+    {
+        chat.PeerId = peer.Id;
+        chat.PeerUsername = peer.Username;
+        chat.DisplayName = peer.DisplayName ?? peer.Username;
+        chat.AvatarInitials = UserProfile.ComputeInitials(chat.DisplayName);
+        UpdateAvatar(chat, peer.AvatarUrl);
+    }
+
+    private void UpdateAvatar(Chat chat, string? url)
+    {
+        var revision = ++chat.AvatarRevision;
+        if (url is null) chat.Avatar = null;
+        else _ = LoadAvatarAsync(chat, url, revision);
+    }
+
+    private async Task LoadAvatarAsync(Chat chat, string url, int revision)
+    {
+        try
+        {
+            var bytes = await _chatConnection.DownloadAvatarAsync(url);
+            if (revision != chat.AvatarRevision || bytes is null) return;
+            using var stream = new MemoryStream(bytes);
+            chat.Avatar = Avalonia.Media.Imaging.Bitmap.DecodeToWidth(stream, 96);
+        }
+        catch (Exception e) when (IsChatFailure(e) || e is IOException or ArgumentException)
+        {
+            System.Diagnostics.Debug.WriteLine($"Avatar unavailable: {e.Message}");
+        }
     }
 
     private void ApplyMessage(MessageDto dto, bool isLive)

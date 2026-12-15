@@ -8,7 +8,7 @@ public record UserDto(
 
 public record UpdateProfileRequest(string? DisplayName, string Username, string? Bio);
 
-public record ChatDto(int Id, string? Title, IReadOnlyList<UserDto> Members);
+public record ChatDto(int Id, string? Title, IReadOnlyList<UserDto> Members, string? AvatarUrl = null);
 
 public record MessageDto(
     int Id, int ChatId, int SenderId, string SenderName, string Body,

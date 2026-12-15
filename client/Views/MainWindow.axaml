@@ -27,7 +27,7 @@
 
         <Grid Grid.RowSpan="2" Width="48" Height="48" VerticalAlignment="Center">
           <Border CornerRadius="{DynamicResource Radius24}"
-                  Classes="avatar"
+                  ClipToBounds="True" Classes="avatar"
                   BorderBrush="#99FFFFFF"
                   BorderThickness="1"
                   BoxShadow="{DynamicResource AvatarShadow}">
@@ -40,12 +40,13 @@
                   </LinearGradientBrush>
                 </Border.Background>
               </Border>
-              <TextBlock Text="{Binding AvatarInitials}"
+              <TextBlock IsVisible="{Binding Avatar, Converter={x:Static ObjectConverters.IsNull}}" Text="{Binding AvatarInitials}"
                          FontSize="16"
                          FontWeight="Bold"
                          Classes="avatarInitials"
                          HorizontalAlignment="Center"
                          VerticalAlignment="Center" />
+              <Image Source="{Binding Avatar}" Stretch="UniformToFill" />
             </Grid>
           </Border>
 
@@ -527,7 +528,7 @@
 
                   <Grid Classes="headingAvatar" Width="42" Height="42" VerticalAlignment="Center">
                     <Border CornerRadius="{DynamicResource Radius21}"
-                            Classes="selectedAvatar"
+                            ClipToBounds="True" Classes="selectedAvatar"
                             BorderBrush="#99FFFFFF"
                             BorderThickness="1"
                             BoxShadow="{DynamicResource HeaderAvatarShadow}">
@@ -540,12 +541,13 @@
                             </LinearGradientBrush>
                           </Border.Background>
                         </Border>
-                        <TextBlock Text="{Binding SelectedChat.AvatarInitials}"
+                        <TextBlock IsVisible="{Binding SelectedChat.Avatar, Converter={x:Static ObjectConverters.IsNull}}" Text="{Binding SelectedChat.AvatarInitials}"
                                    FontSize="15"
                                    FontWeight="Bold"
                                    Classes="avatarInitials"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center" />
+                        <Image Source="{Binding SelectedChat.Avatar}" Stretch="UniformToFill" />
                       </Grid>
                     </Border>
 
@@ -812,6 +814,8 @@
                       </StackPanel>
                     </Button>
 
+                    <Button Classes="jelly glass" HorizontalAlignment="Stretch" Content="Edit group"
+                    IsVisible="{Binding SelectedChat.IsGroup, FallbackValue=False}" Command="{Binding EditGroupCommand}" />
                     <Button Classes="jelly glass"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Left"
@@ -979,18 +983,22 @@
                                         Classes="avatar"
                                         BorderBrush="#B3FFFFFF"
                                         BorderThickness="1"
-                                        BoxShadow="{DynamicResource HistoryAvatarShadow}">
-                                  <TextBlock Text="{Binding AvatarInitials}"
-                                             FontSize="13"
-                                             FontWeight="Bold"
-                                             Classes="avatarInitials"
-                                             HorizontalAlignment="Center"
-                                             VerticalAlignment="Center" />
+                                        ClipToBounds="True" BoxShadow="{DynamicResource HistoryAvatarShadow}">
+                                  <Grid>
+                                    <TextBlock IsVisible="{Binding Contact.Avatar, Converter={x:Static ObjectConverters.IsNull}}"
+                                               Text="{Binding Contact.AvatarInitials}"
+                                               FontSize="13"
+                                               FontWeight="Bold"
+                                               Classes="avatarInitials"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" />
+                                    <Image Source="{Binding Contact.Avatar}" Stretch="UniformToFill" />
+                                  </Grid>
                                 </Border>
 
                                 <!-- Name, direction & time -->
                                 <StackPanel Grid.Column="1" Margin="12,0,10,0" VerticalAlignment="Center" Spacing="2">
-                                  <TextBlock Text="{Binding ContactName}"
+                                  <TextBlock Text="{Binding Contact.DisplayName}"
                                              FontSize="13"
                                              FontWeight="Bold"
                                              Foreground="{DynamicResource TextPrimaryBrush}"
@@ -1092,9 +1100,12 @@
                                   CommandParameter="{Binding}" HorizontalAlignment="Stretch"
                                   HorizontalContentAlignment="Stretch" Background="Transparent" Padding="8">
                             <Grid ColumnDefinitions="36,*,Auto">
-                              <Border Classes="avatar" CornerRadius="{DynamicResource Radius18}" Height="36">
-                                <TextBlock Text="{Binding AvatarInitials}" Classes="avatarInitials" FontWeight="Bold"
-                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                              <Border ClipToBounds="True" Classes="avatar" CornerRadius="{DynamicResource Radius18}" Height="36">
+                                <Grid>
+                                  <TextBlock IsVisible="{Binding Avatar, Converter={x:Static ObjectConverters.IsNull}}" Text="{Binding AvatarInitials}" Classes="avatarInitials" FontWeight="Bold"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                  <Image Source="{Binding Avatar}" Stretch="UniformToFill" />
+                                </Grid>
                               </Border>
                               <TextBlock Grid.Column="1" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"
                                          Margin="10,0" VerticalAlignment="Center" FontWeight="SemiBold" />
@@ -1148,13 +1159,17 @@
                         Classes="callAvatar"
                         BorderBrush="#FFFFFF"
                         BorderThickness="1.5"
-                        BoxShadow="{DynamicResource CallAvatarGlow}">
-                  <TextBlock Text="{Binding ActiveCallAvatarInitials}"
-                             FontSize="14"
-                             FontWeight="Bold"
-                             Classes="avatarInitials"
-                             HorizontalAlignment="Center"
-                             VerticalAlignment="Center" />
+                        ClipToBounds="True" BoxShadow="{DynamicResource CallAvatarGlow}">
+                  <Grid>
+                    <TextBlock IsVisible="{Binding ActiveCallContact.Avatar, Converter={x:Static ObjectConverters.IsNull}}"
+                               Text="{Binding ActiveCallContact.AvatarInitials}"
+                               FontSize="14"
+                               FontWeight="Bold"
+                               Classes="avatarInitials"
+                               HorizontalAlignment="Center"
+                               VerticalAlignment="Center" />
+                    <Image Source="{Binding ActiveCallContact.Avatar}" Stretch="UniformToFill" />
+                  </Grid>
                 </Border>
 
                 <!-- Call details -->
@@ -1165,7 +1180,7 @@
                             Spacing="2">
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <TextBlock Classes="callName"
-                               Text="{Binding ActiveCallName}" />
+                               Text="{Binding ActiveCallContact.DisplayName}" />
                     <Border CornerRadius="{DynamicResource Radius4}"
                             Background="#33FFFFFF"
                             Padding="6,1"
@@ -1238,6 +1253,46 @@
               </Grid>
             </Border>
 
+          </Grid>
+          <Grid Grid.ColumnSpan="4" Grid.RowSpan="2" IsVisible="{Binding IsGroupEditorOpen}" Background="#66000000">
+            <Border MaxWidth="380" Margin="20" Padding="22" CornerRadius="{DynamicResource Radius16}"
+                    Background="{DynamicResource DialogSurface}" BoxShadow="{DynamicResource DialogShadow}" VerticalAlignment="Center">
+              <StackPanel Spacing="14" IsEnabled="{Binding !SaveGroupCommand.IsRunning}">
+                <TextBlock Text="Edit group" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                <Grid ColumnDefinitions="80,16,*">
+                  <Border Classes="avatar" Width="80" Height="80" CornerRadius="{DynamicResource Radius20}" ClipToBounds="True">
+                    <Grid>
+                      <TextBlock Classes="avatarInitials" Text="{Binding SelectedChat.AvatarInitials}" FontSize="24" FontWeight="Bold"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center"
+                                 IsVisible="{Binding GroupPhotoPreview, Converter={x:Static ObjectConverters.IsNull}}" />
+                      <Image Source="{Binding GroupPhotoPreview}" Stretch="UniformToFill" />
+                    </Grid>
+                  </Border>
+                  <StackPanel Grid.Column="2" Spacing="6" VerticalAlignment="Center">
+                    <Button Classes="jelly glass" Content="Choose photo" HorizontalAlignment="Stretch"
+                            Command="{Binding ChangeGroupPhotoCommand}" CommandParameter="{Binding $parent[Window].StorageProvider}" />
+                    <Button Classes="jelly glass" Content="Remove photo" HorizontalAlignment="Stretch"
+                            IsVisible="{Binding GroupPhotoPreview, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Command="{Binding RemoveGroupPhotoCommand}" />
+                  </StackPanel>
+                </Grid>
+                <StackPanel Spacing="5">
+                  <TextBlock Text="Group name" Foreground="{DynamicResource TextSecondaryBrush}" />
+                  <TextBox Text="{Binding GroupTitleDraft, Mode=TwoWay}" MaxLength="50" Watermark="Group name">
+                    <TextBox.KeyBindings>
+                      <KeyBinding Gesture="Enter" Command="{Binding SaveGroupCommand}" />
+                      <KeyBinding Gesture="Escape" Command="{Binding CloseGroupEditorCommand}" />
+                    </TextBox.KeyBindings>
+                  </TextBox>
+                </StackPanel>
+                <TextBlock Text="{Binding GroupEditError}" Foreground="{DynamicResource DangerText}" TextWrapping="Wrap"
+                           IsVisible="{Binding GroupEditError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <Grid ColumnDefinitions="*,8,*">
+                  <Button Classes="jelly glass" HorizontalAlignment="Stretch" Content="Cancel" Command="{Binding CloseGroupEditorCommand}" />
+                  <Button Grid.Column="2" Classes="jelly green" HorizontalAlignment="Stretch" Content="Save changes" Command="{Binding SaveGroupCommand}" />
+                </Grid>
+              </StackPanel>
+            </Border>
           </Grid>
           <Grid x:Name="NewChatModal" Grid.ColumnSpan="3" Grid.RowSpan="2" IsVisible="{Binding IsNewChatDialogOpen}" Background="#66000000">
             <Border MaxWidth="400" Margin="20" Padding="22" CornerRadius="{DynamicResource Radius16}"
