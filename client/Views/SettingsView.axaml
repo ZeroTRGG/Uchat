@@ -9,6 +9,33 @@
     <converters:PathToBitmapConverter x:Key="PathToBitmap" />
   </UserControl.Resources>
 
+  <UserControl.Styles>
+    <Style Selector="Border.profileAvatar">
+      <Setter Property="BorderBrush" Value="#99FFFFFF" />
+      <Setter Property="CornerRadius" Value="48" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BoxShadow" Value="0 4 12 0 #40003A66" />
+    </Style>
+    <Style Selector="Window.classic Border.profileAvatar.placeholder">
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="BoxShadow" Value="none" />
+    </Style>
+    <Style Selector="Window.classic Border.profileAvatar.placeholder Border.avatarGloss">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Window.midnight Border.profileAvatar.placeholder">
+      <Setter Property="BorderBrush" Value="Black" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Window.classic:not(.midnight) Border.profileAvatar.placeholder">
+      <Setter Property="Background" Value="#DCE3E9" />
+    </Style>
+    <Style Selector="Window.classic:not(.midnight) Border.profileAvatar.placeholder TextBlock.avatarInitials">
+      <Setter Property="Foreground" Value="#6C8298" />
+    </Style>
+  </UserControl.Styles>
+
   <Grid>
     <!-- Background wallpaper -->
     <Image Opacity="{DynamicResource GlossOpacity}" Classes="aeroWallpaper"
@@ -92,18 +119,15 @@
                 <StackPanel Spacing="8" HorizontalAlignment="Center">
                   <Border Width="96"
                           Height="96"
-                          CornerRadius="48"
                           ClipToBounds="True"
                           HorizontalAlignment="Center"
-                          Classes="avatar"
-                          BorderBrush="#99FFFFFF"
-                          BorderThickness="2"
-                          BoxShadow="0 4 12 0 #40003A66">
+                          Classes="avatar profileAvatar"
+                          Classes.placeholder="{Binding AvatarPath, Converter={x:Static ObjectConverters.IsNull}}">
                     <Grid>
                       <Image Source="{Binding AvatarPath, Converter={StaticResource PathToBitmap}}"
                              IsVisible="{Binding AvatarPath, Converter={x:Static ObjectConverters.IsNotNull}}"
                              Stretch="UniformToFill" />
-                      <Border CornerRadius="48" IsHitTestVisible="False">
+                      <Border Classes="avatarGloss" CornerRadius="48" IsHitTestVisible="False">
                         <Border.Background>
                           <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
                             <GradientStop Color="#66FFFFFF" Offset="0" />
@@ -194,25 +218,6 @@
                              FontSize="11"
                              Foreground="{DynamicResource TextSecondaryBrush}"
                              TextWrapping="Wrap" />
-                </StackPanel>
-
-                <StackPanel Spacing="4">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Bio"
-                               FontSize="11"
-                               Foreground="{DynamicResource TextSecondaryBrush}" />
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding BioCounter}"
-                               FontSize="11"
-                               Foreground="{DynamicResource TextSecondaryBrush}" />
-                  </Grid>
-                  <TextBox Text="{Binding EditBio, Mode=TwoWay}"
-                           Watermark="A few words about you"
-                           MaxLength="140"
-                           AcceptsReturn="True"
-                           TextWrapping="Wrap"
-                           CornerRadius="8"
-                           Height="70" />
                 </StackPanel>
 
                 <!-- Status + actions -->

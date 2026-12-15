@@ -3,7 +3,7 @@
              xmlns:models="using:AeroChat.Models"
              xmlns:converters="using:AeroChat.Converters"
              x:Class="AeroChat.Views.ClassicChatView">
-  <UserControl.Resources><converters:CountToBoolConverter x:Key="CountToBool" /></UserControl.Resources>
+  <UserControl.Resources><converters:PathToBitmapConverter x:Key="PathToBitmap" /><converters:CountToBoolConverter x:Key="CountToBool" /></UserControl.Resources>
   <Grid IsVisible="{Binding IsChatsTab}" Background="White" RowDefinitions="Auto,Auto,*">
     <Border Background="#E9EDF1" BorderBrush="#D9E0E7" BorderThickness="0,0,0,1" Padding="14,10">
       <Grid ColumnDefinitions="*,Auto">
@@ -31,7 +31,10 @@
               <Button Classes="classicConversationRow" Command="{Binding $parent[UserControl].DataContext.SelectChatCommand}" CommandParameter="{Binding}">
                 <Grid ColumnDefinitions="50,145,*,60" Margin="12,10">
                   <Border Width="42" Height="42" Background="#DCE3E9" VerticalAlignment="Top">
-                    <TextBlock Text="{Binding AvatarInitials}" Foreground="#6C8298" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    <Grid>
+                      <TextBlock IsVisible="{Binding Avatar, Converter={x:Static ObjectConverters.IsNull}}" Text="{Binding AvatarInitials}" Foreground="#6C8298" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      <Image Source="{Binding Avatar}" Stretch="UniformToFill" />
+                    </Grid>
                   </Border>
                   <StackPanel Grid.Column="1" Margin="8,2,10,0" Spacing="5">
                     <TextBlock Text="{Binding DisplayName}" Foreground="#2B587A" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
@@ -54,14 +57,19 @@
     <Grid Grid.Row="2" RowDefinitions="Auto,*,Auto" IsVisible="{Binding HasSelectedChat}">
       <Border Padding="14,10" BorderBrush="#E7EAED" BorderThickness="0,0,0,1">
         <Grid ColumnDefinitions="*,Auto">
-          <Grid ColumnDefinitions="*,Auto" Margin="0,0,16,0">
-            <TextBlock Text="{Binding SelectedChat.DisplayName}" FontWeight="Bold" Foreground="#2B587A" TextTrimming="CharacterEllipsis" />
-            <TextBlock Grid.Column="1" Text="Online" Foreground="#999999" Margin="8,0,0,0" IsVisible="{Binding IsSelectedChatOnline}" />
+          <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,16,0">
+            <Image Source="{Binding SelectedChat.Avatar}" Width="32" Height="32" Margin="0,0,8,0" Stretch="UniformToFill"
+                   IsVisible="{Binding SelectedChat.Avatar, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Grid.Column="1" Text="{Binding SelectedChat.DisplayName}" FontWeight="Bold" Foreground="#2B587A" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="2" Text="Online" Foreground="#999999" Margin="8,0,0,0" IsVisible="{Binding IsSelectedChatOnline}" />
           </Grid>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
             <Button x:Name="ClassicCallButton" Classes="jelly glass" Content="Call" Command="{Binding StartCallCommand}" IsVisible="{Binding !SelectedChat.IsGroup, FallbackValue=False}" />
             <Button Classes="jelly glass" Content="Video" Command="{Binding StartVideoCallCommand}" IsVisible="{Binding !SelectedChat.IsGroup, FallbackValue=False}" />
-            <Button x:Name="ConversationOptionsButton" Classes="jelly glass" Content="Actions" Command="{Binding OpenConversationMenuCommand}" />
+            <Button x:Name="ConversationOptionsButton" Classes="jelly glass" Width="32" Height="30" Padding="0"
+                    ToolTip.Tip="Conversation options" Command="{Binding OpenConversationMenuCommand}">
+              <PathIcon Data="{StaticResource IconMore}" Width="16" Height="16" Foreground="{DynamicResource TextPrimaryBrush}" />
+            </Button>
           </StackPanel>
         </Grid>
       </Border>
@@ -105,6 +113,8 @@
           <StackPanel Spacing="4">
             <Button HorizontalAlignment="Stretch" Classes="jelly glass" Content="{Binding MuteChatActionLabel}" Command="{Binding ToggleMuteChatCommand}" />
             <Button HorizontalAlignment="Stretch" Classes="jelly glass" Content="{Binding PinChatActionLabel}" Command="{Binding TogglePinChatCommand}" />
+            <Button Classes="jelly glass" HorizontalAlignment="Stretch" Content="Edit group"
+                    IsVisible="{Binding SelectedChat.IsGroup, FallbackValue=False}" Command="{Binding EditGroupCommand}" />
             <Button HorizontalAlignment="Stretch" Classes="jelly red" Content="Leave group" Command="{Binding LeaveChatCommand}" IsVisible="{Binding SelectedChat.IsGroup, FallbackValue=False}" />
           </StackPanel>
         </Border>
@@ -112,7 +122,10 @@
       <Border Grid.Row="2" IsEnabled="{Binding IsServerOnline}" Background="#F7F7F7" BorderBrush="#D9E0E7" BorderThickness="0,1,0,0" Padding="20,14">
         <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="72,*">
           <Border Width="50" Height="50" Background="#DCE3E9" VerticalAlignment="Top">
-            <TextBlock Text="{Binding CurrentUser.AvatarInitials}" Foreground="#6C8298" FontWeight="Bold" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+            <Grid>
+              <TextBlock IsVisible="{Binding SettingsViewModel.AvatarPath, Converter={x:Static ObjectConverters.IsNull}}" Text="{Binding CurrentUser.AvatarInitials}" Foreground="#6C8298" FontWeight="Bold" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Image Source="{Binding SettingsViewModel.AvatarPath, Converter={StaticResource PathToBitmap}}" Stretch="UniformToFill" />
+            </Grid>
           </Border>
           <TextBox Grid.Column="1" x:Name="ClassicComposer" Text="{Binding MessageText, Mode=TwoWay}" Watermark="Write a message…" MinHeight="64" MaxHeight="130" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="4000">
             <TextBox.KeyBindings><KeyBinding Gesture="Control+Enter" Command="{Binding SendMessageCommand}" /></TextBox.KeyBindings>
