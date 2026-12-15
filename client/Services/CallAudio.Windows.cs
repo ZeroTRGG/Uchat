@@ -8,7 +8,18 @@ internal static class CallAudio
 {
     public static (IAudioSource, IAudioSink) CreateWindows(AudioEncoder encoder)
     {
-        var audio = new WindowsAudioEndPoint(encoder);
+        var audio = new WindowsAudioEndPoint(
+            audioEncoder: encoder
+        );
+
+        var opusMono = audio.GetAudioSourceFormats()
+            .First(f => f.Codec == AudioCodecsEnum.OPUS);
+
+        opusMono.ChannelCount = 1;
+
+
+        audio.SetAudioSourceFormat(opusMono);
+        audio.SetAudioSinkFormat(opusMono);
         return (audio, audio);
     }
 
