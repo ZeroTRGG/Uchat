@@ -1,7 +1,10 @@
-<Styles xmlns="https://github.com/avaloniaui"
+<Styles xmlns:converters="using:AeroChat.Converters"
+        xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
   <Styles.Resources>
+    <converters:HexToBrushConverter x:Key="AvatarBrushConverter" />
+    <SolidColorBrush x:Key="ButtonTextBrush" Color="White" />
     <!-- ============================ Typography ============================ -->
     <FontFamily x:Key="AeroFontFamily">avares://AeroChat/Assets/Fonts#Open Sans</FontFamily>
 
@@ -10,7 +13,6 @@
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#5A7A96" />
     <SolidColorBrush x:Key="OnlineBrush" Color="#49D133" />
     <SolidColorBrush x:Key="GlassBorderBrush" Color="#8064A6D8" />
-    <SolidColorBrush x:Key="GlassHighlightBrush" Color="#CCFFFFFF" />
     <SolidColorBrush x:Key="SelectedChatBrush" Color="#B3CBEBFF" />
     <SolidColorBrush x:Key="IncomingBubbleBorderBrush" Color="#E6FFFFFF" />
     <SolidColorBrush x:Key="OutgoingBubbleBorderBrush" Color="#C2D6F7A0" />
@@ -102,9 +104,7 @@
     <StreamGeometry x:Key="IconMaximize">M5 5h14v14H5V5zm2 2v10h10V7H7z</StreamGeometry>
     <StreamGeometry x:Key="IconRestore">M7 3h12v12h-2V5H7V3zm-2 4h12v14H5V7zm2 2v10h8V9H7z</StreamGeometry>
     <StreamGeometry x:Key="IconSparkle">M12 2l1.9 5.7L19.5 9l-5.6 1.3L12 16l-1.9-5.7L4.5 9l5.6-1.3L12 2zm6.5 12l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9.9-2.6z</StreamGeometry>
-    <StreamGeometry x:Key="IconUser">M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z</StreamGeometry>
     <StreamGeometry x:Key="IconLock">M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z</StreamGeometry>
-    <StreamGeometry x:Key="IconKey">M12.65 10C11.83 7.67 9.61 6 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6c2.61 0 4.83-1.67 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z</StreamGeometry>
     <StreamGeometry x:Key="IconVolume">M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z</StreamGeometry>
     <StreamGeometry x:Key="IconBell">M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z</StreamGeometry>
     <StreamGeometry x:Key="IconMic">M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z</StreamGeometry>
@@ -112,7 +112,99 @@
     <StreamGeometry x:Key="IconHangup">M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08c-.18-.17-.29-.42-.29-.7 0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.74-1.69-1.36-2.67-1.85-.33-.16-.56-.5-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z</StreamGeometry>
     <StreamGeometry x:Key="IconPin">M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2l-2-2z</StreamGeometry>
     <StreamGeometry x:Key="IconShield">M12 1L3 5v6c0 5.55 3.84 10.74 9 12 5.16-1.26 9-6.45 9-12V5l-9-4z</StreamGeometry>
+    <SolidColorBrush x:Key="WindowSurface" Color="#F5FBFF" />
+    <SolidColorBrush x:Key="PanelSurface" Color="#F0F8FF" />
+    <SolidColorBrush x:Key="CardSurface" Color="#F2FFFFFF" />
+    <SolidColorBrush x:Key="FloatingSurface" Color="#F4FFFFFF" />
+    <SolidColorBrush x:Key="CardBorder" Color="#E6FFFFFF" />
+    <SolidColorBrush x:Key="ButtonSurface" Color="#66FFFFFF" />
+    <SolidColorBrush x:Key="ButtonBorder" Color="#CCFFFFFF" />
+    <SolidColorBrush x:Key="NavText" Color="#EAF8FF" />
+    <SolidColorBrush x:Key="NavHover" Color="#26FFFFFF" />
+    <SolidColorBrush x:Key="MessageMeta" Color="#2F6F24" />
+    <SolidColorBrush x:Key="ListHover" Color="#4DFFFFFF" />
+    <SolidColorBrush x:Key="InputSurface" Color="#F7FBFF" />
+    <SolidColorBrush x:Key="LoginSurface" Color="#00000000" />
+    <SolidColorBrush x:Key="LoginAccent" Color="#E28C2B" />
+    <x:Double x:Key="GlossOpacity">1</x:Double>
+    <CornerRadius x:Key="Radius10">10</CornerRadius>
+    <CornerRadius x:Key="Radius12">12</CornerRadius>
+    <CornerRadius x:Key="Radius14">14</CornerRadius>
+    <CornerRadius x:Key="Radius15">15</CornerRadius>
+    <CornerRadius x:Key="Radius16">16</CornerRadius>
+    <CornerRadius x:Key="Radius18">18</CornerRadius>
+    <CornerRadius x:Key="Radius19">19</CornerRadius>
+    <CornerRadius x:Key="Radius20">20</CornerRadius>
+    <CornerRadius x:Key="Radius21">21</CornerRadius>
+    <CornerRadius x:Key="Radius22">22</CornerRadius>
+    <CornerRadius x:Key="Radius23">23</CornerRadius>
+    <CornerRadius x:Key="Radius24">24</CornerRadius>
+    <CornerRadius x:Key="Radius27">27</CornerRadius>
+    <CornerRadius x:Key="Radius28">28</CornerRadius>
+    <CornerRadius x:Key="Radius3_5">3.5</CornerRadius>
+    <CornerRadius x:Key="Radius4">4</CornerRadius>
+    <CornerRadius x:Key="Radius5_5">5.5</CornerRadius>
+    <CornerRadius x:Key="Radius6">6</CornerRadius>
+    <CornerRadius x:Key="Radius8">8</CornerRadius>
+    <CornerRadius x:Key="Radius9">9</CornerRadius>
+    <BoxShadows x:Key="CallAvatarGlow">0 0 10 0 #8048C6F7</BoxShadows>
+    <BoxShadows x:Key="PresenceGlow">0 0 5 0 #8049D133</BoxShadows>
+    <BoxShadows x:Key="HeaderPresenceGlow">0 0 6 0 #9949D133</BoxShadows>
+    <BoxShadows x:Key="LoginAccentGlow">0 0 8 0 #FF9E3D</BoxShadows>
+    <BoxShadows x:Key="DateShadow">0 1 4 0 #22002F55</BoxShadows>
+    <BoxShadows x:Key="HistoryAvatarShadow">0 1 4 0 #33002644</BoxShadows>
+    <BoxShadows x:Key="BrandShadow">0 1 4 0 #40002F55</BoxShadows>
+    <BoxShadows x:Key="UnreadShadow">0 1 4 0 #4D2FAE1F</BoxShadows>
+    <BoxShadows x:Key="PopupShadow">0 10 28 0 #4D002644</BoxShadows>
+    <BoxShadows x:Key="CallBannerShadow">0 10 32 0 #8000213D</BoxShadows>
+    <BoxShadows x:Key="EmptyStateShadow">0 12 32 0 #40002F55</BoxShadows>
+    <BoxShadows x:Key="DialogShadow">0 14 36 0 #66001E33</BoxShadows>
+    <BoxShadows x:Key="PanelShadow">0 16 48 0 #4D002F55</BoxShadows>
+    <BoxShadows x:Key="WindowShadow">0 18 48 0 #66001A33</BoxShadows>
+    <BoxShadows x:Key="LoginCardShadow">0 18 50 0 #59002244</BoxShadows>
+    <BoxShadows x:Key="ButtonShadow">0 2 6 0 #33002F55</BoxShadows>
+    <BoxShadows x:Key="AvatarShadow">0 2 6 0 #33003A66</BoxShadows>
+    <BoxShadows x:Key="ProfileActionShadow">0 2 6 0 #40001E3D</BoxShadows>
+    <BoxShadows x:Key="HeaderAvatarShadow">0 2 8 0 #33003A66</BoxShadows>
+    <BoxShadows x:Key="CallIconShadow">0 2 8 0 #40002F55</BoxShadows>
+    <BoxShadows x:Key="MessageShadow">0 3 10 0 #26002F55</BoxShadows>
+    <BoxShadows x:Key="PanelIconShadow">0 3 10 0 #40002F55</BoxShadows>
+    <BoxShadows x:Key="LoginLogoShadow">0 4 16 0 #80002F55</BoxShadows>
+    <BoxShadows x:Key="ToastShadow">0 6 18 0 #33002F55</BoxShadows>
+    <SolidColorBrush x:Key="HighlightSurface" Color="#E6FFFFFF" />
+    <SolidColorBrush x:Key="SectionAccent" Color="#0E71CE" />
+    <SolidColorBrush x:Key="DialogSurface" Color="#F9FFFFFF" />
+    <SolidColorBrush x:Key="MenuSurface" Color="#F7FFFFFF" />
+    <SolidColorBrush x:Key="WallpaperTint" Color="#40F0F8FF" />
+    <SolidColorBrush x:Key="ActionLink" Color="#18598A" />
+    <SolidColorBrush x:Key="DangerText" Color="#A12222" />
+    <SolidColorBrush x:Key="EmojiIcon" Color="#2B6D96" />
+    <SolidColorBrush x:Key="ReadMark" Color="#2F8F25" />
+    <SolidColorBrush x:Key="SearchSurface" Color="#B8FFFFFF" />
+    <SolidColorBrush x:Key="FieldFocus" Color="#FFFFFFFF" />
+    <SolidColorBrush x:Key="InvalidField" Color="#FFF7F8" />
+    <SolidColorBrush x:Key="FieldError" Color="#C62828" />
+    <SolidColorBrush x:Key="SelectedHover" Color="#C7DAF5FF" />
+    <SolidColorBrush x:Key="DividerBrush" Color="#26000000" />
+    <SolidColorBrush x:Key="CommandAccent" Color="#2D97E6" />
+
   </Styles.Resources>
+
+  <Style Selector="Border.avatar">
+    <Setter Property="Background" Value="{Binding AvatarColor, Converter={StaticResource AvatarBrushConverter}}" />
+  </Style>
+  <Style Selector="Border.selectedAvatar">
+    <Setter Property="Background" Value="{Binding SelectedChat.AvatarColor, Converter={StaticResource AvatarBrushConverter}}" />
+  </Style>
+  <Style Selector="Border.callAvatar">
+    <Setter Property="Background" Value="{Binding ActiveCallAvatarColor, Converter={StaticResource AvatarBrushConverter}}" />
+  </Style>
+  <Style Selector="Border.loginAvatar">
+    <Setter Property="Background" Value="{Binding ColorHex, Converter={StaticResource AvatarBrushConverter}}" />
+  </Style>
+  <Style Selector="TextBlock.avatarInitials">
+    <Setter Property="Foreground" Value="White" />
+  </Style>
 
   <!-- ============================ Base text ============================= -->
   <Style Selector="Window">
@@ -122,7 +214,7 @@
 
   <Style Selector="TextBlock">
     <Setter Property="FontFamily" Value="{StaticResource AeroFontFamily}" />
-    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     <Setter Property="TextWrapping" Value="NoWrap" />
   </Style>
 
@@ -144,26 +236,26 @@
   <Style Selector="TextBlock.chatName">
     <Setter Property="FontSize" Value="16" />
     <Setter Property="FontWeight" Value="Bold" />
-    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
   </Style>
 
   <Style Selector="TextBlock.preview">
     <Setter Property="FontSize" Value="13" />
-    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
     <Setter Property="TextTrimming" Value="CharacterEllipsis" />
     <Setter Property="MaxLines" Value="1" />
   </Style>
 
   <Style Selector="TextBlock.time">
     <Setter Property="FontSize" Value="12" />
-    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
 
   <Style Selector="TextBlock.headerName">
     <Setter Property="FontSize" Value="16" />
     <Setter Property="FontWeight" Value="Bold" />
-    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
   </Style>
 
   <Style Selector="TextBlock.online">
@@ -174,7 +266,7 @@
 
   <Style Selector="TextBlock.offline">
     <Setter Property="FontSize" Value="11" />
-    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
 
   <Style Selector="TextBlock.badgeText">
@@ -205,30 +297,30 @@
 
   <Style Selector="TextBlock.bubbleText">
     <Setter Property="FontSize" Value="14" />
-    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     <Setter Property="TextWrapping" Value="Wrap" />
     <Setter Property="LineHeight" Value="19" />
   </Style>
 
   <Style Selector="TextBlock.bubbleTime">
     <Setter Property="FontSize" Value="12" />
-    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
 
   <Style Selector="TextBlock.sectionTitle">
     <Setter Property="FontSize" Value="11" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
 
   <!-- ============================ Jelly buttons ========================= -->
   <Style Selector="Button.jelly">
     <Setter Property="Height" Value="32" />
     <Setter Property="Padding" Value="14,0" />
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius10}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="BorderBrush" Value="#B3FFFFFF" />
-    <Setter Property="Background" Value="{StaticResource GreenJellyBrush}" />
+    <Setter Property="Background" Value="{DynamicResource GreenJellyBrush}" />
     <Setter Property="Foreground" Value="White" />
     <Setter Property="FontSize" Value="12" />
     <Setter Property="FontWeight" Value="SemiBold" />
@@ -244,11 +336,11 @@
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="{TemplateBinding BorderThickness}"
                   CornerRadius="{TemplateBinding CornerRadius}"
-                  BoxShadow="0 2 6 0 #33002F55" />
+                  BoxShadow="{DynamicResource ButtonShadow}" />
           <Border Name="PART_JellyGloss"
                   CornerRadius="{TemplateBinding CornerRadius}"
                   Margin="1"
-                  IsHitTestVisible="False">
+                  IsHitTestVisible="False" Opacity="{DynamicResource GlossOpacity}">
             <Border.Background>
               <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
                 <GradientStop Color="#70FFFFFF" Offset="0" />
@@ -270,21 +362,21 @@
   </Style>
 
   <Style Selector="Button.jelly.green">
-    <Setter Property="Background" Value="{StaticResource GreenJellyBrush}" />
+    <Setter Property="Background" Value="{DynamicResource GreenJellyBrush}" />
   </Style>
 
   <Style Selector="Button.jelly.blue">
-    <Setter Property="Background" Value="{StaticResource BlueJellyBrush}" />
+    <Setter Property="Background" Value="{DynamicResource BlueJellyBrush}" />
   </Style>
 
   <Style Selector="Button.jelly.red">
-    <Setter Property="Background" Value="{StaticResource RedJellyBrush}" />
+    <Setter Property="Background" Value="{DynamicResource RedJellyBrush}" />
   </Style>
 
   <Style Selector="Button.jelly.glass">
-    <Setter Property="Background" Value="#66FFFFFF" />
-    <Setter Property="BorderBrush" Value="#CCFFFFFF" />
-    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="Background" Value="{DynamicResource ButtonSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorder}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
   </Style>
 
   <Style Selector="Button.jelly:pointerover">
@@ -304,15 +396,15 @@
     <Setter Property="Width" Value="34" />
     <Setter Property="Height" Value="22" />
     <Setter Property="Padding" Value="0" />
-    <Setter Property="CornerRadius" Value="6" />
-    <Setter Property="Background" Value="{StaticResource WindowButtonBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource WindowButtonBorderBrush}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius6}" />
+    <Setter Property="Background" Value="{DynamicResource WindowButtonBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource WindowButtonBorderBrush}" />
   </Style>
 
   <Style Selector="Button.jelly.win.close">
     <Setter Property="Width" Value="40" />
-    <Setter Property="CornerRadius" Value="10" />
-    <Setter Property="Background" Value="{StaticResource RedJellyBrush}" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius10}" />
+    <Setter Property="Background" Value="{DynamicResource RedJellyBrush}" />
     <Setter Property="BorderBrush" Value="#CCFFD9D4" />
   </Style>
 
@@ -324,7 +416,7 @@
     <Setter Property="Background" Value="Transparent" />
     <Setter Property="BorderThickness" Value="0" />
     <Setter Property="BorderBrush" Value="#80FFFFFF" />
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius10}" />
     <Setter Property="Cursor" Value="Hand" />
     <Setter Property="FocusAdorner" Value="{x:Null}" />
     <Setter Property="Template">
@@ -334,9 +426,9 @@
                   Background="{TemplateBinding Background}"
                   BorderBrush="{TemplateBinding BorderBrush}"
                   BorderThickness="{TemplateBinding BorderThickness}"
-                  CornerRadius="10" />
+                  CornerRadius="{DynamicResource Radius10}" />
           <Border Name="PART_NavGloss"
-                  CornerRadius="9"
+                  CornerRadius="{DynamicResource Radius9}"
                   Margin="1"
                   Opacity="0"
                   IsHitTestVisible="False">
@@ -360,30 +452,30 @@
 
   <Style Selector="Button.nav TextBlock">
     <Setter Property="FontSize" Value="11" />
-    <Setter Property="Foreground" Value="#EAF8FF" />
+    <Setter Property="Foreground" Value="{DynamicResource NavText}" />
     <Setter Property="HorizontalAlignment" Value="Center" />
   </Style>
 
   <Style Selector="Button.nav PathIcon">
-    <Setter Property="Foreground" Value="#EAF8FF" />
+    <Setter Property="Foreground" Value="{DynamicResource NavText}" />
   </Style>
 
   <Style Selector="Button.nav:pointerover">
-    <Setter Property="Background" Value="#26FFFFFF" />
+    <Setter Property="Background" Value="{DynamicResource NavHover}" />
   </Style>
 
   <Style Selector="Button.nav.active">
-    <Setter Property="Background" Value="{StaticResource BlueJellyBrush}" />
+    <Setter Property="Background" Value="{DynamicResource BlueJellyBrush}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="BorderBrush" Value="#80FFFFFF" />
   </Style>
 
   <Style Selector="Button.nav.active:pointerover">
-    <Setter Property="Background" Value="{StaticResource BlueJellyBrush}" />
+    <Setter Property="Background" Value="{DynamicResource BlueJellyBrush}" />
   </Style>
 
   <Style Selector="Button.nav.active /template/ Border#PART_NavGloss">
-    <Setter Property="Opacity" Value="1" />
+    <Setter Property="Opacity" Value="{DynamicResource GlossOpacity}" />
   </Style>
 
   <Style Selector="Button.nav.active TextBlock">
@@ -400,11 +492,11 @@
     <Setter Property="Height" Value="36" />
     <Setter Property="MinHeight" Value="36" />
     <Setter Property="Padding" Value="34,0,12,0" />
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius10}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="BorderBrush" Value="#CCFFFFFF" />
-    <Setter Property="Background" Value="#B8FFFFFF" />
-    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorder}" />
+    <Setter Property="Background" Value="{DynamicResource SearchSurface}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     <Setter Property="FontSize" Value="13" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
@@ -413,39 +505,49 @@
     <Setter Property="Height" Value="38" />
     <Setter Property="MinHeight" Value="38" />
     <Setter Property="Padding" Value="14,0,14,0" />
-    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius10}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="BorderBrush" Value="#99A9CBE3" />
-    <Setter Property="Background" Value="#F2FFFFFF" />
-    <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+    <Setter Property="Background" Value="{DynamicResource CardSurface}" />
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     <Setter Property="FontSize" Value="13" />
     <Setter Property="VerticalContentAlignment" Value="Center" />
   </Style>
 
   <Style Selector="TextBox.search:focus">
     <Setter Property="BorderBrush" Value="#7CC7F2" />
-    <Setter Property="Background" Value="#E6FFFFFF" />
+    <Setter Property="Background" Value="{DynamicResource HighlightSurface}" />
+  </Style>
+
+  <Style Selector="Window:not(.classic):not(.tea) TextBox.search /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="#F1F8FF" />
+    <Setter Property="BorderBrush" Value="#679AC5" />
+  </Style>
+  <Style Selector="Window:not(.classic):not(.tea) TextBox.search:focus /template/ Border#PART_BorderElement">
+    <Setter Property="Background" Value="White" />
+    <Setter Property="BorderBrush" Value="#1178C8" />
+    <Setter Property="BoxShadow" Value="0 0 0 2 #4072BCFA" />
   </Style>
 
   <Style Selector="TextBox.composer:focus">
     <Setter Property="BorderBrush" Value="#7CC7F2" />
-    <Setter Property="Background" Value="#FFFFFFFF" />
+    <Setter Property="Background" Value="{DynamicResource FieldFocus}" />
   </Style>
 
   <Style Selector="TextBox.error">
     <Setter Property="BorderBrush" Value="#D9414E" />
-    <Setter Property="Background" Value="#FFF7F8" />
+    <Setter Property="Background" Value="{DynamicResource InvalidField}" />
   </Style>
 
   <Style Selector="TextBox.error:focus">
     <Setter Property="BorderBrush" Value="#D92B20" />
-    <Setter Property="Background" Value="#FFFFFFFF" />
+    <Setter Property="Background" Value="{DynamicResource FieldFocus}" />
   </Style>
 
   <Style Selector="TextBlock.fieldError">
     <Setter Property="FontSize" Value="11" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="#C62828" />
+    <Setter Property="Foreground" Value="{DynamicResource FieldError}" />
     <Setter Property="TextWrapping" Value="Wrap" />
   </Style>
 
@@ -460,13 +562,13 @@
     <Setter Property="Padding" Value="0" />
     <Setter Property="Margin" Value="0,2" />
     <Setter Property="Background" Value="Transparent" />
-    <Setter Property="CornerRadius" Value="8" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius8}" />
     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
     <Setter Property="Template">
       <ControlTemplate>
         <Border Name="PART_Root"
                 Background="{TemplateBinding Background}"
-                CornerRadius="8"
+                CornerRadius="{DynamicResource Radius8}"
                 Padding="8,7">
           <ContentPresenter Content="{TemplateBinding Content}"
                             ContentTemplate="{TemplateBinding ContentTemplate}"
@@ -478,41 +580,41 @@
   </Style>
 
   <Style Selector="ListBox.chatList ListBoxItem:pointerover /template/ Border#PART_Root">
-    <Setter Property="Background" Value="#4DFFFFFF" />
+    <Setter Property="Background" Value="{DynamicResource ListHover}" />
   </Style>
 
   <Style Selector="ListBox.chatList ListBoxItem:selected /template/ Border#PART_Root">
-    <Setter Property="Background" Value="{StaticResource SelectedChatBrush}" />
+    <Setter Property="Background" Value="{DynamicResource SelectedChatBrush}" />
   </Style>
 
   <Style Selector="ListBox.chatList ListBoxItem:selected:pointerover /template/ Border#PART_Root">
-    <Setter Property="Background" Value="#C7DAF5FF" />
+    <Setter Property="Background" Value="{DynamicResource SelectedHover}" />
   </Style>
 
   <!-- ============================ Messages ============================== -->
   <Style Selector="Border.bubble">
-    <Setter Property="Background" Value="{StaticResource IncomingBubbleBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource IncomingBubbleBorderBrush}" />
+    <Setter Property="Background" Value="{DynamicResource IncomingBubbleBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource IncomingBubbleBorderBrush}" />
     <Setter Property="BorderThickness" Value="1" />
-    <Setter Property="CornerRadius" Value="16" />
+    <Setter Property="CornerRadius" Value="{DynamicResource Radius16}" />
     <Setter Property="Padding" Value="14,9,14,8" />
     <Setter Property="MaxWidth" Value="420" />
     <Setter Property="HorizontalAlignment" Value="Left" />
-    <Setter Property="BoxShadow" Value="0 3 10 0 #26002F55" />
+    <Setter Property="BoxShadow" Value="{DynamicResource MessageShadow}" />
   </Style>
 
   <Style Selector="Border.bubble.outgoing">
-    <Setter Property="Background" Value="{StaticResource OutgoingBubbleBrush}" />
-    <Setter Property="BorderBrush" Value="{StaticResource OutgoingBubbleBorderBrush}" />
+    <Setter Property="Background" Value="{DynamicResource OutgoingBubbleBrush}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource OutgoingBubbleBorderBrush}" />
     <Setter Property="HorizontalAlignment" Value="Right" />
   </Style>
 
   <Style Selector="Border.bubble.outgoing TextBlock.bubbleTime">
-    <Setter Property="Foreground" Value="#2F6F24" />
+    <Setter Property="Foreground" Value="{DynamicResource MessageMeta}" />
   </Style>
 
   <Style Selector="Border.bubble.outgoing PathIcon.readMark">
-    <Setter Property="Foreground" Value="#2F8F25" />
+    <Setter Property="Foreground" Value="{DynamicResource ReadMark}" />
   </Style>
 
   <!-- ============================ Misc ================================== -->
@@ -524,9 +626,40 @@
   <Style Selector="ToolTip">
     <Setter Property="Background" Value="#E61B3A55" />
     <Setter Property="Foreground" Value="White" />
-    <Setter Property="BorderBrush" Value="#66FFFFFF" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ButtonSurface}" />
     <Setter Property="BorderThickness" Value="1" />
     <Setter Property="Padding" Value="8,4" />
     <Setter Property="FontSize" Value="11" />
+  </Style>
+  <Style Selector="Window.classic ComboBox, Window.classic TextBox, Window.classic Button">
+    <Setter Property="CornerRadius" Value="0" />
+  </Style>
+  <Style Selector="Window.classic Button.jelly.blue TextBlock, Window.classic Button.jelly.green TextBlock, Window.classic Button.jelly.red TextBlock">
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Window.classic TextBlock.chatName, Window.classic TextBlock.headerName">
+    <Setter Property="Foreground" Value="#36597E" />
+  </Style>
+  <Style Selector="Image.aeroWallpaper">
+    <Setter Property="Source" Value="avares://AeroChat/Assets/bliss.jpg" />
+  </Style>
+  <Style Selector="Window.tea Image.aeroWallpaper">
+    <Setter Property="Source" Value="avares://AeroChat/Assets/tea-garden.jpg" />
+  </Style>
+  <Style Selector="Window.tea Button.jelly.blue TextBlock, Window.tea Button.jelly.green TextBlock, Window.tea Button.jelly.red TextBlock">
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+  <Style Selector="Window.tea TextBlock.chatName, Window.tea TextBlock.headerName">
+    <Setter Property="Foreground" Value="#354821" />
+  </Style>
+  <Style Selector="Window.tea TextBox:focus">
+    <Setter Property="BorderBrush" Value="#B57C35" />
+  </Style>
+  <Style Selector="Window.tea CheckBox:checked /template/ Border#NormalRectangle">
+    <Setter Property="Background" Value="#557B2F" />
+    <Setter Property="BorderBrush" Value="#476826" />
+  </Style>
+  <Style Selector="Window.tea Slider /template/ RepeatButton#PART_DecreaseButton, Window.tea Slider /template/ Thumb#thumb">
+    <Setter Property="Background" Value="#678C3D" />
   </Style>
 </Styles>

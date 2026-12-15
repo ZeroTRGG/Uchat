@@ -17,11 +17,19 @@ public partial class Chat : ObservableObject
     [ObservableProperty]
     private string _avatarInitials = string.Empty;
 
+    public string? PeerUsername { get; set; }
+    public int? PeerId { get; set; }
+    public int AvatarRevision { get; set; }
+
+    [ObservableProperty]
+    private Avalonia.Media.Imaging.Bitmap? _avatar;
+
     /// <summary>Base avatar colour as a HEX string, e.g. "#4FA8E8".</summary>
     [ObservableProperty]
     private string? _avatarColor;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowOnlineIndicator))]
     private bool _isOnline;
 
     [ObservableProperty]
@@ -46,7 +54,18 @@ public partial class Chat : ObservableObject
     private bool _isPinned;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowOnlineIndicator))]
     private bool _isGroup;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MemberCountLabel))]
+    private int _memberCount;
+
+    public bool ShowOnlineIndicator => !IsGroup && IsOnline;
+
+    public string MemberCountLabel => MemberCount == 1
+        ? "1 member"
+        : $"{MemberCount} members";
 
     [ObservableProperty]
     private string? _customTheme;

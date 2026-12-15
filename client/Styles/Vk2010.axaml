@@ -1,0 +1,185 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style Selector="ScrollViewer.settingsScroll">
+    <Setter Property="Padding" Value="24,18" />
+  </Style>
+  <Style Selector="Border.settingsCard">
+    <Setter Property="Padding" Value="28,24" />
+    <Setter Property="BorderThickness" Value="1.5" />
+  </Style>
+  <Style Selector="Border.settingsSection">
+    <Setter Property="Background" Value="{DynamicResource PanelSurface}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="TextBlock.settingsTitle">
+    <Setter Property="FontSize" Value="20" />
+  </Style>
+  <Style Selector="Window.vk2010 ScrollViewer.settingsScroll">
+    <Setter Property="Padding" Value="0" />
+  </Style>
+  <Style Selector="Window.vk2010 Border.settingsCard">
+    <Setter Property="Padding" Value="16,12" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Window.vk2010 Border.settingsIcon">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Window.vk2010 TextBlock.settingsTitle">
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="Foreground" Value="#2B587A" />
+  </Style>
+  <Style Selector="Window.vk2010 Border.settingsSection">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+  </Style>
+  <!-- Classic Blue has its own page geometry; other palettes retain the messenger. -->
+  <Style Selector="Grid.conversationHeading">
+    <Setter Property="Margin" Value="18,0,14,0" />
+  </Style>
+  <Style Selector="StackPanel.headingDetails, StackPanel.headingActions">
+    <Setter Property="VerticalAlignment" Value="Center" />
+  </Style>
+  <Style Selector="Border.messageDate">
+    <Setter Property="Background" Value="{DynamicResource ButtonSurface}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="Margin" Value="0,0,0,14" />
+  </Style>
+  <Style Selector="TextBlock.classicNavLabel">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="StackPanel.messageCanvas">
+    <Setter Property="Margin" Value="22,16,14,18" />
+  </Style>
+  <Style Selector="StackPanel.messageContent">
+    <Setter Property="Margin" Value="14,9,14,8" />
+  </Style>
+  <Style Selector="Window.vk2010 TextBlock, Window.vk2010 TextBox, Window.vk2010 Button, Window.vk2010 ComboBox">
+    <Setter Property="TextElement.FontFamily" Value="Tahoma, Arial, Liberation Sans, sans-serif" />
+    <Setter Property="TextElement.FontSize" Value="11" />
+  </Style>
+  <Style Selector="Window.vk2010 Grid.mainShell">
+    <Setter Property="MaxWidth" Value="791" />
+    <Setter Property="Margin" Value="0,12,0,0" />
+  </Style>
+  <Style Selector="Window.vk2010 Border.navigation">
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Window.vk2010 Border.navigation > Grid > StackPanel">
+    <Setter Property="Margin" Value="4,0,12,0" />
+    <Setter Property="Spacing" Value="0" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.nav">
+    <Setter Property="Width" Value="134" />
+    <Setter Property="Height" Value="25" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.nav > StackPanel">
+    <Setter Property="Width" Value="120" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.nav PathIcon, Window.vk2010 TextBlock.standardNavLabel">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Window.vk2010 TextBlock.classicNavLabel">
+    <Setter Property="IsVisible" Value="True" />
+    <Setter Property="HorizontalAlignment" Value="Left" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.nav.active, Window.vk2010 Button.nav.active:pointerover">
+    <Setter Property="Background" Value="#E1E7ED" />
+    <Setter Property="BorderThickness" Value="0" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.nav.active TextBlock">
+    <Setter Property="Foreground" Value="#2B587A" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="Window.vk2010 TextBlock.chatName, Window.vk2010 TextBlock.headerName">
+    <Setter Property="TextElement.FontSize" Value="11" />
+    <Setter Property="Foreground" Value="#2B587A" />
+  </Style>
+  <Style Selector="Window.vk2010 TextBlock.bubbleText">
+    <Setter Property="TextElement.FontSize" Value="11" />
+    <Setter Property="LineHeight" Value="16" />
+  </Style>
+  <Style Selector="Window.vk2010 TextBlock.bubbleTime, Window.vk2010 TextBlock.time, Window.vk2010 TextBlock.preview">
+    <Setter Property="TextElement.FontSize" Value="11" />
+  </Style>
+  <Style Selector="Window.vk2010 ListBox.chatList ListBoxItem">
+    <Setter Property="Margin" Value="0" />
+  </Style>
+  <Style Selector="Window.vk2010 ListBox.chatList ListBoxItem /template/ Border#PART_Root">
+    <Setter Property="Padding" Value="8,9" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="BorderBrush" Value="#E7EAED" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.jelly">
+    <Setter Property="BorderBrush" Value="#234F81" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="CornerRadius" Value="2" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.jelly:not(.win)">
+    <Setter Property="Height" Value="28" />
+    <Setter Property="Padding" Value="12,0" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.jelly.glass">
+    <Setter Property="Background">
+      <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+        <GradientStop Color="#F6F9FC" Offset="0" />
+        <GradientStop Color="#D5E0EB" Offset="1" />
+      </LinearGradientBrush>
+    </Setter>
+    <Setter Property="BorderBrush" Value="#98ACC1" />
+    <Setter Property="Foreground" Value="#294F76" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.jelly.red, Window.vk2010 Button.jelly.close">
+    <Setter Property="BorderBrush" Value="#802E32" />
+  </Style>
+  <!-- Keep the bevel separate from the action colour. -->
+  <Style Selector="Window.vk2010 Button.jelly /template/ Border#PART_JellyGloss">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="1,1,1,0" />
+    <Setter Property="BorderBrush" Value="#50FFFFFF" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.jelly:pointerover, Window.vk2010 Button.jelly:pressed">
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.jelly:pointerover /template/ Border#PART_JellyGloss">
+    <Setter Property="Background" Value="#18FFFFFF" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.jelly:pressed /template/ Border#PART_JellyGloss">
+    <Setter Property="Background" Value="#22002244" />
+    <Setter Property="BorderBrush" Value="#40001A36" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.jelly:pressed /template/ Border#PART_JellyBorder">
+    <Setter Property="BoxShadow" Value="none" />
+  </Style>
+  <Style Selector="Window.vk2010 Button.jelly:pressed /template/ ContentPresenter">
+    <Setter Property="Margin" Value="0,1,0,-1" />
+  </Style>
+  <Style Selector="Window.vk2010 TextBox:focus">
+    <Setter Property="BorderBrush" Value="#829AB1" />
+  </Style>
+  <Style Selector="Window.vk2010 TextBlock.messageSender">
+    <Setter Property="Foreground" Value="#2B587A" />
+    <Setter Property="FontWeight" Value="Bold" />
+  </Style>
+  <Style Selector="Window.vk2010 TextBlock.online">
+    <Setter Property="Foreground" Value="#777777" />
+    <Setter Property="FontWeight" Value="Normal" />
+  </Style>
+  <Style Selector="Button.classicConversationRow">
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Background" Value="White" />
+    <Setter Property="BorderBrush" Value="#E7EAED" />
+    <Setter Property="BorderThickness" Value="0,0,0,1" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="CornerRadius" Value="0" />
+    <Setter Property="Cursor" Value="Hand" />
+  </Style>
+  <Style Selector="Button.classicConversationRow:pointerover /template/ ContentPresenter">
+    <Setter Property="Background" Value="#EDF0F5" />
+  </Style>
+  <Style Selector="Border.classicMessage.outgoing">
+    <Setter Property="Background" Value="#F5F6F7" />
+  </Style>
+</Styles>
