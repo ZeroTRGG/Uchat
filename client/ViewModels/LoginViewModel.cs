@@ -83,7 +83,7 @@ public partial class LoginViewModel : ObservableObject
     public string ToggleActionText => IsRegisterMode ? "Sign in here" : "Create new account";
 
     /// <summary>
-    
+
     /// </summary>
     public IReadOnlyList<DemoUserProfile> QuickProfiles { get; }
 
@@ -195,7 +195,12 @@ public partial class LoginViewModel : ObservableObject
         IsLoading = true;
         try
         {
-            var result = await _authService.LoginWithResultAsync(UsernameOrEmail, Password);
+            var result = await _authService.LoginAsync(
+                UsernameOrEmail,
+                Password,
+                RememberMe
+            );
+
             if (!result.IsSuccess)
             {
                 ErrorMessage = result.ErrorMessage ?? "Invalid credentials. Please verify your email and password.";
@@ -226,14 +231,21 @@ public partial class LoginViewModel : ObservableObject
         IsLoading = true;
         try
         {
-            var registerResult = await _authService.RegisterWithResultAsync(DisplayName, UsernameOrEmail, Password);
+            await Task.Delay(200);
+
+            var registerResult = await _authService.RegisterAsync(
+                DisplayName,
+                UsernameOrEmail,
+                Password
+            );
+
             if (!registerResult.IsSuccess)
             {
                 ErrorMessage = registerResult.ErrorMessage ?? "Could not create account. Please check your inputs.";
                 return;
             }
 
-            var loginResult = await _authService.LoginWithResultAsync(UsernameOrEmail, Password);
+            var loginResult = await _authService.LoginAsync(UsernameOrEmail, Password, RememberMe);
             if (!loginResult.IsSuccess)
             {
                 IsRegisterMode = false;
