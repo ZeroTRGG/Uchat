@@ -35,11 +35,8 @@ public partial class SettingsViewModel : ObservableObject
 
         Settings.PropertyChanged += OnSettingsPropertyChanged;
 
-        Settings.PropertyChanged += OnSettingsPropertyChanged;
-
         _authService.AuthStateChanged += (_, user) =>
         {
-            SyncUserStatus(user);
             SyncUserStatus(user);
             OnPropertyChanged(nameof(CurrentUser));
             OnPropertyChanged(nameof(ProfileTitle));
@@ -56,13 +53,8 @@ public partial class SettingsViewModel : ObservableObject
 
     public string VolumeLabel => $"{(int)Math.Round(Settings.SoundVolume)}%";
 
-    public IReadOnlyList<string> AvailableThemes { get; } = new[]
-    {
-        "Aero Royale (Default)",
-        "Windows XP Luna",
-        "Energy Blue (Royale)",
-        "Aero Glass Crystal"
-    };
+    public IReadOnlyList<string> AvailableThemes { get; } =
+        [AppSettings.AeroRoyale, AppSettings.ClassicBlue, AppSettings.Midnight, AppSettings.TeaGarden];
 
     // ---------------------------------------------------------------- Profile
 
@@ -173,7 +165,7 @@ public partial class SettingsViewModel : ObservableObject
                 string.IsNullOrWhiteSpace(EditBio) ? null : EditBio.Trim()));
 
             ApplyProfile(updated);
-            ProfileMessage = "Profile saved ✓";
+            ProfileMessage = "Profile saved.";
         }
         catch (Exception e) when (e is HttpRequestException or InvalidOperationException or TaskCanceledException)
         {
@@ -212,7 +204,7 @@ public partial class SettingsViewModel : ObservableObject
             {
                 var updated = await _chatConnection.UploadAvatarAsync(path);
                 Profile = updated;
-                ProfileMessage = "Photo updated ✓";
+                ProfileMessage = "Photo updated.";
             }
             catch (Exception e) when (e is HttpRequestException or InvalidOperationException or TaskCanceledException)
             {
@@ -259,9 +251,6 @@ public partial class SettingsViewModel : ObservableObject
         OnPropertyChanged(nameof(CurrentUser));
         _showToast?.Invoke("Preferences saved.");
     }
-
-    /// <summary>Shows a short message in the main window (used by the Settings view's code-behind).</summary>
-    public void ShowToast(string message) => _showToast?.Invoke(message);
 
     [RelayCommand]
     private void ResetDefaults()

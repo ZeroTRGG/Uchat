@@ -53,7 +53,7 @@ public class ApiAuthService : IAuthService
     {
         try
         {
-            var response = await _httpClient.PostAsJsonAsync(
+            using var response = await _httpClient.PostAsJsonAsync(
                 BuildUrl("auth/register"),
                 new { name = displayName.Trim(), mail = email.Trim(), password },
                 cancellationToken);
@@ -63,10 +63,11 @@ public class ApiAuthService : IAuthService
                 return new AuthOperationResult(true);
             }
 
+            if (ServiceFailure(response.StatusCode) is { } failure) return failure;
             var serverMessage = await TryReadMessageAsync(response, cancellationToken);
             var message = string.IsNullOrWhiteSpace(serverMessage) ||
                           serverMessage.Equals("Registration failed.", StringComparison.OrdinalIgnoreCase)
-                ? "Registration rejected by server. This email or display name may already be in use."
+                ? "Registration rejected by server. This email or username may already be in use."
                 : serverMessage;
 
             return new AuthOperationResult(false, message, AuthFailureReason.RegistrationRejected);
@@ -101,7 +102,7 @@ public class ApiAuthService : IAuthService
         try
         {
             var trimmedEmail = email.Trim();
-            var response = await _httpClient.PostAsJsonAsync(
+            using var response = await _httpClient.PostAsJsonAsync(
                 BuildUrl("auth/login"),
                 new { mail = trimmedEmail, password },
                 cancellationToken);
@@ -116,6 +117,7 @@ public class ApiAuthService : IAuthService
 
             if (!response.IsSuccessStatusCode)
             {
+                if (ServiceFailure(response.StatusCode) is { } failure) return failure;
                 var serverMessage = await TryReadMessageAsync(response, cancellationToken);
                 return new AuthOperationResult(
                     false,
@@ -124,7 +126,11 @@ public class ApiAuthService : IAuthService
             }
 
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
-            if (!json.RootElement.TryGetProperty("success", out var tokenElement))
+            if (json.RootElement.ValueKind != JsonValueKind.Object ||
+                !json.RootElement.TryGetProperty("success", out var tokenElement) ||
+                tokenElement.ValueKind != JsonValueKind.String ||
+                tokenElement.GetString() is not { Length: > 0 } token ||
+                token.Any(char.IsWhiteSpace) || token.Any(char.IsControl))
             {
                 return new AuthOperationResult(
                     false,
@@ -132,10 +138,8 @@ public class ApiAuthService : IAuthService
                     AuthFailureReason.UnexpectedResponse);
             }
 
-            _accessToken = tokenElement.GetString();
-            _httpClient.DefaultRequestHeaders.Authorization = string.IsNullOrEmpty(_accessToken)
-                ? null
-                : new AuthenticationHeaderValue("Bearer", _accessToken);
+            _accessToken = token;
+            _httpClient.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
             CurrentUser = new UserProfile
             {
@@ -176,6 +180,16 @@ public class ApiAuthService : IAuthService
         return Task.CompletedTask;
     }
 
+    private static AuthOperationResult? ServiceFailure(HttpStatusCode status) => status switch
+    {
+        HttpStatusCode.TooManyRequests => new(false, "Too many attempts. Please wait and try again.", AuthFailureReason.UnexpectedResponse),
+        HttpStatusCode.RequestTimeout or HttpStatusCode.GatewayTimeout =>
+            new(false, "The server timed out. Please try again.", AuthFailureReason.Timeout),
+        >= HttpStatusCode.InternalServerError =>
+            new(false, "The server is temporarily unavailable. Try again later.", AuthFailureReason.UnexpectedResponse),
+        _ => null
+    };
+
     private static async Task<string?> TryReadMessageAsync(HttpResponseMessage response, CancellationToken ct)
     {
         try
@@ -187,7 +201,9 @@ public class ApiAuthService : IAuthService
             }
 
             using var doc = JsonDocument.Parse(raw);
-            if (doc.RootElement.TryGetProperty("message", out var msg))
+            if (doc.RootElement.ValueKind == JsonValueKind.Object &&
+                doc.RootElement.TryGetProperty("message", out var msg) &&
+                msg.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(msg.GetString()))
             {
                 return msg.GetString();
             }

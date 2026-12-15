@@ -1,0 +1,103 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="TextPrimaryBrush" Color="#000000" />
+  <SolidColorBrush x:Key="TextSecondaryBrush" Color="#777777" />
+  <SolidColorBrush x:Key="OnlineBrush" Color="#8FA9BD" />
+  <SolidColorBrush x:Key="GlassBorderBrush" Color="#D9E0E7" />
+  <SolidColorBrush x:Key="SelectedChatBrush" Color="#EDF0F5" />
+  <SolidColorBrush x:Key="IncomingBubbleBorderBrush" Color="#D5DFE8" />
+  <SolidColorBrush x:Key="OutgoingBubbleBorderBrush" Color="#C3D2E0" />
+  <LinearGradientBrush x:Key="WindowButtonBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Color="#638DB7" Offset="0" />
+    <GradientStop Color="#385F88" Offset="1" />
+  </LinearGradientBrush>
+  <SolidColorBrush x:Key="WindowButtonBorderBrush" Color="#7793AE" />
+  <SolidColorBrush x:Key="TitleBarBrush" Color="#4E729A" />
+  <SolidColorBrush x:Key="NavBrush" Color="#FFFFFF" />
+  <LinearGradientBrush x:Key="GreenJellyBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Color="#528FD0" Offset="0" />
+    <GradientStop Color="#245FA6" Offset="1" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="BlueJellyBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Color="#528FD0" Offset="0" />
+    <GradientStop Color="#245FA6" Offset="1" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="RedJellyBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Color="#D26361" Offset="0" />
+    <GradientStop Color="#9C3239" Offset="1" />
+  </LinearGradientBrush>
+  <SolidColorBrush x:Key="UnreadBadgeBrush" Color="#597DA3" />
+  <SolidColorBrush x:Key="IncomingBubbleBrush" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="OutgoingBubbleBrush" Color="#F5F6F7" />
+  <SolidColorBrush x:Key="ChatListBrush" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="ChatHeaderBrush" Color="#E9EDF1" />
+  <SolidColorBrush x:Key="InputBarBrush" Color="#F7F7F7" />
+  <SolidColorBrush x:Key="WindowSurface" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="PanelSurface" Color="#F7F7F7" />
+  <SolidColorBrush x:Key="CardSurface" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="FloatingSurface" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="CardBorder" Color="#DAE1E8" />
+  <SolidColorBrush x:Key="ButtonSurface" Color="#EDF2F7" />
+  <SolidColorBrush x:Key="ButtonBorder" Color="#45688E" />
+  <SolidColorBrush x:Key="NavText" Color="#2B587A" />
+  <SolidColorBrush x:Key="NavHover" Color="#E1E7ED" />
+  <SolidColorBrush x:Key="MessageMeta" Color="#777777" />
+  <SolidColorBrush x:Key="ListHover" Color="#F5F7FA" />
+  <SolidColorBrush x:Key="InputSurface" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="LoginSurface" Color="#58799A" />
+  <SolidColorBrush x:Key="LoginAccent" Color="#476889" />
+  <x:Double x:Key="GlossOpacity">0</x:Double>
+  <CornerRadius x:Key="Radius10">0</CornerRadius>
+  <CornerRadius x:Key="Radius12">0</CornerRadius>
+  <CornerRadius x:Key="Radius14">0</CornerRadius>
+  <CornerRadius x:Key="Radius15">0</CornerRadius>
+  <CornerRadius x:Key="Radius16">0</CornerRadius>
+  <CornerRadius x:Key="Radius18">0</CornerRadius>
+  <CornerRadius x:Key="Radius19">0</CornerRadius>
+  <CornerRadius x:Key="Radius20">0</CornerRadius>
+  <CornerRadius x:Key="Radius21">0</CornerRadius>
+  <CornerRadius x:Key="Radius22">0</CornerRadius>
+  <CornerRadius x:Key="Radius23">0</CornerRadius>
+  <CornerRadius x:Key="Radius24">0</CornerRadius>
+  <CornerRadius x:Key="Radius27">0</CornerRadius>
+  <CornerRadius x:Key="Radius28">0</CornerRadius>
+  <CornerRadius x:Key="Radius3_5">0</CornerRadius>
+  <CornerRadius x:Key="Radius4">0</CornerRadius>
+  <CornerRadius x:Key="Radius5_5">0</CornerRadius>
+  <CornerRadius x:Key="Radius6">0</CornerRadius>
+  <CornerRadius x:Key="Radius8">0</CornerRadius>
+  <CornerRadius x:Key="Radius9">0</CornerRadius>
+  <BoxShadows x:Key="CallAvatarGlow">none</BoxShadows>
+  <BoxShadows x:Key="PresenceGlow">none</BoxShadows>
+  <BoxShadows x:Key="HeaderPresenceGlow">none</BoxShadows>
+  <BoxShadows x:Key="LoginAccentGlow">none</BoxShadows>
+  <BoxShadows x:Key="DateShadow">none</BoxShadows>
+  <BoxShadows x:Key="HistoryAvatarShadow">none</BoxShadows>
+  <BoxShadows x:Key="BrandShadow">none</BoxShadows>
+  <BoxShadows x:Key="UnreadShadow">none</BoxShadows>
+  <BoxShadows x:Key="PopupShadow">none</BoxShadows>
+  <BoxShadows x:Key="CallBannerShadow">none</BoxShadows>
+  <BoxShadows x:Key="EmptyStateShadow">none</BoxShadows>
+  <BoxShadows x:Key="DialogShadow">none</BoxShadows>
+  <BoxShadows x:Key="PanelShadow">none</BoxShadows>
+  <BoxShadows x:Key="WindowShadow">none</BoxShadows>
+  <BoxShadows x:Key="LoginCardShadow">none</BoxShadows>
+  <BoxShadows x:Key="ButtonShadow">0 1 1 0 #40213550</BoxShadows>
+  <BoxShadows x:Key="AvatarShadow">none</BoxShadows>
+  <BoxShadows x:Key="ProfileActionShadow">none</BoxShadows>
+  <BoxShadows x:Key="HeaderAvatarShadow">none</BoxShadows>
+  <BoxShadows x:Key="CallIconShadow">none</BoxShadows>
+  <BoxShadows x:Key="MessageShadow">none</BoxShadows>
+  <BoxShadows x:Key="PanelIconShadow">none</BoxShadows>
+  <BoxShadows x:Key="LoginLogoShadow">none</BoxShadows>
+  <BoxShadows x:Key="ToastShadow">none</BoxShadows>
+  <SolidColorBrush x:Key="HighlightSurface" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="SectionAccent" Color="#426488" />
+  <SolidColorBrush x:Key="ActionLink" Color="#2B587A" />
+  <SolidColorBrush x:Key="CommandAccent" Color="#2B587A" />
+  <SolidColorBrush x:Key="SelectedHover" Color="#E1E7ED" />
+  <SolidColorBrush x:Key="SearchSurface" Color="#FFFFFF" />
+  <SolidColorBrush x:Key="ReadMark" Color="#829AB1" />
+  <SolidColorBrush x:Key="DividerBrush" Color="#DAE1E8" />
+  <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#829AB1" />
+</ResourceDictionary>
