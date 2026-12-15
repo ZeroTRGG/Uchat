@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace AeroChat.Models;
 
@@ -62,6 +63,35 @@ public partial class Message : ObservableObject
     /// <summary>The author's name is shown on the first incoming message of a group in group chats.</summary>
     [ObservableProperty]
     private bool _showSenderName;
+
+    [ObservableProperty]
+    private string _draft = string.Empty;
+
+    [ObservableProperty]
+    private bool _isEditing;
+
+    [ObservableProperty]
+    private bool _isConfirmingDelete;
+
+    [ObservableProperty]
+    private bool _isSaving;
+
+    [RelayCommand]
+    private void BeginEdit()
+    {
+        Draft = Body;
+        IsEditing = true;
+    }
+
+    [RelayCommand]
+    private void BeginDelete() => IsConfirmingDelete = true;
+
+    [RelayCommand]
+    public void CancelAction()
+    {
+        IsEditing = IsConfirmingDelete = false;
+        Draft = string.Empty;
+    }
 
     /// <summary>Outgoing, read messages get the double check mark.</summary>
     public bool ShowReadReceipt => IsOutgoing && IsRead;
