@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
 
-namespace server.Migrations
+namespace AeroChat.Migrations
 {
     /// <inheritdoc />
     public partial class AddRefreshTokens : Migration

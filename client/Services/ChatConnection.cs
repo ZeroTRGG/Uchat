@@ -13,6 +13,7 @@ public sealed class ChatConnection : IAsyncDisposable
     private long _lastVersion;
     private long? _syncFrom;
 
+    public event Action<UserDto>? ProfileChanged;
     public event Action<MessageDto>? MessageChanged;
     public event Action<ChatDto>? ChatCreated;
     public event Action<ChatDto>? ChatUpdated;
@@ -32,6 +33,7 @@ public sealed class ChatConnection : IAsyncDisposable
             options.AccessTokenProvider = () => authService.GetAccessTokenAsync();
         }).WithAutomaticReconnect(new RetryForever()).Build();
 
+        _hub.On<UserDto>("ProfileChanged", profile => ProfileChanged?.Invoke(profile));
         _hub.On<MessageDto>("MessageChanged", Apply);
         _hub.On<ChatDto>("ChatCreated", chat => ChatCreated?.Invoke(chat));
         _hub.On<ChatDto>("ChatUpdated", chat => ChatUpdated?.Invoke(chat));
@@ -80,6 +82,32 @@ public sealed class ChatConnection : IAsyncDisposable
 
     public async Task<UserDto> UploadAvatarAsync(string filePath)
     {
+        using var response = await PutAvatarAsync("users/me/avatar", filePath);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<UserDto>()
+            ?? throw new InvalidOperationException("The server did not return the profile.");
+    }
+
+    public async Task RenameGroupAsync(int chatId, string title)
+    {
+        using var response = await _http.PutAsJsonAsync($"chats/{chatId}/title", new { title });
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task UploadGroupAvatarAsync(int chatId, string filePath)
+    {
+        using var response = await PutAvatarAsync($"chats/{chatId}/avatar", filePath);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task DeleteGroupAvatarAsync(int chatId)
+    {
+        using var response = await _http.DeleteAsync($"chats/{chatId}/avatar");
+        response.EnsureSuccessStatusCode();
+    }
+
+    private async Task<HttpResponseMessage> PutAvatarAsync(string url, string filePath)
+    {
         await using var stream = File.OpenRead(filePath);
         using var content = new MultipartFormDataContent();
         var file = new StreamContent(stream);
@@ -92,10 +120,7 @@ public sealed class ChatConnection : IAsyncDisposable
             });
         content.Add(file, "file", Path.GetFileName(filePath));
 
-        using var response = await _http.PutAsync("users/me/avatar", content);
-        response.EnsureSuccessStatusCode();
-        return await response.Content.ReadFromJsonAsync<UserDto>()
-            ?? throw new InvalidOperationException("The server did not return the profile.");
+        return await _http.PutAsync(url, content);
     }
 
     public async Task DeleteAvatarAsync()
@@ -146,8 +171,21 @@ public sealed class ChatConnection : IAsyncDisposable
     {
         if (!response.IsSuccessStatusCode)
         {
-            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
-            throw new InvalidOperationException(error?.Message ?? "The request failed.");
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                throw new InvalidOperationException("Your session expired. Please sign in again.");
+            if ((int)response.StatusCode >= 500)
+                throw new InvalidOperationException("The server is unavailable. Please try again later.");
+            try
+            {
+                var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+                if (!string.IsNullOrWhiteSpace(error?.Message))
+                    throw new InvalidOperationException(error.Message);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                // Some HTTP errors have no JSON body.
+            }
+            throw new InvalidOperationException($"The request failed (HTTP {(int)response.StatusCode}).");
         }
     }
 
