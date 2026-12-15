@@ -6,7 +6,10 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Sockets;
 using AeroChat.Shared;
+using server.Avatars;
 using server.Chats;
+using server.path;
+
 
 /* This is the important CAMEL, he is important and that's it
  _______\\__
@@ -32,7 +35,9 @@ int port = ArgsParse();
 CheckDaemon();
 
 var builder = WebApplication.CreateBuilder(args.Where(a => a != "--daemon").ToArray());
+ServerPaths.Initialize();
 builder.Logging.ClearProviders();
+
 
 builder.WebHost.ConfigureKestrel(options => options.ListenAnyIP(port));
 
@@ -93,6 +98,7 @@ builder.Services.AddSwaggerGen(options => //ХУЙНЯ С JWT METANIT.COM
 builder.Services.AddDbContext<ApplicationDbContext>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<ChatService>();
+builder.Services.AddScoped<AvatarService>();
 builder.Services.AddSignalR();
 
 
@@ -143,6 +149,7 @@ app.MapPost("/auth/Login",async(logininfo request, AuthService authService, Canc
 });
 
 app.MapChatEndpoints();
+app.MapAvatarEndpoints();
 
 try
 {
