@@ -21,8 +21,12 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
 
+            var serverAddress = new UriBuilder(Uri.UriSchemeHttps, Program.ServerHost, Program.ServerPort).Uri;
+
             var authService = new ApiAuthService(Program.ServerHost, Program.ServerPort);
-            var chatConnection = new ChatConnection($"http://{Program.ServerHost}:{Program.ServerPort}/");
+
+            var chatConnection = new ChatConnection(serverAddress, authService);
+
             var viewModel = new MainViewModel(authService, chatConnection);
 
             desktop.Exit += (_, _) => chatConnection.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));

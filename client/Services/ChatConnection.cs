@@ -10,7 +10,6 @@ public sealed class ChatConnection : IAsyncDisposable
 
     private readonly HttpClient _http;
     private readonly HubConnection _hub;
-    private string? _token;
     private long _lastVersion;
     private long? _syncFrom;
 
@@ -22,15 +21,17 @@ public sealed class ChatConnection : IAsyncDisposable
     public event Action<bool>? OnlineChanged;
     public event Func<Task>? ChatsRefreshRequested;
 
-    public ChatConnection(string serverAddress)
+    public ChatConnection(Uri serverAddress, IAuthService authService)
     {
-        var address = new Uri(serverAddress);
-        _http = new HttpClient { BaseAddress = address };
-        _hub = new HubConnectionBuilder()
-            .WithUrl(new Uri(address, "hubs/chat"), options =>
-                options.AccessTokenProvider = () => Task.FromResult(_token))
-            .WithAutomaticReconnect(new RetryForever())
-            .Build();
+        _http = new HttpClient(new ChatAuthHandler(authService, serverAddress))
+        {
+            BaseAddress = serverAddress
+        };
+
+        _hub = new HubConnectionBuilder().WithUrl(new Uri(serverAddress, "hubs/chat"), options =>
+        {
+            options.AccessTokenProvider = () => authService.GetAccessTokenAsync();
+        }).WithAutomaticReconnect(new RetryForever()).Build();
 
         _hub.On<UserDto>("ProfileChanged", profile => ProfileChanged?.Invoke(profile));
         _hub.On<MessageDto>("MessageChanged", Apply);
@@ -54,16 +55,15 @@ public sealed class ChatConnection : IAsyncDisposable
         };
     }
 
-    public async Task<UserDto> ConnectAsync(string token)
+    public async Task<UserDto> ConnectAsync()
     {
-        _token = token;
-        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         Interlocked.Exchange(ref _lastVersion, 0);
+
         _syncFrom = null;
 
         await _hub.StartAsync();
-        return await _http.GetFromJsonAsync<UserDto>("users/me")
-            ?? throw new InvalidOperationException("The server did not return the user.");
+
+        return await GetMeAsync();
     }
 
     // ---- Profile (see docs/PROFILE_BACKEND.md for the server side) ----
@@ -136,11 +136,9 @@ public sealed class ChatConnection : IAsyncDisposable
         return response.IsSuccessStatusCode ? await response.Content.ReadAsByteArrayAsync() : null;
     }
 
-    public async Task DisconnectAsync()
+    public Task DisconnectAsync()
     {
-        _token = null;
-        _http.DefaultRequestHeaders.Authorization = null;
-        await _hub.StopAsync();
+        return _hub.StopAsync();
     }
 
     public async Task<List<ChatDto>> GetChatsAsync() =>
