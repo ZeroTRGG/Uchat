@@ -6,42 +6,65 @@
              x:DataType="vm:SettingsViewModel">
 
   <UserControl.Resources>
-    <converters:HexToBrushConverter x:Key="HexToBrush" />
     <converters:PathToBitmapConverter x:Key="PathToBitmap" />
   </UserControl.Resources>
 
+  <UserControl.Styles>
+    <Style Selector="Border.profileAvatar">
+      <Setter Property="BorderBrush" Value="#99FFFFFF" />
+      <Setter Property="CornerRadius" Value="48" />
+      <Setter Property="BorderThickness" Value="2" />
+      <Setter Property="BoxShadow" Value="0 4 12 0 #40003A66" />
+    </Style>
+    <Style Selector="Window.classic Border.profileAvatar.placeholder">
+      <Setter Property="CornerRadius" Value="0" />
+      <Setter Property="BorderThickness" Value="0" />
+      <Setter Property="BoxShadow" Value="none" />
+    </Style>
+    <Style Selector="Window.classic Border.profileAvatar.placeholder Border.avatarGloss">
+      <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Window.midnight Border.profileAvatar.placeholder">
+      <Setter Property="BorderBrush" Value="Black" />
+      <Setter Property="BorderThickness" Value="1" />
+    </Style>
+    <Style Selector="Window.classic:not(.midnight) Border.profileAvatar.placeholder">
+      <Setter Property="Background" Value="#DCE3E9" />
+    </Style>
+    <Style Selector="Window.classic:not(.midnight) Border.profileAvatar.placeholder TextBlock.avatarInitials">
+      <Setter Property="Foreground" Value="#6C8298" />
+    </Style>
+  </UserControl.Styles>
+
   <Grid>
     <!-- Background wallpaper -->
-    <Image Source="avares://AeroChat/Assets/bliss.jpg"
+    <Image Opacity="{DynamicResource GlossOpacity}" Classes="aeroWallpaper"
            Stretch="UniformToFill" />
-    <Border Background="#40F0F8FF" />
+    <Border Background="{DynamicResource WallpaperTint}" />
 
     <!-- Centered Settings Panel -->
-    <ScrollViewer VerticalScrollBarVisibility="Auto"
-                  HorizontalScrollBarVisibility="Disabled"
-                  Padding="24,18">
+    <ScrollViewer Classes="settingsScroll" VerticalScrollBarVisibility="Auto"
+                  HorizontalScrollBarVisibility="Disabled">
 
-      <Border MaxWidth="640"
-              Margin="0,10,0,20"
-              Padding="32,28"
-              CornerRadius="18"
-              Background="#F2FFFFFF"
-              BorderBrush="#E6FFFFFF"
-              BorderThickness="1.5"
-              BoxShadow="0 16 48 0 #4D002F55"
+      <Border Classes="settingsCard" MaxWidth="660"
+              Margin="0,8,0,18"
+              CornerRadius="{DynamicResource Radius18}"
+              Background="{DynamicResource CardSurface}"
+              BorderBrush="{DynamicResource CardBorder}"
+              BoxShadow="{DynamicResource PanelShadow}"
               HorizontalAlignment="Stretch">
 
         <StackPanel Spacing="22">
 
           <!-- Header -->
           <Grid ColumnDefinitions="Auto,*,Auto">
-            <Border Width="46"
+            <Border Classes="settingsIcon" Width="46"
                     Height="46"
-                    CornerRadius="23"
-                    Background="{StaticResource BlueJellyBrush}"
-                    BorderBrush="#E6FFFFFF"
+                    CornerRadius="{DynamicResource Radius23}"
+                    Background="{DynamicResource BlueJellyBrush}"
+                    BorderBrush="{DynamicResource CardBorder}"
                     BorderThickness="1"
-                    BoxShadow="0 3 10 0 #40002F55">
+                    BoxShadow="{DynamicResource PanelIconShadow}">
               <PathIcon Data="{StaticResource IconSettings}"
                         Width="22"
                         Height="22"
@@ -54,14 +77,13 @@
                         Margin="14,0,12,0"
                         VerticalAlignment="Center"
                         Spacing="2">
-              <TextBlock Text="AeroChat Settings"
-                         FontSize="20"
+              <TextBlock Classes="settingsTitle" Text="AeroChat Settings"
                          FontWeight="Bold"
-                         Foreground="{StaticResource TextPrimaryBrush}"
+                         Foreground="{DynamicResource TextPrimaryBrush}"
                          TextTrimming="CharacterEllipsis" />
               <TextBlock Text="Preferences, audio volume, notifications &amp; account"
                          FontSize="12"
-                         Foreground="{StaticResource TextSecondaryBrush}"
+                         Foreground="{DynamicResource TextSecondaryBrush}"
                          TextWrapping="Wrap" />
             </StackPanel>
 
@@ -73,23 +95,22 @@
               <TextBlock Text="Back to Chats"
                          FontSize="11"
                          FontWeight="SemiBold"
-                         Foreground="White" />
+                         Foreground="{DynamicResource ButtonTextBrush}" />
             </Button>
           </Grid>
 
           <!-- Divider -->
-          <Border Height="1" Background="#26000000" />
+          <Border Height="1" Background="{DynamicResource DividerBrush}" />
 
           <!-- Section 1: Profile (Telegram style) -->
           <StackPanel Spacing="10">
-            <TextBlock Text="PROFILE"
+            <TextBlock Text="USER ACCOUNT"
                        Classes="sectionTitle"
                        FontWeight="Bold"
-                       Foreground="#0E71CE" />
+                       Foreground="{DynamicResource SectionAccent}" />
 
-            <Border CornerRadius="12"
-                    Background="#F0F8FF"
-                    BorderBrush="{StaticResource GlassBorderBrush}"
+            <Border Classes="settingsSection" CornerRadius="{DynamicResource Radius12}"
+                    BorderBrush="{DynamicResource GlassBorderBrush}"
                     BorderThickness="1"
                     Padding="20,18">
               <StackPanel Spacing="16">
@@ -98,18 +119,15 @@
                 <StackPanel Spacing="8" HorizontalAlignment="Center">
                   <Border Width="96"
                           Height="96"
-                          CornerRadius="48"
                           ClipToBounds="True"
                           HorizontalAlignment="Center"
-                          Background="{Binding AvatarColor, Converter={StaticResource HexToBrush}}"
-                          BorderBrush="#99FFFFFF"
-                          BorderThickness="2"
-                          BoxShadow="0 4 12 0 #40003A66">
+                          Classes="avatar profileAvatar"
+                          Classes.placeholder="{Binding AvatarPath, Converter={x:Static ObjectConverters.IsNull}}">
                     <Grid>
                       <Image Source="{Binding AvatarPath, Converter={StaticResource PathToBitmap}}"
                              IsVisible="{Binding AvatarPath, Converter={x:Static ObjectConverters.IsNotNull}}"
                              Stretch="UniformToFill" />
-                      <Border CornerRadius="48" IsHitTestVisible="False">
+                      <Border Classes="avatarGloss" CornerRadius="48" IsHitTestVisible="False">
                         <Border.Background>
                           <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
                             <GradientStop Color="#66FFFFFF" Offset="0" />
@@ -121,7 +139,7 @@
                                  IsVisible="{Binding AvatarPath, Converter={x:Static ObjectConverters.IsNull}}"
                                  FontSize="34"
                                  FontWeight="Bold"
-                                 Foreground="White"
+                                 Classes="avatarInitials"
                                  HorizontalAlignment="Center"
                                  VerticalAlignment="Center" />
                     </Grid>
@@ -145,7 +163,7 @@
                       <TextBlock Text="Remove"
                                  FontSize="12"
                                  FontWeight="SemiBold"
-                                 Foreground="{StaticResource TextSecondaryBrush}" />
+                                 Foreground="{DynamicResource TextSecondaryBrush}" />
                     </Button>
                   </StackPanel>
 
@@ -153,16 +171,16 @@
                              FontSize="20"
                              FontWeight="Bold"
                              HorizontalAlignment="Center"
-                             Foreground="{StaticResource TextPrimaryBrush}" />
+                             Foreground="{DynamicResource TextPrimaryBrush}" />
                   <TextBlock Text="{Binding ProfileHandle}"
                              FontSize="13"
                              FontWeight="SemiBold"
                              HorizontalAlignment="Center"
-                             Foreground="#0E71CE" />
+                             Foreground="{DynamicResource SectionAccent}" />
                   <TextBlock Text="{Binding CurrentUser.Email}"
                              FontSize="11"
                              HorizontalAlignment="Center"
-                             Foreground="{StaticResource TextSecondaryBrush}" />
+                             Foreground="{DynamicResource TextSecondaryBrush}" />
                 </StackPanel>
 
                 <Border Height="1" Background="#26000000" />
@@ -171,7 +189,7 @@
                 <StackPanel Spacing="4">
                   <TextBlock Text="Name"
                              FontSize="11"
-                             Foreground="{StaticResource TextSecondaryBrush}" />
+                             Foreground="{DynamicResource TextSecondaryBrush}" />
                   <TextBox Text="{Binding EditDisplayName, Mode=TwoWay}"
                            Watermark="Your name"
                            MaxLength="64"
@@ -182,7 +200,7 @@
                 <StackPanel Spacing="4">
                   <TextBlock Text="Username"
                              FontSize="11"
-                             Foreground="{StaticResource TextSecondaryBrush}" />
+                             Foreground="{DynamicResource TextSecondaryBrush}" />
                   <TextBox Text="{Binding EditUsername, Mode=TwoWay}"
                            Watermark="username"
                            MaxLength="32"
@@ -192,33 +210,14 @@
                       <TextBlock Text="@"
                                  Margin="10,0,0,0"
                                  FontWeight="Bold"
-                                 Foreground="#0E71CE"
+                                 Foreground="{DynamicResource SectionAccent}"
                                  VerticalAlignment="Center" />
                     </TextBox.InnerLeftContent>
                   </TextBox>
                   <TextBlock Text="People can find you and add you to chats by @username."
                              FontSize="11"
-                             Foreground="{StaticResource TextSecondaryBrush}"
+                             Foreground="{DynamicResource TextSecondaryBrush}"
                              TextWrapping="Wrap" />
-                </StackPanel>
-
-                <StackPanel Spacing="4">
-                  <Grid ColumnDefinitions="*,Auto">
-                    <TextBlock Text="Bio"
-                               FontSize="11"
-                               Foreground="{StaticResource TextSecondaryBrush}" />
-                    <TextBlock Grid.Column="1"
-                               Text="{Binding BioCounter}"
-                               FontSize="11"
-                               Foreground="{StaticResource TextSecondaryBrush}" />
-                  </Grid>
-                  <TextBox Text="{Binding EditBio, Mode=TwoWay}"
-                           Watermark="A few words about you"
-                           MaxLength="140"
-                           AcceptsReturn="True"
-                           TextWrapping="Wrap"
-                           CornerRadius="8"
-                           Height="70" />
                 </StackPanel>
 
                 <!-- Status + actions -->
@@ -248,7 +247,7 @@
                              Margin="12,0"
                              FontSize="12"
                              FontWeight="SemiBold"
-                             Foreground="#0E71CE"
+                             Foreground="{DynamicResource SectionAccent}"
                              TextWrapping="Wrap"
                              VerticalAlignment="Center" />
 
@@ -273,12 +272,10 @@
             <TextBlock Text="SOUND &amp; AUDIO"
                        Classes="sectionTitle"
                        FontWeight="Bold"
-                       Foreground="#0E71CE" />
+                       Foreground="{DynamicResource SectionAccent}" />
 
-            <Border CornerRadius="12"
-                    Background="#F0F8FF"
-                    BorderBrush="{StaticResource GlassBorderBrush}"
-                    BorderThickness="1"
+            <Border Classes="settingsSection" CornerRadius="{DynamicResource Radius12}"
+                    BorderBrush="{DynamicResource GlassBorderBrush}"
                     Padding="16,14">
               <StackPanel Spacing="14">
                 <!-- Volume row -->
@@ -287,11 +284,11 @@
                     <PathIcon Data="{StaticResource IconVolume}"
                               Width="16"
                               Height="16"
-                              Foreground="{StaticResource TextPrimaryBrush}" />
+                              Foreground="{DynamicResource TextPrimaryBrush}" />
                     <TextBlock Text="Sound Volume"
                                FontSize="13"
                                FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
                                VerticalAlignment="Center" />
                   </StackPanel>
 
@@ -307,7 +304,7 @@
                              Text="{Binding VolumeLabel}"
                              FontSize="13"
                              FontWeight="Bold"
-                             Foreground="{StaticResource TextPrimaryBrush}"
+                             Foreground="{DynamicResource TextPrimaryBrush}"
                              Width="42"
                              TextAlignment="Right"
                              VerticalAlignment="Center" />
@@ -316,7 +313,7 @@
                 <CheckBox IsChecked="{Binding Settings.PlaySoundOnMessage, Mode=TwoWay}">
                   <TextBlock Text="Play notification sound on new incoming messages"
                              FontSize="13"
-                             Foreground="{StaticResource TextPrimaryBrush}"
+                             Foreground="{DynamicResource TextPrimaryBrush}"
                              TextWrapping="Wrap" />
                 </CheckBox>
               </StackPanel>
@@ -328,107 +325,50 @@
             <TextBlock Text="NOTIFICATIONS &amp; PRESENCE"
                        Classes="sectionTitle"
                        FontWeight="Bold"
-                       Foreground="#0E71CE" />
+                       Foreground="{DynamicResource SectionAccent}" />
 
-            <Border CornerRadius="12"
-                    Background="#F0F8FF"
-                    BorderBrush="{StaticResource GlassBorderBrush}"
-                    BorderThickness="1"
+            <Border Classes="settingsSection" CornerRadius="{DynamicResource Radius12}"
+                    BorderBrush="{DynamicResource GlassBorderBrush}"
                     Padding="16,14">
               <StackPanel Spacing="12">
                 <CheckBox IsChecked="{Binding Settings.ShowDesktopNotifications, Mode=TwoWay}">
                   <TextBlock Text="Show toast notifications when AeroChat is in background"
                              FontSize="13"
-                             Foreground="{StaticResource TextPrimaryBrush}"
+                             Foreground="{DynamicResource TextPrimaryBrush}"
                              TextWrapping="Wrap" />
                 </CheckBox>
 
                 <CheckBox IsChecked="{Binding Settings.ShowOnlineStatus, Mode=TwoWay}">
                   <TextBlock Text="Display online presence dot to contacts"
                              FontSize="13"
-                             Foreground="{StaticResource TextPrimaryBrush}"
+                             Foreground="{DynamicResource TextPrimaryBrush}"
                              TextWrapping="Wrap" />
                 </CheckBox>
               </StackPanel>
             </Border>
           </StackPanel>
 
-          <!-- Chat background -->
-          <StackPanel Spacing="12">
-            <TextBlock Text="CHAT BACKGROUND"
-                       Classes="sectionTitle"
-                       FontWeight="Bold"
-                       Foreground="#0E71CE" />
-            <Border CornerRadius="12"
-                    Background="#F0F8FF"
-                    BorderBrush="{StaticResource GlassBorderBrush}"
-                    BorderThickness="1"
-                    Padding="16">
-              <StackPanel Spacing="12">
-                <!-- Colour swatches get their gradients from ChatBackground in code-behind -->
-                <WrapPanel x:Name="BackgroundSwatches">
-                  <WrapPanel.Styles>
-                    <Style Selector="Border.bgSwatch">
-                      <Setter Property="Width" Value="52" />
-                      <Setter Property="Height" Value="52" />
-                      <Setter Property="Margin" Value="0,0,10,10" />
-                      <Setter Property="CornerRadius" Value="26" />
-                      <Setter Property="Cursor" Value="Hand" />
-                      <Setter Property="BorderBrush" Value="#99FFFFFF" />
-                      <Setter Property="BorderThickness" Value="2" />
-                    </Style>
-                    <Style Selector="Border.bgSwatch.selected">
-                      <Setter Property="BorderBrush" Value="#0E71CE" />
-                      <Setter Property="BorderThickness" Value="3" />
-                    </Style>
-                  </WrapPanel.Styles>
-                  <Border Tag="Bliss" Classes="bgSwatch" ClipToBounds="True"
-                          Tapped="OnBackgroundSwatchTapped" ToolTip.Tip="Bliss (default)">
-                    <Image Source="avares://AeroChat/Assets/bliss.jpg" Stretch="UniformToFill" />
-                  </Border>
-                  <Border Tag="Sky" Classes="bgSwatch" Tapped="OnBackgroundSwatchTapped" ToolTip.Tip="Sky" />
-                  <Border Tag="Mint" Classes="bgSwatch" Tapped="OnBackgroundSwatchTapped" ToolTip.Tip="Mint" />
-                  <Border Tag="Sunset" Classes="bgSwatch" Tapped="OnBackgroundSwatchTapped" ToolTip.Tip="Sunset" />
-                  <Border Tag="Lavender" Classes="bgSwatch" Tapped="OnBackgroundSwatchTapped" ToolTip.Tip="Lavender" />
-                  <Border Tag="Night" Classes="bgSwatch" Tapped="OnBackgroundSwatchTapped" ToolTip.Tip="Night" />
-                </WrapPanel>
-                <Button Classes="jelly blue"
-                        Height="30"
-                        Padding="14,0"
-                        HorizontalAlignment="Left"
-                        Click="OnChooseBackgroundImageClick">
-                  <TextBlock Text="Choose your own picture…"
-                             FontSize="12"
-                             FontWeight="SemiBold"
-                             Foreground="White" />
-                </Button>
-              </StackPanel>
-            </Border>
-          </StackPanel>
-
           <!-- Section 4: Frutiger Aero Theme & Glass -->
           <StackPanel Spacing="12">
-            <TextBlock Text="AERO APPEARANCE"
+            <TextBlock Text="APPEARANCE"
                        Classes="sectionTitle"
                        FontWeight="Bold"
-                       Foreground="#0E71CE" />
+                       Foreground="{DynamicResource SectionAccent}" />
 
-            <Border CornerRadius="12"
-                    Background="#F0F8FF"
-                    BorderBrush="{StaticResource GlassBorderBrush}"
-                    BorderThickness="1"
+            <Border Classes="settingsSection" CornerRadius="{DynamicResource Radius12}"
+                    BorderBrush="{DynamicResource GlassBorderBrush}"
                     Padding="16,14">
               <StackPanel Spacing="14">
                 <Grid ColumnDefinitions="*,Auto">
                   <StackPanel VerticalAlignment="Center" Spacing="2" Margin="0,0,12,0">
-                    <TextBlock Text="Color Theme Variant"
+                    <TextBlock Text="Color Theme"
                                FontSize="13"
                                FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
                                TextWrapping="Wrap" />
-                    <TextBlock Text="Select the glass accent style"
+                    <TextBlock Text="Changes apply immediately"
                                FontSize="11"
-                               Foreground="{StaticResource TextSecondaryBrush}"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
                                TextWrapping="Wrap" />
                   </StackPanel>
 
@@ -440,17 +380,17 @@
                             VerticalAlignment="Center" />
                 </Grid>
 
-                <CheckBox IsChecked="{Binding Settings.EnableAeroGlass, Mode=TwoWay}">
+                <CheckBox IsEnabled="{Binding Settings.IsAero}" IsChecked="{Binding Settings.EnableAeroGlass, Mode=TwoWay}">
                   <TextBlock Text="Enable glossy specular reflections &amp; glass borders"
                              FontSize="13"
-                             Foreground="{StaticResource TextPrimaryBrush}"
+                             Foreground="{DynamicResource TextPrimaryBrush}"
                              TextWrapping="Wrap" />
                 </CheckBox>
 
                 <CheckBox IsChecked="{Binding Settings.StartMinimized, Mode=TwoWay}">
                   <TextBlock Text="Start minimized to notification area"
                              FontSize="13"
-                             Foreground="{StaticResource TextPrimaryBrush}"
+                             Foreground="{DynamicResource TextPrimaryBrush}"
                              TextWrapping="Wrap" />
                 </CheckBox>
               </StackPanel>
@@ -466,7 +406,7 @@
               <TextBlock Text="Restore Defaults"
                          FontSize="12"
                          FontWeight="SemiBold"
-                         Foreground="{StaticResource TextSecondaryBrush}" />
+                         Foreground="{DynamicResource TextSecondaryBrush}" />
             </Button>
 
             <Button Grid.Column="2"
@@ -478,12 +418,12 @@
                 <PathIcon Data="{StaticResource IconCheckDouble}"
                           Width="13"
                           Height="13"
-                          Foreground="White"
+                          Foreground="{DynamicResource ButtonTextBrush}"
                           VerticalAlignment="Center" />
                 <TextBlock Text="Save Preferences"
                            FontSize="12"
                            FontWeight="Bold"
-                           Foreground="White"
+                           Foreground="{DynamicResource ButtonTextBrush}"
                            VerticalAlignment="Center" />
               </StackPanel>
             </Button>

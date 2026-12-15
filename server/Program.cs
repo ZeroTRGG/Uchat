@@ -11,6 +11,8 @@ using server.Auth;
 using Microsoft.EntityFrameworkCore;
 using server.Chats;
 using AeroChat.Shared.Auth;
+using server.Avatars;
+using server.path;
 
 
 /* This is the important CAMEL, he is important and that's it
@@ -37,6 +39,8 @@ int port = ArgsParse();
 CheckDaemon();
 
 var builder = WebApplication.CreateBuilder(args.Where(a => a != "--daemon").ToArray());
+
+ServerPaths.Initialize();
 
 builder.WebHost.ConfigureKestrel(options =>
 {
@@ -124,6 +128,7 @@ builder.Services.AddDbContext<ApplicationDbContext>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<RefreshTokenService>();
 builder.Services.AddScoped<ChatService>();
+builder.Services.AddScoped<AvatarService>();
 
 builder.Services.AddSignalR();
 
@@ -234,6 +239,7 @@ app.MapPost("/auth/logout", async (
 });
 
 app.MapChatEndpoints();
+app.MapAvatarEndpoints();
 
 try
 {

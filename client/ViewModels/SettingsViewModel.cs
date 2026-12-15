@@ -12,11 +12,12 @@ using Latchkey;
 namespace AeroChat.ViewModels;
 
 /// <summary>
-/// ViewModel managing the Telegram-style profile (photo, name, @username, bio),
+/// ViewModel managing the Telegram-style profile (photo, name, @username),
 /// Aero preferences, sound levels, and logout.
 /// </summary>
 public partial class SettingsViewModel : ObservableObject
 {
+    private int _avatarRevision;
     private const long MaxAvatarBytes = 5_000_000;
     private static readonly Regex UsernameRule = new("^[A-Za-z0-9_]{3,32}$");
 
@@ -42,6 +43,10 @@ public partial class SettingsViewModel : ObservableObject
         {
             Dispatcher.UIThread.Post(() =>
             {
+                _avatarRevision++;
+
+                Profile = null;
+
                 SyncUserStatus(user);
 
                 OnPropertyChanged(nameof(CurrentUser));
@@ -61,13 +66,8 @@ public partial class SettingsViewModel : ObservableObject
 
     public string VolumeLabel => $"{(int)Math.Round(Settings.SoundVolume)}%";
 
-    public IReadOnlyList<string> AvailableThemes { get; } = new[]
-    {
-        "Aero Royale (Default)",
-        "Windows XP Luna",
-        "Energy Blue (Royale)",
-        "Aero Glass Crystal"
-    };
+    public IReadOnlyList<string> AvailableThemes { get; } =
+        [AppSettings.AeroRoyale, AppSettings.ClassicBlue, AppSettings.Midnight, AppSettings.TeaGarden];
 
     // ---------------------------------------------------------------- Profile
 
@@ -84,10 +84,6 @@ public partial class SettingsViewModel : ObservableObject
     [ObservableProperty]
     private string _editUsername = string.Empty;
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(BioCounter))]
-    private string _editBio = string.Empty;
-
     /// <summary>Path of the avatar image on this computer; null means "show initials".</summary>
     [ObservableProperty]
     private string? _avatarPath;
@@ -99,8 +95,6 @@ public partial class SettingsViewModel : ObservableObject
     private bool _isProfileBusy;
 
     public string AvatarColor => "#4FA8E8";
-
-    public string BioCounter => $"{EditBio.Length}/140";
 
     public string ProfileTitle =>
         !string.IsNullOrWhiteSpace(Profile?.DisplayName) ? Profile!.DisplayName!
@@ -132,22 +126,41 @@ public partial class SettingsViewModel : ObservableObject
     {
         try
         {
+            var revision = _avatarRevision;
             var me = await _chatConnection.GetMeAsync();
-            ApplyProfile(me);
-
-            if (!string.IsNullOrEmpty(me.AvatarUrl))
-            {
-                var bytes = await _chatConnection.DownloadAvatarAsync(me.AvatarUrl);
-                if (bytes is not null)
-                {
-                    AvatarPath = null;
-                    AvatarPath = LocalAvatarStore.SaveBytes(me.Email, bytes);
-                }
-            }
+            if (revision == _avatarRevision) await SyncProfileAsync(me);
         }
-        catch (Exception e) when (e is HttpRequestException or InvalidOperationException or TaskCanceledException or IOException)
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException or TaskCanceledException)
         {
-            // Offline or old server: the screen still works with what we have locally.
+            // Keep the cached profile when offline.
+        }
+    }
+
+    public async Task SyncProfileAsync(UserDto me)
+    {
+        var revision = ++_avatarRevision;
+        if (Profile is null || (EditUsername == Profile.Username && EditDisplayName == (Profile.DisplayName ?? "")))
+            ApplyProfile(me);
+        else
+            Profile = me;
+
+        try
+        {
+            if (me.AvatarUrl is null)
+            {
+                AvatarPath = null;
+                LocalAvatarStore.Remove(me.Email);
+                return;
+            }
+
+            var bytes = await _chatConnection.DownloadAvatarAsync(me.AvatarUrl);
+            if (bytes is null || revision != _avatarRevision) return;
+            AvatarPath = null;
+            AvatarPath = LocalAvatarStore.SaveBytes(me.Email, bytes);
+        }
+        catch (Exception e) when (e is HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
+        {
+            ProfileMessage = "Could not refresh the profile photo.";
         }
     }
 
@@ -156,7 +169,6 @@ public partial class SettingsViewModel : ObservableObject
         Profile = me;
         EditDisplayName = me.DisplayName ?? string.Empty;
         EditUsername = me.Username;
-        EditBio = me.Bio ?? string.Empty;
     }
 
     [RelayCommand]
@@ -175,10 +187,10 @@ public partial class SettingsViewModel : ObservableObject
             var updated = await _chatConnection.UpdateProfileAsync(new UpdateProfileRequest(
                 string.IsNullOrWhiteSpace(EditDisplayName) ? null : EditDisplayName.Trim(),
                 username,
-                string.IsNullOrWhiteSpace(EditBio) ? null : EditBio.Trim()));
+                Profile?.Bio));
 
             ApplyProfile(updated);
-            ProfileMessage = "Profile saved ✓";
+            ProfileMessage = "Profile saved.";
         }
         catch (Exception e) when (e is HttpRequestException or InvalidOperationException or TaskCanceledException)
         {
@@ -208,23 +220,13 @@ public partial class SettingsViewModel : ObservableObject
                 return;
             }
 
-            // Show it right away; upload in the background of this call.
-            var local = LocalAvatarStore.Save(email, path);
-            AvatarPath = null;
-            AvatarPath = local;
-
-            try
-            {
-                var updated = await _chatConnection.UploadAvatarAsync(path);
-                Profile = updated;
-                ProfileMessage = "Photo updated ✓";
-            }
-            catch (Exception e) when (e is HttpRequestException or InvalidOperationException or TaskCanceledException)
-            {
-                ProfileMessage = IsNotSupported(e)
-                    ? "Photo saved on this computer only: the server has no avatars yet."
-                    : Describe(e);
-            }
+            var updated = await _chatConnection.UploadAvatarAsync(path);
+            await SyncProfileAsync(updated);
+            ProfileMessage = "Photo updated.";
+        }
+        catch (Exception e) when (e is HttpRequestException or InvalidOperationException or TaskCanceledException)
+        {
+            ProfileMessage = Describe(e);
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException)
         {
@@ -265,9 +267,6 @@ public partial class SettingsViewModel : ObservableObject
         _showToast?.Invoke("Preferences saved.");
     }
 
-    /// <summary>Shows a short message in the main window (used by the Settings view's code-behind).</summary>
-    public void ShowToast(string message) => _showToast?.Invoke(message);
-
     [RelayCommand]
     private void ResetDefaults()
     {
@@ -281,22 +280,18 @@ public partial class SettingsViewModel : ObservableObject
     [RelayCommand]
     private async Task RemoveAvatarAsync()
     {
-        LocalAvatarStore.Remove(Profile?.Email ?? CurrentUser?.Email);
-        AvatarPath = null;
 
         try
         {
             await _chatConnection.DeleteAvatarAsync();
+            if (Profile is { } me) await SyncProfileAsync(me with { AvatarUrl = null });
             ProfileMessage = "Photo removed.";
         }
         catch (Exception e) when (e is HttpRequestException or InvalidOperationException or TaskCanceledException)
         {
-            ProfileMessage = IsNotSupported(e) ? "Photo removed on this computer." : Describe(e);
+            ProfileMessage = Describe(e);
         }
     }
-
-    private static bool IsNotSupported(Exception e) =>
-        e is HttpRequestException { StatusCode: HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed };
 
     private static string Describe(Exception e) => e is HttpRequestException http
         ? http.StatusCode switch

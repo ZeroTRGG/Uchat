@@ -71,12 +71,32 @@ public class ApiAuthService : IAuthService
                 return new AuthOperationResult(true);
             }
 
-            if (response.StatusCode == HttpStatusCode.BadRequest)
+            if (ServiceFailure(response.StatusCode) is { } failure)
             {
-                return new AuthOperationResult(false, "Registration rejected. Check your email and display name.", AuthFailureReason.RegistrationRejected);
+                return failure;
             }
 
-            return new AuthOperationResult(false, "Unexpected server response.", AuthFailureReason.UnexpectedResponse);
+            if (response.StatusCode == HttpStatusCode.BadRequest)
+            {
+                var serverMessage = await TryReadMessageAsync(
+                    response,
+                    cancellationToken);
+
+                var message = string.IsNullOrWhiteSpace(serverMessage) ||
+                    serverMessage.Equals("Registration failed.", StringComparison.OrdinalIgnoreCase)
+                    ? "Registration rejected. This email or username may already be in use."
+                    : serverMessage;
+
+                return new AuthOperationResult(
+                    false,
+                    message,
+                    AuthFailureReason.RegistrationRejected);
+            }
+
+            return new AuthOperationResult(
+                false,
+                "Unexpected server response.",
+                AuthFailureReason.UnexpectedResponse);
         }
         catch (HttpRequestException)
         {
@@ -119,7 +139,14 @@ public class ApiAuthService : IAuthService
 
             if (!response.IsSuccessStatusCode)
             {
-                return new AuthOperationResult(false, "Unexpected server response.", AuthFailureReason.UnexpectedResponse);
+                if (ServiceFailure(response.StatusCode) is { } failure)
+                {
+                    return failure;
+                }
+
+                var serverMessage = await TryReadMessageAsync(response, cancellationToken);
+
+                return new AuthOperationResult(false, serverMessage ?? $"Sign in failed (HTTP {(int)response.StatusCode}).", AuthFailureReason.UnexpectedResponse);
             }
 
             var tokens = await response.Content.ReadFromJsonAsync<TokenResponse>(cancellationToken);
@@ -443,5 +470,51 @@ public class ApiAuthService : IAuthService
         }
     }
 
+    private static AuthOperationResult? ServiceFailure(HttpStatusCode status) => status switch
+    {
+        HttpStatusCode.TooManyRequests =>
+            new(false, "Too many attempts. Please wait and try again.",
+                AuthFailureReason.UnexpectedResponse),
 
+        HttpStatusCode.RequestTimeout or HttpStatusCode.GatewayTimeout =>
+            new(false, "The server timed out. Please try again.",
+                AuthFailureReason.Timeout),
+
+        _ when (int)status >= (int)HttpStatusCode.InternalServerError =>
+            new(false, "The server is temporarily unavailable. Try again later.",
+                AuthFailureReason.UnexpectedResponse),
+
+        _ => null
+    };
+
+    private static async Task<string?> TryReadMessageAsync(
+        HttpResponseMessage response,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var raw = await response.Content.ReadAsStringAsync(cancellationToken);
+
+            if (string.IsNullOrWhiteSpace(raw))
+            {
+                return null;
+            }
+
+            using var document = JsonDocument.Parse(raw);
+
+            if (document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.TryGetProperty("message", out var message) &&
+                message.ValueKind == JsonValueKind.String &&
+                !string.IsNullOrWhiteSpace(message.GetString()))
+            {
+                return message.GetString();
+            }
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        return null;
+    }
 }
