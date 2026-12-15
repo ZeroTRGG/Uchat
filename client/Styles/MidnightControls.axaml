@@ -1,0 +1,99 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <Style Selector="TextBlock.terminalPrompt, Border.desktopStatusBar, Window.midnight Border.brandIcon">
+    <Setter Property="IsVisible" Value="False" />
+  </Style>
+  <Style Selector="Window.midnight TextBlock.terminalPrompt, Window.midnight Border.desktopStatusBar">
+    <Setter Property="IsVisible" Value="True" />
+  </Style>
+  <Style Selector="Window.midnight TextBlock, Window.midnight TextBox, Window.midnight Button, Window.midnight CheckBox, Window.midnight ComboBox">
+    <Setter Property="TextElement.FontFamily" Value="avares://AeroChat/Assets/Fonts/JetBrainsMono#JetBrains Mono" />
+  </Style>
+  <Style Selector="Window.midnight TextBlock.terminalPrompt, Window.midnight TextBlock.online, Window.midnight TextBlock.titleBrand, Window.midnight TextBlock.headerName, Window.midnight TextBlock.chatName, Window.midnight TextBlock.bubbleText">
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+  </Style>
+  <Style Selector="Window.midnight TextBlock.titleSub, Window.midnight TextBlock.preview, Window.midnight TextBlock.time">
+    <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
+  </Style>
+  <Style Selector="Window.midnight Button.nav.active TextBlock">
+    <Setter Property="Foreground" Value="{DynamicResource SectionAccent}" />
+  </Style>
+  <Style Selector="Window.midnight Button.nav.active PathIcon">
+    <Setter Property="Foreground" Value="{DynamicResource SectionAccent}" />
+  </Style>
+  <Style Selector="Window.midnight CheckBox">
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+  </Style>
+  <Style Selector="Window.midnight TextBlock.messageSender">
+    <Setter Property="Foreground" Value="{DynamicResource IncomingBubbleBorderBrush}" />
+  </Style>
+  <Style Selector="Window.midnight Border.outgoing TextBlock.messageSender, Window.midnight ListBoxItem:selected TextBlock.chatName">
+    <Setter Property="Foreground" Value="{DynamicResource SectionAccent}" />
+  </Style>
+  <Style Selector="Window.midnight Border.bubble">
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+  </Style>
+  <Style Selector="Window.midnight Border.bubble.outgoing">
+    <Setter Property="BorderThickness" Value="0,0,2,0" />
+  </Style>
+  <Style Selector="Window.midnight Button.nav.active">
+    <Setter Property="Background" Value="{DynamicResource SelectedChatBrush}" />
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SectionAccent}" />
+  </Style>
+  <Style Selector="Window.midnight ListBox.chatList ListBoxItem:selected /template/ Border#PART_Root">
+    <Setter Property="BorderThickness" Value="2,0,0,0" />
+    <Setter Property="BorderBrush" Value="{DynamicResource SectionAccent}" />
+  </Style>
+  <Style Selector="Window.midnight Button.jelly:not(.win)">
+    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorder}" />
+    <Setter Property="Padding" Value="7,0" />
+  </Style>
+  <Style Selector="Window.midnight Button.jelly.green, Window.midnight Button.jelly.blue">
+    <Setter Property="BorderBrush" Value="{DynamicResource SectionAccent}" />
+  </Style>
+  <Style Selector="Window.midnight Button.jelly.red">
+    <Setter Property="BorderBrush" Value="{DynamicResource DangerText}" />
+  </Style>
+  <Style Selector="Window.midnight Button.jelly:not(.win):pointerover /template/ Border#PART_JellyGloss">
+    <Setter Property="Opacity" Value="1" />
+    <Setter Property="Background" Value="#18FFFFFF" />
+  </Style>
+  <Style Selector="Window.midnight Button.jelly.win">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Opacity" Value="1" />
+  </Style>
+  <Style Selector="Window.midnight Button.jelly.win:pointerover PathIcon, Window.midnight Button.jelly.win:focus-visible PathIcon">
+    <Setter Property="RenderTransform" Value="scale(1.2)" />
+  </Style>
+  <Style Selector="Window.midnight TextBox, Window.midnight ComboBox">
+    <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+    <Setter Property="Background" Value="{DynamicResource InputSurface}" />
+    <Setter Property="BorderBrush" Value="{DynamicResource ButtonBorder}" />
+    <Setter Property="BorderThickness" Value="1" />
+  </Style>
+  <Style Selector="Window.midnight TextBox.composer">
+    <Setter Property="Padding" Value="32,0,10,0" />
+  </Style>
+  <Style Selector="Window.midnight TextBox:focus">
+    <Setter Property="BorderBrush" Value="{DynamicResource SectionAccent}" />
+    <Setter Property="Background" Value="{DynamicResource FieldFocus}" />
+  </Style>
+  <Style Selector="Window.midnight TextBox.error">
+    <Setter Property="BorderBrush" Value="{DynamicResource DangerText}" />
+    <Setter Property="Background" Value="{DynamicResource InvalidField}" />
+  </Style>
+  <Style Selector="Window.midnight CheckBox:checked /template/ Border#NormalRectangle">
+    <Setter Property="Background" Value="{DynamicResource SectionAccent}" />
+  </Style>
+  <Style Selector="Window.midnight Slider /template/ RepeatButton#PART_DecreaseButton">
+    <Setter Property="Background" Value="{DynamicResource SectionAccent}" />
+  </Style>
+  <Style Selector="Window.midnight Border.avatar, Window.midnight Border.selectedAvatar, Window.midnight Border.callAvatar, Window.midnight Border.loginAvatar">
+    <Setter Property="Background" Value="Black" />
+  </Style>
+  <Style Selector="Window.midnight TextBlock.avatarInitials">
+    <Setter Property="Foreground" Value="White" />
+  </Style>
+</Styles>

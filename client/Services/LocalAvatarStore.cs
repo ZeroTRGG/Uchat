@@ -5,7 +5,7 @@ namespace AeroChat.Services;
 
 /// <summary>
 /// Keeps each user's chosen avatar image in the app data folder.
-/// Local only for now: the server has no avatar endpoint yet.
+/// The server copy is authoritative.
 /// </summary>
 public static class LocalAvatarStore
 {
@@ -41,7 +41,7 @@ public static class LocalAvatarStore
     {
         Remove(email);
         Directory.CreateDirectory(Directory_);
-        var target = Path.Combine(Directory_, Key(email) + ".jpg");
+        var target = Path.Combine(Directory_, Key(email) + ".webp");
         File.WriteAllBytes(target, bytes);
         return target;
     }
