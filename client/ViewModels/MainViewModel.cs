@@ -215,25 +215,36 @@ public partial class MainViewModel : ObservableObject
         ? "AeroChat — People closer"
         : "AeroChat — Welcome";
 
-    public Task InitializeAsync()
+    public async Task InitializeAsync()
     {
         if (_initialized)
         {
-            return Task.CompletedTask;
+            return;
         }
 
         _initialized = true;
 
         Chats.Clear();
-        return Task.CompletedTask;
+
+        LoginViewModel.IsLoading = true;
+
+        try
+        {
+            await _authService.RestoreAsync();
+        }
+        finally
+        {
+            LoginViewModel.IsLoading = false;
+        }
     }
 
     private void OnAuthStateChanged(object? sender, UserProfile? user)
     {
-        async void Update()
+        void Update()
         {
             CurrentUser = user;
             IsAuthenticated = user is not null;
+
             OnPropertyChanged(nameof(WindowTitle));
 
             if (IsAuthenticated)
@@ -242,16 +253,8 @@ public partial class MainViewModel : ObservableObject
             }
             else
             {
-                _ = DisconnectAsync();
-            }
-
-            if (IsAuthenticated && SelectedChat is null && Chats.Count > 0)
-            {
-                await InitializeAsync();
-            }
-            else
-            {
                 ResetSessionState();
+                _ = DisconnectAsync();
             }
         }
 
@@ -282,7 +285,6 @@ public partial class MainViewModel : ObservableObject
         VisibleChats.Clear();
         ActiveCallContact = null;
         CallHistory.Clear();
-        _initialized = false;
         OnPropertyChanged(nameof(HasVisibleChats));
         OnPropertyChanged(nameof(HasCallHistory));
         OnPropertyChanged(nameof(ChatCountLabel));
@@ -864,27 +866,38 @@ public partial class MainViewModel : ObservableObject
 
     private async Task ConnectAsync()
     {
-        var token = _authService.AccessToken;
-        if (token is null)
+        var user = _authService.CurrentUser;
+
+        if (user is null)
         {
             return;
         }
 
         try
         {
-            var me = await _chatConnection.ConnectAsync(token);
-            if (_authService.AccessToken != token) return;
+            var me = await _chatConnection.ConnectAsync();
+
+            if (!ReferenceEquals(_authService.CurrentUser, user))
+            {
+                return;
+            }
+
             _currentUserId = me.Id;
             IsServerOnline = true;
+
             _ = SettingsViewModel.LoadProfileAsync();
-            await RefreshChatsAsync(throwOnError: true);
+
+            await RefreshChatsAsync();
         }
-        catch (Exception e) when (IsChatFailure(e))
+        catch (Exception exception) when (IsChatFailure(exception))
         {
-            if (_authService.AccessToken != token) return;
-            await _authService.LogoutAsync();
-            LoginViewModel.IsRegisterMode = false;
-            LoginViewModel.ErrorMessage = "Could not connect to chat. Check your connection and sign in again.";
+            if (!ReferenceEquals(_authService.CurrentUser, user))
+            {
+                return;
+            }
+
+            IsServerOnline = false;
+            ShowToast("Cannot connect to the server.");
         }
     }
 

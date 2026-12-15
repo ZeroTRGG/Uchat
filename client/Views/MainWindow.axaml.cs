@@ -58,11 +58,16 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnLoaded(object? sender, RoutedEventArgs e)
+    private async void OnLoaded(object? sender, RoutedEventArgs e)
     {
         UpdateWindowStateVisuals();
+
+        if (_viewModel is not null)
+        {
+            await _viewModel.InitializeAsync();
+        }
+
         ScrollMessagesToEnd();
-        TrySaveVerificationScreenshot();
     }
 
     private async void TrySaveVerificationScreenshot()
