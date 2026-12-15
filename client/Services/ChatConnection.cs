@@ -113,9 +113,9 @@ public sealed class ChatConnection : IAsyncDisposable
 
     public async Task DisconnectAsync()
     {
-        await _hub.StopAsync();
         _token = null;
         _http.DefaultRequestHeaders.Authorization = null;
+        await _hub.StopAsync();
     }
 
     public async Task<List<ChatDto>> GetChatsAsync() =>
@@ -148,8 +148,21 @@ public sealed class ChatConnection : IAsyncDisposable
     {
         if (!response.IsSuccessStatusCode)
         {
-            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
-            throw new InvalidOperationException(error?.Message ?? "The request failed.");
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                throw new InvalidOperationException("Your session expired. Please sign in again.");
+            if ((int)response.StatusCode >= 500)
+                throw new InvalidOperationException("The server is unavailable. Please try again later.");
+            try
+            {
+                var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+                if (!string.IsNullOrWhiteSpace(error?.Message))
+                    throw new InvalidOperationException(error.Message);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                // Some HTTP errors have no JSON body.
+            }
+            throw new InvalidOperationException($"The request failed (HTTP {(int)response.StatusCode}).");
         }
     }
 
