@@ -17,6 +17,13 @@ public partial class Chat : ObservableObject
     [ObservableProperty]
     private string _avatarInitials = string.Empty;
 
+    public string? PeerUsername { get; set; }
+    public int? PeerId { get; set; }
+    public int AvatarRevision { get; set; }
+
+    [ObservableProperty]
+    private Avalonia.Media.Imaging.Bitmap? _avatar;
+
     /// <summary>Base avatar colour as a HEX string, e.g. "#4FA8E8".</summary>
     [ObservableProperty]
     private string? _avatarColor;
