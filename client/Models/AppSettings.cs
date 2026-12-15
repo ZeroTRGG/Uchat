@@ -7,6 +7,17 @@ namespace AeroChat.Models;
 /// </summary>
 public partial class AppSettings : ObservableObject
 {
+    public const string AeroRoyale = "Aero Royale";
+    public const string ClassicBlue = "Classic Blue";
+    public const string Midnight = "Terminal Dark";
+    public const string TeaGarden = "Tea Garden";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsAero))]
+    private string _themeName = AeroRoyale;
+
+    public bool IsAero => ThemeName is AeroRoyale or TeaGarden;
+
     [ObservableProperty]
     private double _soundVolume = 80;
 
@@ -20,9 +31,6 @@ public partial class AppSettings : ObservableObject
     private bool _enableAeroGlass = true;
 
     [ObservableProperty]
-    private string _themeName = "Aero Royale (Default)";
-
-    [ObservableProperty]
     private bool _startMinimized;
 
     [ObservableProperty]
@@ -30,11 +38,11 @@ public partial class AppSettings : ObservableObject
 
     public void ResetToDefaults()
     {
+        ThemeName = AeroRoyale;
         SoundVolume = 80;
         PlaySoundOnMessage = true;
         ShowDesktopNotifications = true;
         EnableAeroGlass = true;
-        ThemeName = "Aero Royale (Default)";
         StartMinimized = false;
         ShowOnlineStatus = true;
     }

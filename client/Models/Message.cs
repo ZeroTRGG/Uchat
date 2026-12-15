@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
 
 namespace AeroChat.Models;
 
@@ -27,13 +28,53 @@ public partial class Message : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowReadReceipt))]
     private bool _isRead;
 
+    public int SenderId { get; set; }
+
     [ObservableProperty]
     private string _senderName = string.Empty;
+
+    [ObservableProperty]
+    private Avalonia.Media.Imaging.Bitmap? _senderAvatar;
+
+    [ObservableProperty]
+    private string _senderAvatarInitials = string.Empty;
+
+    [ObservableProperty]
+    private string? _senderAvatarColor;
 
     [ObservableProperty]
     private bool _isEdited;
 
     public long Version { get; set; }
+
+    [ObservableProperty]
+    private string _draft = string.Empty;
+
+    [ObservableProperty]
+    private bool _isEditing;
+
+    [ObservableProperty]
+    private bool _isConfirmingDelete;
+
+    [ObservableProperty]
+    private bool _isSaving;
+
+    [RelayCommand]
+    private void BeginEdit()
+    {
+        Draft = Body;
+        IsEditing = true;
+    }
+
+    [RelayCommand]
+    private void BeginDelete() => IsConfirmingDelete = true;
+
+    [RelayCommand]
+    public void CancelAction()
+    {
+        IsEditing = IsConfirmingDelete = false;
+        Draft = string.Empty;
+    }
 
     /// <summary>Outgoing, read messages get the double check mark.</summary>
     public bool ShowReadReceipt => IsOutgoing && IsRead;
