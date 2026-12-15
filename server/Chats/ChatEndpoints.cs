@@ -1,4 +1,8 @@
+
 using System.Security.Claims;
+using System.Text.RegularExpressions;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.Sqlite;
 using Microsoft.AspNetCore.SignalR;
 
 namespace server.Chats;
@@ -10,6 +14,27 @@ public static class ChatEndpoints
         app.MapGet("/users/me", async (ClaimsPrincipal user, ChatService chats) =>
             await chats.GetUserAsync(GetUserId(user)) is { } me ? Results.Ok(me) : Results.Unauthorized())
             .RequireAuthorization();
+
+        app.MapPut("/users/me", async (ClaimsPrincipal user, UpdateProfileRequest request,
+            ChatService chats, IHubContext<ChatHub, IChatClient> hub) =>
+        {
+            var username = request.Username?.Trim() ?? "";
+            if (!Regex.IsMatch(username, "^[A-Za-z0-9_]{3,32}$"))
+                return Results.BadRequest();
+
+            UserDto? profile;
+            try
+            {
+                profile = await chats.UpdateProfileAsync(GetUserId(user), username, request.DisplayName);
+            }
+            catch (DbUpdateException e) when (e.InnerException is SqliteException { SqliteExtendedErrorCode: 2067 })
+            {
+                return Results.Conflict();
+            }
+            if (profile is null) return Results.Unauthorized();
+            await chats.NotifyProfileAsync(profile, hub);
+            return Results.Ok(profile);
+        }).RequireAuthorization();
 
         var group = app.MapGroup("/chats").RequireAuthorization();
 
@@ -48,7 +73,8 @@ public static class ChatEndpoints
             }
         });
 
-        group.MapPost("{chatId:int}/members", async (int chatId, AddMembersRequest requst,
+        group.MapPost("{chatId:int}/members", 
+        async (int chatId, AddMembersRequest requst,
             ClaimsPrincipal user, ChatService chats, IHubContext<ChatHub, IChatClient> hub) =>
         {
             try
