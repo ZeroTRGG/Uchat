@@ -23,18 +23,20 @@ public partial class MainViewModel : ObservableObject
 
     private readonly IAuthService _authService;
     private readonly ChatConnection _chatConnection;
+    private readonly SipCallService _sipCallService;
     private readonly HashSet<string> _loadedChats = new();
     private readonly HashSet<int> _deletedMessages = new();
     private int _currentUserId;
     private readonly SemaphoreSlim _chatRefreshLock = new(1, 1);
     private readonly DispatcherTimer _toastTimer;
-    private readonly DispatcherTimer _callTimer;
     private readonly DispatcherTimer _dayTimer;
     private DateTime _layoutDay = DateTime.Today;
-    private int _callSeconds;
     private bool _initialized;
+    private int _callVersion;
+    private int? _activeCallLogId;
+    private readonly Dictionary<int, CallDto> _callLog = new();
 
-    public MainViewModel(IAuthService authService, ChatConnection chatConnection)
+    public MainViewModel(IAuthService authService, ChatConnection chatConnection, SipCallService sipCallService)
     {
         _authService = authService;
         Chats.CollectionChanged += (_, _) =>
@@ -43,6 +45,7 @@ public partial class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(HasContacts));
         };
         _chatConnection = chatConnection;
+        _sipCallService = sipCallService;
         LoginViewModel = new LoginViewModel(_authService);
         SettingsViewModel = new SettingsViewModel(
             _authService,
@@ -69,11 +72,30 @@ public partial class MainViewModel : ObservableObject
         _chatConnection.OnlineChanged += online => Dispatcher.UIThread.Post(() =>
         {
             IsServerOnline = online;
-            if (online) _ = SettingsViewModel.LoadProfileAsync();
+            if (online)
+            {
+                _ = SettingsViewModel.LoadProfileAsync();
+                _ = LoadCallHistoryAsync();
+            }
             ShowToast(online ? "Connected again." : "Connection lost. Reconnecting…");
         });
         _chatConnection.ChatsRefreshRequested += () => Dispatcher.UIThread.InvokeAsync(
             () => RefreshChatsAsync(throwOnError: true));
+
+        _sipCallService.IncomingCall += () =>
+        Dispatcher.UIThread.Post(() =>
+        {
+            _callVersion++;
+            ActiveCallName = _sipCallService.IncomingCallerName;
+            ActiveCallAvatarInitials = "?";
+            ActiveCallAvatarColor = AvatarColors[0];
+            IsIncomingCall = true;
+            IsInCall = true;
+            ActiveCallStatus = "Incoming call";
+            _ = IdentifyIncomingCallAsync(_callVersion);
+        });
+        _sipCallService.CallEnded += () => Dispatcher.UIThread.Post(ResetCall);
+        _chatConnection.CallChanged += call => Dispatcher.UIThread.Post(() => ApplyCall(call));
 
         _toastTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2.8) };
         _toastTimer.Tick += (_, _) =>
@@ -81,9 +103,6 @@ public partial class MainViewModel : ObservableObject
             IsToastVisible = false;
             _toastTimer.Stop();
         };
-
-        _callTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _callTimer.Tick += OnCallTimerTick;
 
         // "Today" / "Yesterday" labels have to move on when the date changes while the app is open.
         _dayTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
@@ -114,6 +133,7 @@ public partial class MainViewModel : ObservableObject
     public ObservableCollection<Chat> VisibleChats { get; } = new();
     public ObservableCollection<Chat> Chats { get; } = new();
     public ObservableCollection<CallHistoryItem> CallHistory { get; } = new();
+    public bool HasCallHistory => CallHistory.Count > 0;
 
     public IReadOnlyList<string> QuickEmojis { get; } = new[]
     {
@@ -125,20 +145,35 @@ public partial class MainViewModel : ObservableObject
     private bool _isAuthenticated;
 
     [ObservableProperty]
-    private UserProfile? _currentUser;
-
-    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartCallCommand))]
+    [NotifyCanExecuteChangedFor(nameof(EndCallCommand))]
     private bool _isInCall;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(MuteButtonTooltip))]
-    private bool _isCallMuted;
+    [NotifyCanExecuteChangedFor(nameof(ToggleMuteCommand))]
+    private bool _isCallConnected;
 
     [ObservableProperty]
-    private bool _isCallVideoEnabled;
+    [NotifyPropertyChangedFor(nameof(MicrophoneToolTip))]
+    private bool _isMicrophoneMuted;
+
+    public string MicrophoneToolTip => IsMicrophoneMuted ? "Unmute microphone" : "Mute microphone";
 
     [ObservableProperty]
-    private Chat? _activeCallContact;
+    [NotifyCanExecuteChangedFor(nameof(AcceptCallCommand))]
+    private bool _isIncomingCall;
+
+    [ObservableProperty]
+    private UserProfile? _currentUser;
+
+    [ObservableProperty]
+    private string _activeCallName = string.Empty;
+
+    [ObservableProperty]
+    private string? _activeCallAvatarColor;
+
+    [ObservableProperty]
+    private string _activeCallAvatarInitials = string.Empty;
 
     [ObservableProperty]
     private string _activeCallType = "Audio";
@@ -150,6 +185,7 @@ public partial class MainViewModel : ObservableObject
     private NavigationTab _activeTab = NavigationTab.Chats;
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(StartCallCommand))]
     private Chat? _selectedChat;
 
     [ObservableProperty]
@@ -213,10 +249,7 @@ public partial class MainViewModel : ObservableObject
         ? "Unpin Conversation"
         : "Pin Conversation";
 
-    public string MuteButtonTooltip => IsCallMuted ? "Unmute microphone" : "Mute microphone";
-
     public bool HasVisibleChats => VisibleChats.Count > 0;
-    public bool HasCallHistory => CallHistory.Count > 0;
 
     public string ChatCountLabel => VisibleChats.Count == 1
         ? "1 conversation"
@@ -283,10 +316,8 @@ public partial class MainViewModel : ObservableObject
 
     private void ResetSessionState()
     {
-        StopCallTimer();
-        IsInCall = false;
-        IsCallMuted = false;
-        IsCallVideoEnabled = false;
+        if (IsInCall)
+            EndCall();
         IsChatSettingsOpen = false;
         IsEmojiPickerOpen = false;
         CloseNewChatDialog();
@@ -294,12 +325,12 @@ public partial class MainViewModel : ObservableObject
         SearchText = string.Empty;
         MessageText = string.Empty;
         SelectedChat = null;
+        _callLog.Clear();
+        CallHistory.Clear();
+        OnPropertyChanged(nameof(HasCallHistory));
         Chats.Clear();
         VisibleChats.Clear();
-        ActiveCallContact = null;
-        CallHistory.Clear();
         OnPropertyChanged(nameof(HasVisibleChats));
-        OnPropertyChanged(nameof(HasCallHistory));
         OnPropertyChanged(nameof(ChatCountLabel));
     }
 
@@ -510,141 +541,6 @@ public partial class MainViewModel : ObservableObject
         ShowToast(SelectedChat.IsPinned
             ? $"Pinned {SelectedChat.DisplayName} to top."
             : $"Unpinned {SelectedChat.DisplayName}.");
-    }
-
-    [RelayCommand]
-    private void StartCall()
-    {
-        if (SelectedChat is not { IsGroup: false })
-        {
-            ShowToast("Select a contact to call.");
-            return;
-        }
-
-        BeginCall(SelectedChat, "Audio");
-    }
-
-    [RelayCommand]
-    private void StartVideoCall()
-    {
-        if (SelectedChat is not { IsGroup: false })
-        {
-            ShowToast("Select a contact to start video.");
-            return;
-        }
-
-        BeginCall(SelectedChat, "Video");
-    }
-
-    [RelayCommand]
-    private void CallHistoryContact(CallHistoryItem? item)
-    {
-        if (item is null)
-        {
-            return;
-        }
-
-        var matchingChat = Chats.FirstOrDefault(c => !c.IsGroup && c.Id == item.Contact.Id);
-        if (matchingChat is null)
-        {
-            ShowToast("This contact is unavailable.");
-            return;
-        }
-
-        SelectChat(matchingChat);
-        BeginCall(matchingChat, item.CallType);
-    }
-
-    [RelayCommand]
-    private void ToggleMute()
-    {
-        if (!IsInCall)
-        {
-            return;
-        }
-
-        IsCallMuted = !IsCallMuted;
-        ShowToast(IsCallMuted ? "Microphone muted." : "Microphone unmuted.");
-    }
-
-    [RelayCommand]
-    private void ToggleVideo()
-    {
-        if (!IsInCall)
-        {
-            return;
-        }
-
-        IsCallVideoEnabled = !IsCallVideoEnabled;
-        ActiveCallType = IsCallVideoEnabled ? "Video" : "Audio";
-        ShowToast(IsCallVideoEnabled ? "Camera turned on." : "Camera turned off.");
-    }
-
-    [RelayCommand]
-    private void EndCall()
-    {
-        if (!IsInCall || ActiveCallContact is not { } contact)
-        {
-            return;
-        }
-
-        StopCallTimer();
-
-        var duration = _callSeconds > 0
-            ? TimeSpan.FromSeconds(_callSeconds).ToString(@"mm\:ss")
-            : "00:01";
-
-        CallHistory.Insert(0, new CallHistoryItem
-        {
-            Contact = contact,
-            Timestamp = $"Today, {DateTime.Now:HH:mm}",
-            Direction = "Outgoing",
-            CallType = ActiveCallType,
-            DurationText = duration
-        });
-        OnPropertyChanged(nameof(HasCallHistory));
-
-        IsInCall = false;
-        IsCallMuted = false;
-        IsCallVideoEnabled = false;
-        _callSeconds = 0;
-
-        ActiveCallContact = null;
-        ShowToast($"Call with {contact.DisplayName} ended.");
-    }
-
-    private void BeginCall(Chat contact, string callType)
-    {
-        StopCallTimer();
-
-        ActiveCallContact = contact;
-        ActiveCallType = callType;
-        ActiveCallStatus = "Ringing…";
-        IsCallMuted = false;
-        IsCallVideoEnabled = string.Equals(callType, "Video", StringComparison.OrdinalIgnoreCase);
-        _callSeconds = 0;
-        IsInCall = true;
-
-        _callTimer.Start();
-        ShowToast($"Calling {contact.DisplayName} ({callType})…");
-    }
-
-    private void OnCallTimerTick(object? sender, EventArgs e)
-    {
-        _callSeconds++;
-        if (_callSeconds >= 2)
-        {
-            var elapsed = _callSeconds - 1;
-            ActiveCallStatus = $"Connected • {TimeSpan.FromSeconds(elapsed):mm\\:ss}";
-        }
-    }
-
-    private void StopCallTimer()
-    {
-        if (_callTimer.IsEnabled)
-        {
-            _callTimer.Stop();
-        }
     }
 
     [RelayCommand]
@@ -929,7 +825,7 @@ public partial class MainViewModel : ObservableObject
 
         try
         {
-            var me = await _chatConnection.ConnectAsync();
+            var me = await _chatConnection.ConnectAsync(_sipCallService.Port);
 
             if (!ReferenceEquals(_authService.CurrentUser, user))
             {
@@ -942,6 +838,7 @@ public partial class MainViewModel : ObservableObject
             _ = SettingsViewModel.LoadProfileAsync();
 
             await RefreshChatsAsync();
+            await LoadCallHistoryAsync();
         }
         catch (Exception exception) when (IsChatFailure(exception))
         {
@@ -957,6 +854,8 @@ public partial class MainViewModel : ObservableObject
 
     private async Task DisconnectAsync()
     {
+        if (IsInCall)
+            EndCall();
         _loadedChats.Clear();
         Chats.Clear();
         SelectedChat = null;
@@ -1097,6 +996,18 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    private string MessageBody(MessageDto dto)
+    {
+        if (dto.CallId is null)
+            return dto.Body;
+
+        var outgoing = dto.SenderId == _currentUserId;
+        if (dto.Body == "📞 Missed call")
+            return outgoing ? "📞 No answer" : "📞 Missed call";
+
+        return dto.Body.Replace("📞 Call", outgoing ? "📞 Outgoing call" : "📞 Incoming call");
+    }
+
     private void ApplyMessage(MessageDto dto, bool isLive)
     {
         if (_deletedMessages.Contains(dto.Id))
@@ -1133,7 +1044,7 @@ public partial class MainViewModel : ObservableObject
         }
         else if (existing is not null)
         {
-            existing.Body = dto.Body;
+            existing.Body = MessageBody(dto);
             existing.IsEdited = dto.EditedAt is not null;
             existing.Version = dto.Version;
         }
@@ -1142,14 +1053,15 @@ public partial class MainViewModel : ObservableObject
             var message = new Message
             {
                 Id = id,
-                Body = dto.Body,
+                Body = MessageBody(dto),
                 SenderName = dto.SenderName,
                 Timestamp = dto.SentAt.ToLocalTime().ToString("HH:mm"),
                 SenderId = dto.SenderId,
                 SentAt = dto.SentAt,
                 IsOutgoing = dto.SenderId == _currentUserId,
                 IsEdited = dto.EditedAt is not null,
-                Version = dto.Version
+                Version = dto.Version,
+                IsCall = dto.CallId is not null
             };
 
             var index = 0;
@@ -1284,6 +1196,307 @@ public partial class MainViewModel : ObservableObject
 
         OnPropertyChanged(nameof(ChatCountLabel));
         OnPropertyChanged(nameof(HasVisibleChats));
+    }
+
+    private bool CanStartCall => SelectedChat is { IsGroup: false } && !IsInCall;
+
+    [RelayCommand(CanExecute = nameof(CanStartCall))]
+    private async Task StartCall()
+    {
+        var chat = SelectedChat;
+        if (chat is null || chat.IsGroup || IsInCall)
+            return;
+
+        int version = ++_callVersion;
+        ActiveCallName = chat.DisplayName;
+        ActiveCallAvatarInitials = chat.AvatarInitials;
+        ActiveCallAvatarColor = chat.AvatarColor;
+        IsIncomingCall = false;
+        IsInCall = true;
+        ActiveCallStatus = "Calling…";
+
+        try
+        {
+            var destinations = await _chatConnection.GetSipDestinationsAsync(int.Parse(chat.Id));
+            if (version != _callVersion)
+                return;
+
+            if (destinations.Count == 0)
+            {
+                ResetCall();
+                ShowToast("No call address for this user. Ask them to reconnect.");
+                return;
+            }
+
+            await LogCallStartedAsync(int.Parse(chat.Id), version);
+            if (version != _callVersion)
+                return;
+
+            bool connected = await _sipCallService.Call(destinations.Values.First());
+            if (version != _callVersion)
+                return;
+
+            SipCallService.Log($"Call connected: {connected}");
+            if (connected)
+            {
+                ActiveCallStatus = "Connected";
+                IsCallConnected = true;
+            }
+            else
+            {
+                ResetCall();
+                ShowToast("Call was declined, unanswered or could not connect");
+            }
+        }
+        catch (Exception ex)
+        {
+            SipCallService.Log(ex.ToString());
+            if (version == _callVersion)
+            {
+                ResetCall();
+                ShowToast("Could not start the call");
+            }
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(IsIncomingCall))]
+    private async Task AcceptCall()
+    {
+        int version = _callVersion;
+        IsIncomingCall = false;
+        ActiveCallStatus = "Connecting…";
+        try
+        {
+            bool connected = await _sipCallService.Answer();
+            if (version != _callVersion)
+                return;
+
+            SipCallService.Log($"Call connected: {connected}");
+            if (connected)
+            {
+                ActiveCallStatus = "Connected";
+                IsCallConnected = true;
+                if (_activeCallLogId is { } callId)
+                    _ = LogCallAsync(() => _chatConnection.LogCallAnsweredAsync(callId));
+            }
+            else
+            {
+                ResetCall();
+                ShowToast("Could not accept the call");
+            }
+        }
+        catch (Exception ex)
+        {
+            SipCallService.Log(ex.ToString());
+            if (version == _callVersion)
+            {
+                ResetCall();
+                ShowToast("Could not accept the call");
+            }
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(IsCallConnected))]
+    private async Task ToggleMute()
+    {
+        int version = _callVersion;
+        bool muted = !IsMicrophoneMuted;
+        try
+        {
+            if (muted)
+                await _sipCallService.PauseAudio();
+            else
+                await _sipCallService.ResumeAudio();
+
+            if (version == _callVersion && IsCallConnected)
+                IsMicrophoneMuted = muted;
+        }
+        catch (Exception)
+        {
+            if (version == _callVersion && IsCallConnected)
+                ShowToast("Could not change microphone state");
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(IsInCall))]
+    private void EndCall()
+    {
+        try
+        {
+            _sipCallService.EndCall();
+        }
+        catch (Exception)
+        {
+            ShowToast("Could not notify the other caller that the call ended");
+        }
+        finally
+        {
+            ResetCall();
+        }
+    }
+
+    [RelayCommand]
+    private async Task CallHistoryContact(CallHistoryItem? item)
+    {
+        if (item is null || IsInCall)
+            return;
+
+        var chat = Chats.FirstOrDefault(c => c.Id == item.Contact.Id);
+        if (chat is null || chat.IsGroup)
+        {
+            ShowToast("This contact is unavailable.");
+            return;
+        }
+
+        SelectChat(chat);
+        await StartCall();
+    }
+
+    private async Task LogCallStartedAsync(int chatId, int version)
+    {
+        try
+        {
+            var call = await _chatConnection.LogCallStartedAsync(chatId);
+            ApplyCall(call);
+            if (version == _callVersion)
+                _activeCallLogId = call.Id;
+            else
+                _ = LogCallAsync(() => _chatConnection.LogCallEndedAsync(call.Id));
+        }
+        catch (Exception e) when (IsChatFailure(e))
+        {
+            SipCallService.Log($"Call log failed: {e.Message}");
+        }
+    }
+
+    private async Task IdentifyIncomingCallAsync(int version)
+    {
+        try
+        {
+            var call = await _chatConnection.GetIncomingCallAsync();
+            if (call is null || version != _callVersion || !IsInCall)
+                return;
+
+            _activeCallLogId = call.Id;
+            var chat = Chats.FirstOrDefault(c => c.Id == call.ChatId.ToString());
+            ActiveCallName = chat?.DisplayName ?? call.CallerName;
+            ActiveCallAvatarInitials = chat?.AvatarInitials ?? Initials(call.CallerName);
+            ActiveCallAvatarColor = chat?.AvatarColor ?? AvatarColors[call.CallerId % AvatarColors.Length];
+        }
+        catch (Exception e) when (IsChatFailure(e))
+        {
+            SipCallService.Log($"Could not identify caller: {e.Message}");
+        }
+    }
+
+    private async Task LogCallAsync(Func<Task<CallDto>> action)
+    {
+        try
+        {
+            ApplyCall(await action());
+        }
+        catch (Exception e) when (IsChatFailure(e))
+        {
+            SipCallService.Log($"Call log failed: {e.Message}");
+        }
+    }
+
+    private async Task LoadCallHistoryAsync()
+    {
+        try
+        {
+            var calls = await _chatConnection.GetCallsAsync();
+            _callLog.Clear();
+            foreach (var call in calls)
+                _callLog[call.Id] = call;
+            RebuildCallHistory();
+        }
+        catch (Exception e) when (IsChatFailure(e))
+        {
+            SipCallService.Log($"Could not load call history: {e.Message}");
+        }
+    }
+
+    private void ApplyCall(CallDto call)
+    {
+        if (!Dispatcher.UIThread.CheckAccess())
+        {
+            Dispatcher.UIThread.Post(() => ApplyCall(call));
+            return;
+        }
+
+        _callLog[call.Id] = call;
+        RebuildCallHistory();
+    }
+
+    private void RebuildCallHistory()
+    {
+        CallHistory.Clear();
+        foreach (var call in _callLog.Values.OrderByDescending(c => c.StartedAt))
+        {
+            var outgoing = call.CallerId == _currentUserId;
+            var otherName = outgoing ? call.CalleeName : call.CallerName;
+            var otherId = outgoing ? call.CalleeId : call.CallerId;
+            var contact = Chats.FirstOrDefault(c => c.Id == call.ChatId.ToString()) ?? new Chat
+            {
+                Id = call.ChatId.ToString(),
+                DisplayName = otherName,
+                AvatarInitials = Initials(otherName),
+                AvatarColor = AvatarColors[otherId % AvatarColors.Length]
+            };
+
+            CallHistory.Add(new CallHistoryItem
+            {
+                Id = call.Id.ToString(),
+                Contact = contact,
+                Timestamp = FormatCallTime(call.StartedAt),
+                Direction = call.Status switch
+                {
+                    "Missed" => outgoing ? "No answer" : "Missed",
+                    "Ringing" => "Ringing…",
+                    "Ongoing" => "In progress",
+                    _ => outgoing ? "Outgoing" : "Incoming"
+                },
+                CallType = "Audio",
+                DurationText = call is { AnsweredAt: { } answered, EndedAt: { } ended }
+                    ? (ended - answered).ToString(ended - answered >= TimeSpan.FromHours(1) ? @"h\:mm\:ss" : @"mm\:ss")
+                    : "—"
+            });
+        }
+        OnPropertyChanged(nameof(HasCallHistory));
+    }
+
+    private static string FormatCallTime(DateTimeOffset time)
+    {
+        var local = time.ToLocalTime();
+        var today = DateTime.Today;
+        return local.Date == today ? $"Today, {local:HH:mm}"
+            : local.Date == today.AddDays(-1) ? $"Yesterday, {local:HH:mm}"
+            : local.ToString("d MMM, HH:mm");
+    }
+
+    private static string Initials(string name)
+    {
+        var words = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return words.Length >= 2 ? string.Concat(words[0][0], words[1][0]).ToUpperInvariant()
+            : name.Length >= 2 ? name[..2].ToUpperInvariant()
+            : name.ToUpperInvariant();
+    }
+
+    private void ResetCall()
+    {
+        if (_activeCallLogId is { } callId)
+        {
+            _activeCallLogId = null;
+            _ = LogCallAsync(() => _chatConnection.LogCallEndedAsync(callId));
+        }
+        _callVersion++;
+        IsCallConnected = false;
+        IsMicrophoneMuted = false;
+        IsIncomingCall = false;
+        IsInCall = false;
+        ActiveCallStatus = string.Empty;
+        ActiveCallName = string.Empty;
     }
 
     public void ShowToast(string message)
