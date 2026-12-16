@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Collections.Specialized;
 using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace AeroChat.Models;
@@ -60,4 +61,31 @@ public partial class Chat : ObservableObject
 
     [ObservableProperty]
     private bool _notificationSoundEnabled = true;
+
+    public Chat()
+    {
+        _messages.CollectionChanged += OnMessagesCollectionChanged;
+    }
+
+    /// <summary>
+    /// Recomputes day separators and message grouping. Runs by itself on every change of
+    /// <see cref="Messages"/>; call it directly only when the date changes (midnight).
+    /// </summary>
+    public void RefreshMessageLayout() => MessageLayout.Apply(Messages, IsGroup, DateTime.Today);
+
+    partial void OnMessagesChanged(ObservableCollection<Message>? oldValue, ObservableCollection<Message> newValue)
+    {
+        if (oldValue is not null)
+        {
+            oldValue.CollectionChanged -= OnMessagesCollectionChanged;
+        }
+
+        newValue.CollectionChanged += OnMessagesCollectionChanged;
+        RefreshMessageLayout();
+    }
+
+    partial void OnIsGroupChanged(bool value) => RefreshMessageLayout();
+
+    private void OnMessagesCollectionChanged(object? sender, NotifyCollectionChangedEventArgs e) =>
+        RefreshMessageLayout();
 }
