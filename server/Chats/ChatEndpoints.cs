@@ -36,6 +36,10 @@ public static class ChatEndpoints
             return Results.Ok(profile);
         }).RequireAuthorization();
 
+        app.MapGet("/calls", (ClaimsPrincipal user, CallService calls) =>
+            calls.GetHistoryAsync(GetUserId(user)))
+            .RequireAuthorization();
+
         var group = app.MapGroup("/chats").RequireAuthorization();
 
         group.MapGet("", (ClaimsPrincipal user, ChatService chats) =>

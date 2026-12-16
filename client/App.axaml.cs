@@ -26,8 +26,9 @@ public partial class App : Application
             var authService = new ApiAuthService(Program.ServerHost, Program.ServerPort);
 
             var chatConnection = new ChatConnection(serverAddress, authService);
-
-            var viewModel = new MainViewModel(authService, chatConnection);
+            var sipCallService = new SipCallService(0);
+            sipCallService.Start();
+            var viewModel = new MainViewModel(authService, chatConnection, sipCallService);
 
             desktop.Exit += (_, _) => chatConnection.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
 
