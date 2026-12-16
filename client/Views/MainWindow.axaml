@@ -296,21 +296,6 @@
                 </Button>
 
                 <Button Classes="nav"
-                        Classes.active="{Binding IsCallsTab}"
-                        Command="{Binding ShowCallsCommand}"
-                        ToolTip.Tip="Calls">
-                  <StackPanel HorizontalAlignment="Center"
-                              VerticalAlignment="Center"
-                              Spacing="3">
-                    <PathIcon Data="{StaticResource IconPhone}"
-                              Width="22"
-                              Height="22"
-                              HorizontalAlignment="Center" />
-                    <TextBlock Text="Calls" />
-                  </StackPanel>
-                </Button>
-
-                <Button Classes="nav"
                         Classes.active="{Binding IsContactsTab}"
                         Command="{Binding ShowContactsCommand}"
                         ToolTip.Tip="Contacts">
