@@ -328,6 +328,22 @@
                 </Button>
 
                 <Button Classes="nav"
+                        Classes.active="{Binding IsCallsTab}"
+                        Command="{Binding ShowCallsCommand}"
+                        ToolTip.Tip="Calls">
+                  <StackPanel HorizontalAlignment="Center"
+                              VerticalAlignment="Center"
+                              Spacing="3">
+                    <PathIcon Data="{StaticResource IconPhone}"
+                              Width="22"
+                              Height="22"
+                              HorizontalAlignment="Center" />
+                    <TextBlock Classes="standardNavLabel" Text="Calls" />
+                    <TextBlock Classes="classicNavLabel" Text="My calls" />
+                  </StackPanel>
+                </Button>
+
+                <Button Classes="nav"
                         Classes.active="{Binding IsContactsTab}"
                         Command="{Binding ShowContactsCommand}"
                         ToolTip.Tip="Contacts">
@@ -905,7 +921,7 @@
                                  FontWeight="Bold"
                                  Foreground="{DynamicResource TextPrimaryBrush}"
                                  TextTrimming="CharacterEllipsis" />
-                      <TextBlock Text="Recent voice and video conversations"
+                      <TextBlock Text="Recent voice calls"
                                  FontSize="12"
                                  Foreground="{DynamicResource TextSecondaryBrush}"
                                  TextTrimming="CharacterEllipsis" />

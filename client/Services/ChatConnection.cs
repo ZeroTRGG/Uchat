@@ -21,6 +21,7 @@ public sealed class ChatConnection : IAsyncDisposable
     public event Action<int>? ChatRemoved;
     public event Action<bool>? OnlineChanged;
     public event Func<Task>? ChatsRefreshRequested;
+    public event Action<CallDto>? CallChanged;
 
     public ChatConnection(Uri serverAddress, IAuthService authService)
     {
@@ -39,6 +40,7 @@ public sealed class ChatConnection : IAsyncDisposable
         _hub.On<ChatDto>("ChatCreated", chat => ChatCreated?.Invoke(chat));
         _hub.On<ChatDto>("ChatUpdated", chat => ChatUpdated?.Invoke(chat));
         _hub.On<int>("ChatRemoved", chatId => ChatRemoved?.Invoke(chatId));
+        _hub.On<CallDto>("CallChanged", call => CallChanged?.Invoke(call));
         _hub.Reconnecting += _ =>
         {
             _syncFrom ??= Interlocked.Read(ref _lastVersion);
@@ -223,7 +225,18 @@ public sealed class ChatConnection : IAsyncDisposable
     {
         return _hub.InvokeAsync<Dictionary<int, string>>(
             "GetSipDestinations", chatId);
-    }   
+    }
+
+    public async Task<List<CallDto>> GetCallsAsync() =>
+        await _http.GetFromJsonAsync<List<CallDto>>("calls") ?? [];
+
+    public Task<CallDto> LogCallStartedAsync(int chatId) => _hub.InvokeAsync<CallDto>("StartCall", chatId);
+
+    public Task<CallDto> LogCallAnsweredAsync(int callId) => _hub.InvokeAsync<CallDto>("AnswerCall", callId);
+
+    public Task<CallDto> LogCallEndedAsync(int callId) => _hub.InvokeAsync<CallDto>("EndCall", callId);
+
+    public Task<CallDto?> GetIncomingCallAsync() => _hub.InvokeAsync<CallDto?>("GetIncomingCall");
 
     public Task EditAsync(int messageId, string body) => _hub.InvokeAsync("EditMessage", messageId, body);
 

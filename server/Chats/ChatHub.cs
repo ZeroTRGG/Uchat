@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.SignalR;
 namespace server.Chats;
 
 [Authorize]
-public sealed class ChatHub(ChatService chats, SipEndpointRegistry sipEndpoints) : Hub<IChatClient>
+public sealed class ChatHub(ChatService chats, CallService calls, SipEndpointRegistry sipEndpoints) : Hub<IChatClient>
 {
     private int UserId => int.Parse(Context.UserIdentifier!);
 
@@ -75,6 +75,45 @@ public sealed class ChatHub(ChatService chats, SipEndpointRegistry sipEndpoints)
 
         return addresses;
 
+    }
+
+    public Task<CallDto> StartCall(int chatId) =>
+        PublishCallAsync(() => calls.StartAsync(UserId, chatId));
+
+    public Task<CallDto> AnswerCall(int callId) =>
+        PublishCallAsync(() => calls.AnswerAsync(UserId, callId));
+
+    public async Task<CallDto> EndCall(int callId)
+    {
+        try
+        {
+            var (call, message) = await calls.EndAsync(UserId, callId);
+            await Clients.Users(call.CallerId.ToString(), call.CalleeId.ToString()).CallChanged(call);
+            if (message is not null)
+                await Clients.Users(call.CallerId.ToString(), call.CalleeId.ToString()).MessageChanged(message);
+            return call;
+        }
+        catch (ChatException e)
+        {
+            throw new HubException(e.Message);
+        }
+    }
+
+    public Task<CallDto?> GetIncomingCall() =>
+        calls.GetIncomingAsync(UserId);
+
+    private async Task<CallDto> PublishCallAsync(Func<Task<CallDto>> action)
+    {
+        try
+        {
+            var call = await action();
+            await Clients.Users(call.CallerId.ToString(), call.CalleeId.ToString()).CallChanged(call);
+            return call;
+        }
+        catch (ChatException e)
+        {
+            throw new HubException(e.Message);
+        }
     }
 
     private async Task PublishAsync(Func<Task<MessageDto>> action)

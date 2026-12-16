@@ -128,6 +128,7 @@ builder.Services.AddDbContext<ApplicationDbContext>();
 builder.Services.AddScoped<AuthService>();
 builder.Services.AddScoped<RefreshTokenService>();
 builder.Services.AddScoped<ChatService>();
+builder.Services.AddScoped<CallService>();
 builder.Services.AddSingleton<SipEndpointRegistry>();
 builder.Services.AddScoped<AvatarService>();
 
