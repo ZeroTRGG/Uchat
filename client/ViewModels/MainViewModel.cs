@@ -29,6 +29,8 @@ public partial class MainViewModel : ObservableObject
     private int _currentUserId;
     private readonly SemaphoreSlim _chatRefreshLock = new(1, 1);
     private readonly DispatcherTimer _toastTimer;
+    private readonly DispatcherTimer _dayTimer;
+    private DateTime _layoutDay = DateTime.Today;
     private bool _initialized;
     private int _callVersion;
     private int? _activeCallLogId;
@@ -52,7 +54,7 @@ public partial class MainViewModel : ObservableObject
             showToast: ShowToast);
 
         _chatConnection.MessageChanged += message => Dispatcher.UIThread.Post(() => ApplyMessage(message, isLive: true));
-        _chatConnection.ChatCreated += chat => Dispatcher.UIThread.Post(() => AddChat(chat));
+        _chatConnection.ChatCreated += chat => Dispatcher.UIThread.Post(() => AddChat(chat, createdNow: true));
         _chatConnection.ChatUpdated += chat => Dispatcher.UIThread.Post(() => AddChat(chat));
         _chatConnection.ProfileChanged += profile => Dispatcher.UIThread.Post(() =>
         {
@@ -102,6 +104,11 @@ public partial class MainViewModel : ObservableObject
             _toastTimer.Stop();
         };
 
+        // "Today" / "Yesterday" labels have to move on when the date changes while the app is open.
+        _dayTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+        _dayTimer.Tick += OnDayTimerTick;
+        _dayTimer.Start();
+
         _authService.AuthStateChanged += OnAuthStateChanged;
 
         IsAuthenticated = _authService.IsAuthenticated;
@@ -110,6 +117,12 @@ public partial class MainViewModel : ObservableObject
 
     /// <summary>Raised whenever the message list should scroll to the newest message.</summary>
     public event EventHandler? ScrollToBottomRequested;
+
+    /// <summary>
+    /// Raised when someone else's message arrives in the open chat. The view scrolls to it only
+    /// if the reader is already at the bottom; otherwise it counts it on the "scroll down" button.
+    /// </summary>
+    public event EventHandler? IncomingMessageShown;
 
     public IAuthService AuthService => _authService;
 
@@ -323,8 +336,27 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnSearchTextChanged(string value) => ApplyFilter();
 
+    /// <summary>
+    /// The chat list's highlighted item. Kept apart from <see cref="SelectedChat"/> because the
+    /// list briefly drops its selection while chats are re-sorted, which must not close the chat.
+    /// </summary>
+    [ObservableProperty]
+    private Chat? _listSelection;
+
+    /// <summary>True while <see cref="ApplyFilter"/> rearranges the visible chats.</summary>
+    private bool _isReorderingChats;
+
+    partial void OnListSelectionChanged(Chat? value)
+    {
+        if (!_isReorderingChats && value != SelectedChat)
+        {
+            SelectedChat = value;
+        }
+    }
+
     partial void OnSelectedChatChanged(Chat? value)
     {
+        ListSelection = value;
         CloseGroupEditor();
         if (value is not null)
         {
@@ -422,6 +454,28 @@ public partial class MainViewModel : ObservableObject
         IsNewChatDialogOpen = true;
     }
 
+    /// <summary>Esc: closes the topmost open popup, one at a time.</summary>
+    [RelayCommand]
+    private void Dismiss()
+    {
+        if (IsNewChatDialogOpen)
+        {
+            CloseNewChatDialog();
+        }
+        else if (IsGroupEditorOpen)
+        {
+            CloseGroupEditor();
+        }
+        else if (IsEmojiPickerOpen)
+        {
+            IsEmojiPickerOpen = false;
+        }
+        else if (IsChatSettingsOpen)
+        {
+            IsChatSettingsOpen = false;
+        }
+    }
+
     [RelayCommand]
     private void CloseNewChatDialog()
     {
@@ -516,7 +570,7 @@ public partial class MainViewModel : ObservableObject
                 : await _chatConnection.CreateChatAsync(username);
             if (!IsAuthenticated || userId != _currentUserId) return;
             CloseNewChatDialog();
-            SelectChat(AddChat(dto));
+            SelectChat(AddChat(dto, createdNow: true));
         }
         catch (Exception e) when (IsChatFailure(e))
         {
@@ -836,9 +890,11 @@ public partial class MainViewModel : ObservableObject
                 }
             }
 
+            // History of every chat is loaded up front: the list needs each chat's last
+            // message for its preview, its time and its place in the order.
             foreach (var chat in serverChats)
             {
-                AddChat(chat);
+                _ = LoadHistoryAsync(AddChat(chat));
             }
         }
 
@@ -866,7 +922,10 @@ public partial class MainViewModel : ObservableObject
                 ApplyMessage(message, isLive: false);
             }
 
-            ScrollToBottomRequested?.Invoke(this, EventArgs.Empty);
+            if (chat == SelectedChat)
+            {
+                ScrollToBottomRequested?.Invoke(this, EventArgs.Empty);
+            }
         }
         catch (Exception e) when (IsChatFailure(e))
         {
@@ -875,12 +934,21 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private Chat AddChat(ChatDto dto)
+    /// <param name="createdNow">
+    /// True for a chat created during this session: it goes to the top of the list until it
+    /// has messages. Chats loaded from the server are placed by their newest message instead.
+    /// </param>
+    private Chat AddChat(ChatDto dto, bool createdNow = false)
     {
         var id = dto.Id.ToString();
         var chat = Chats.FirstOrDefault(c => c.Id == id);
         var isNew = chat is null;
-        chat ??= new Chat { Id = id, AvatarColor = AvatarColors[dto.Id % AvatarColors.Length] };
+        chat ??= new Chat
+        {
+            Id = id,
+            AvatarColor = AvatarColors[dto.Id % AvatarColors.Length],
+            LastMessageAt = createdNow ? DateTimeOffset.Now : DateTimeOffset.MinValue
+        };
         chat.IsGroup = dto.Title is not null || dto.Members.Count > 2;
         if (!chat.IsGroup && dto.Members.FirstOrDefault(m => m.Id != _currentUserId) is { } peer)
             UpdatePeer(chat, peer);
@@ -961,6 +1029,7 @@ public partial class MainViewModel : ObservableObject
 
         var id = dto.Id.ToString();
         var existing = chat.Messages.FirstOrDefault(m => m.Id == id);
+        Message? added = null;
         if (!dto.IsDeleted && existing is not null && existing.Version >= dto.Version)
         {
             return;
@@ -987,6 +1056,8 @@ public partial class MainViewModel : ObservableObject
                 Body = MessageBody(dto),
                 SenderName = dto.SenderName,
                 Timestamp = dto.SentAt.ToLocalTime().ToString("HH:mm"),
+                SenderId = dto.SenderId,
+                SentAt = dto.SentAt,
                 IsOutgoing = dto.SenderId == _currentUserId,
                 IsEdited = dto.EditedAt is not null,
                 Version = dto.Version,
@@ -999,6 +1070,7 @@ public partial class MainViewModel : ObservableObject
                 index++;
             }
             chat.Messages.Insert(index, message);
+            added = message;
 
             if (isLive && !message.IsOutgoing && chat != SelectedChat)
             {
@@ -1006,13 +1078,55 @@ public partial class MainViewModel : ObservableObject
             }
         }
 
+        UpdateChatSummary(chat);
+
+        // Only new messages move the view: an edit or a deletion leaves the reader where they are.
+        if (added is not null && chat == SelectedChat)
+        {
+            if (added.IsOutgoing || !isLive)
+            {
+                ScrollToBottomRequested?.Invoke(this, EventArgs.Empty);
+            }
+            else
+            {
+                IncomingMessageShown?.Invoke(this, EventArgs.Empty);
+            }
+        }
+    }
+
+    private void OnDayTimerTick(object? sender, EventArgs e)
+    {
+        var today = DateTime.Today;
+        if (today == _layoutDay)
+        {
+            return;
+        }
+
+        _layoutDay = today;
+        foreach (var chat in Chats)
+        {
+            chat.RefreshMessageLayout();
+            chat.LastMessageTime = MessageLayout.FormatListTime(chat.LastMessageAt, today);
+        }
+    }
+
+    /// <summary>
+    /// Preview text and time in the chat list, and the chat's place in it: the chat with the
+    /// newest message goes first (pinned chats stay above the rest).
+    /// </summary>
+    private void UpdateChatSummary(Chat chat)
+    {
         var last = chat.Messages.LastOrDefault();
         chat.PreviewText = last?.Body ?? string.Empty;
-        chat.LastMessageTime = last?.Timestamp ?? string.Empty;
 
-        if (chat == SelectedChat)
+        // A chat without messages keeps its time, e.g. the moment it was created in this session.
+        var lastAt = last?.SentAt ?? chat.LastMessageAt;
+        chat.LastMessageTime = MessageLayout.FormatListTime(lastAt, DateTime.Today);
+
+        if (lastAt != chat.LastMessageAt)
         {
-            ScrollToBottomRequested?.Invoke(this, EventArgs.Empty);
+            chat.LastMessageAt = lastAt;
+            ApplyFilter();
         }
     }
 
@@ -1033,26 +1147,34 @@ public partial class MainViewModel : ObservableObject
             .ThenByDescending(chat => chat.LastMessageAt)
             .ToList();
 
-        for (int i = VisibleChats.Count - 1; i >= 0; i--)
+        _isReorderingChats = true;
+        try
         {
-            if (!sortedMatches.Contains(VisibleChats[i]))
+            for (int i = VisibleChats.Count - 1; i >= 0; i--)
             {
-                VisibleChats.RemoveAt(i);
+                if (!sortedMatches.Contains(VisibleChats[i]))
+                {
+                    VisibleChats.RemoveAt(i);
+                }
+            }
+
+            for (int targetIndex = 0; targetIndex < sortedMatches.Count; targetIndex++)
+            {
+                var item = sortedMatches[targetIndex];
+                var currentIndex = VisibleChats.IndexOf(item);
+                if (currentIndex < 0)
+                {
+                    VisibleChats.Insert(targetIndex, item);
+                }
+                else if (currentIndex != targetIndex)
+                {
+                    VisibleChats.Move(currentIndex, targetIndex);
+                }
             }
         }
-
-        for (int targetIndex = 0; targetIndex < sortedMatches.Count; targetIndex++)
+        finally
         {
-            var item = sortedMatches[targetIndex];
-            var currentIndex = VisibleChats.IndexOf(item);
-            if (currentIndex < 0)
-            {
-                VisibleChats.Insert(targetIndex, item);
-            }
-            else if (currentIndex != targetIndex)
-            {
-                VisibleChats.Move(currentIndex, targetIndex);
-            }
+            _isReorderingChats = false;
         }
 
         if (previousSelection is not null && VisibleChats.Contains(previousSelection))
@@ -1068,6 +1190,9 @@ public partial class MainViewModel : ObservableObject
         {
             SelectedChat = null;
         }
+
+        // Put the list's highlight back on the open chat after the moves.
+        ListSelection = SelectedChat;
 
         OnPropertyChanged(nameof(ChatCountLabel));
         OnPropertyChanged(nameof(HasVisibleChats));
