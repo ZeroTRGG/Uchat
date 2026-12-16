@@ -64,6 +64,8 @@ public partial class Message : ObservableObject
     [ObservableProperty]
     private bool _showSenderName;
 
+    public bool IsCall { get; set; }
+
     [ObservableProperty]
     private string _draft = string.Empty;
 
