@@ -36,6 +36,8 @@ public partial class Message : ObservableObject
 
     public long Version { get; set; }
 
+    public bool IsCall { get; set; }
+
     [ObservableProperty]
     private string _draft = string.Empty;
 
