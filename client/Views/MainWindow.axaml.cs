@@ -3,6 +3,8 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Markup.Xaml.Styling;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 
@@ -11,6 +13,20 @@ namespace AeroChat.Views;
 public partial class MainWindow : Window
 {
     private MainViewModel? _viewModel;
+    private readonly ResourceInclude _classicBlue = new(new Uri("avares://AeroChat/"))
+    {
+        Source = new Uri("avares://AeroChat/Styles/ClassicBlue.axaml")
+    };
+    private readonly ResourceInclude _midnight = new(new Uri("avares://AeroChat/"))
+    {
+        Source = new Uri("avares://AeroChat/Styles/Midnight.axaml")
+    };
+    private readonly ResourceInclude _teaGarden = new(new Uri("avares://AeroChat/"))
+    {
+        Source = new Uri("avares://AeroChat/Styles/TeaGarden.axaml")
+    };
+    private GridLength _directoryWidth = new(280);
+    private ResourceInclude? _activePalette;
 
     public MainWindow()
     {
@@ -18,6 +34,18 @@ public partial class MainWindow : Window
 
         DataContextChanged += OnDataContextChanged;
         Loaded += OnLoaded;
+        MainShell.SizeChanged += (_, e) => ApplyChatListLimit(e.NewSize.Width);
+    }
+
+    /// <summary>The chat list may be dragged up to 75% of the window, keeping room for the conversation.</summary>
+    private void ApplyChatListLimit(double totalWidth)
+    {
+        const double railAndSplitter = 64 + 5;
+        const double minConversation = 240;
+
+        var column = MainShell.ColumnDefinitions[1];
+        var limit = Math.Min(totalWidth * 0.75, totalWidth - railAndSplitter - minConversation);
+        column.MaxWidth = Math.Max(column.MinWidth, limit);
     }
 
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
@@ -30,11 +58,16 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnLoaded(object? sender, RoutedEventArgs e)
+    private async void OnLoaded(object? sender, RoutedEventArgs e)
     {
         UpdateWindowStateVisuals();
+
+        if (_viewModel is not null)
+        {
+            await _viewModel.InitializeAsync();
+        }
+
         ScrollMessagesToEnd();
-        TrySaveVerificationScreenshot();
     }
 
     private async void TrySaveVerificationScreenshot()
@@ -90,6 +123,7 @@ public partial class MainWindow : Window
         if (_viewModel is not null)
         {
             _viewModel.ScrollToBottomRequested -= OnScrollToBottomRequested;
+            _viewModel.SettingsViewModel.Settings.PropertyChanged -= OnAppearanceChanged;
         }
 
         _viewModel = DataContext as MainViewModel;
@@ -97,9 +131,88 @@ public partial class MainWindow : Window
         if (_viewModel is not null)
         {
             _viewModel.ScrollToBottomRequested += OnScrollToBottomRequested;
+            _viewModel.SettingsViewModel.Settings.PropertyChanged += OnAppearanceChanged;
         }
 
+        ApplyTheme();
         ScrollMessagesToEnd();
+    }
+
+    private void OnAppearanceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(Models.AppSettings.ThemeName))
+            ApplyTheme();
+    }
+
+    private void ApplyTheme()
+    {
+        var theme = _viewModel?.SettingsViewModel.Settings.ThemeName;
+        var midnight = theme == Models.AppSettings.Midnight;
+        var teaGarden = theme == Models.AppSettings.TeaGarden;
+        var classic = midnight || theme == Models.AppSettings.ClassicBlue;
+        var palette = theme switch
+        {
+            Models.AppSettings.Midnight => _midnight,
+            Models.AppSettings.TeaGarden => _teaGarden,
+            _ => null
+        };
+        // Both themes use the same base resources for shadows and wallpaper.
+        if (_activePalette != null && _activePalette != palette)
+            Resources.MergedDictionaries.Remove(_activePalette);
+        if (classic && !Resources.MergedDictionaries.Contains(_classicBlue))
+            Resources.MergedDictionaries.Add(_classicBlue);
+        else if (!classic)
+            Resources.MergedDictionaries.Remove(_classicBlue);
+        if (palette != null && palette != _activePalette)
+            Resources.MergedDictionaries.Add(palette);
+        _activePalette = palette;
+        RequestedThemeVariant = midnight ? ThemeVariant.Dark : ThemeVariant.Light;
+        var vk2010 = theme == Models.AppSettings.ClassicBlue;
+        Classes.Set("vk2010", vk2010);
+        // Keep the definitions in place: changing their count during a theme switch
+        // invalidates Avalonia's cached cell ranges while controls move between rows.
+        WindowBody.RowDefinitions[0].Height = new GridLength(vk2010 ? 42 : 32);
+        WindowBody.RowDefinitions[2].Height = new GridLength(midnight ? 24 : 0);
+        MainShell.ColumnDefinitions[0].Width = new GridLength(vk2010 ? 150 : 64);
+        var directory = MainShell.ColumnDefinitions[1];
+        if (vk2010 && DirectoryPage.IsVisible)
+            _directoryWidth = directory.Width;
+        directory.MinWidth = vk2010 ? 0 : 200;
+        if (vk2010 || !DirectoryPage.IsVisible)
+            directory.Width = vk2010 ? new GridLength(0) : _directoryWidth;
+        MainShell.ColumnDefinitions[2].Width = new GridLength(vk2010 ? 0 : 5);
+        DirectorySplitter.IsVisible = !vk2010;
+        DirectoryPage.IsVisible = !vk2010;
+        StandardChatHost.IsVisible = !vk2010;
+        ClassicChatHost.IsVisible = vk2010;
+        Classes.Set("tea", teaGarden);
+        Classes.Set("classic", classic);
+        Classes.Set("midnight", midnight);
+        UpdateWindowStateVisuals();
+    }
+
+    private void OnClassicBackToChats(object? sender, RoutedEventArgs e)
+    {
+        if (Classes.Contains("vk2010") && _viewModel is not null)
+            _viewModel.SelectedChat = null;
+    }
+
+    private void OnMessageContextRequested(object? sender, ContextRequestedEventArgs e)
+    {
+        if (sender is not Border { DataContext: Models.Message { IsOutgoing: true,
+            IsEditing: false, IsConfirmingDelete: false, IsSaving: false } message } bubble)
+            return;
+
+        var menu = new ContextMenu
+        {
+            Items =
+            {
+                new MenuItem { Header = "Edit", Command = message.BeginEditCommand },
+                new MenuItem { Header = "Delete", Command = message.BeginDeleteCommand }
+            }
+        };
+        menu.Open(bubble);
+        e.Handled = true;
     }
 
     private void OnScrollToBottomRequested(object? sender, EventArgs e) => ScrollMessagesToEnd();
@@ -136,7 +249,7 @@ public partial class MainWindow : Window
 
         if (WindowFrame is not null)
         {
-            WindowFrame.CornerRadius = maximized ? new CornerRadius(0) : new CornerRadius(12);
+            WindowFrame.CornerRadius = new CornerRadius(maximized || Classes.Contains("classic") ? 0 : 12);
         }
 
         if (RootLayout is not null)

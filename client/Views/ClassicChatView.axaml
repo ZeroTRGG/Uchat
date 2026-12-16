@@ -1,0 +1,141 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:models="using:AeroChat.Models"
+             xmlns:converters="using:AeroChat.Converters"
+             x:Class="AeroChat.Views.ClassicChatView">
+  <UserControl.Resources><converters:PathToBitmapConverter x:Key="PathToBitmap" /><converters:CountToBoolConverter x:Key="CountToBool" /></UserControl.Resources>
+  <Grid IsVisible="{Binding IsChatsTab}" Background="White" RowDefinitions="Auto,Auto,*">
+    <Border Background="#E9EDF1" BorderBrush="#D9E0E7" BorderThickness="0,0,0,1" Padding="14,10">
+      <Grid ColumnDefinitions="*,Auto">
+        <TextBlock Text="My messages" FontWeight="Bold" Foreground="#2B587A" />
+        <TextBlock Grid.Column="1" Text="{Binding ChatCountLabel}" Foreground="#777777" />
+      </Grid>
+    </Border>
+    <Border Grid.Row="1" BorderBrush="#D9E0E7" BorderThickness="0,0,0,1" Padding="12,8">
+      <Grid ColumnDefinitions="*,Auto,Auto">
+        <Button x:Name="AllMessagesButton" Classes="jelly glass" Content="All messages" Click="OnBackToMessages" HorizontalAlignment="Left" />
+        <Button Grid.Column="1" x:Name="AddContactButton" Classes="jelly blue" Content="Add contact" Command="{Binding AddContactCommand}" />
+        <Button Grid.Column="2" x:Name="CreateGroupButton" Classes="jelly blue" Content="Create group" Command="{Binding NewGroupCommand}" Margin="8,0,0,0" />
+      </Grid>
+    </Border>
+
+    <!-- Directory and conversation occupy the same page, with mutually exclusive visibility. -->
+    <Grid Grid.Row="2" RowDefinitions="Auto,*" IsVisible="{Binding !HasSelectedChat}">
+      <Border Background="#F7F7F7" Padding="14,12" BorderBrush="#E7EAED" BorderThickness="0,0,0,1">
+        <TextBox x:Name="DirectorySearch" Watermark="Search messages or people" Text="{Binding SearchText, Mode=TwoWay}" MinHeight="28" Padding="6,4" />
+      </Border>
+      <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <ItemsControl ItemsSource="{Binding VisibleChats}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate DataType="models:Chat">
+              <Button Classes="classicConversationRow" Command="{Binding $parent[UserControl].DataContext.SelectChatCommand}" CommandParameter="{Binding}">
+                <Grid ColumnDefinitions="50,145,*,60" Margin="12,10">
+                  <Border Width="42" Height="42" Background="#DCE3E9" VerticalAlignment="Top">
+                    <Grid>
+                      <TextBlock IsVisible="{Binding Avatar, Converter={x:Static ObjectConverters.IsNull}}" Text="{Binding AvatarInitials}" Foreground="#6C8298" FontSize="15" FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                      <Image Source="{Binding Avatar}" Stretch="UniformToFill" />
+                    </Grid>
+                  </Border>
+                  <StackPanel Grid.Column="1" Margin="8,2,10,0" Spacing="5">
+                    <TextBlock Text="{Binding DisplayName}" Foreground="#2B587A" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="Online" Foreground="#999999" IsVisible="{Binding IsOnline}" />
+                  </StackPanel>
+                  <TextBlock Grid.Column="2" Text="{Binding PreviewText}" TextTrimming="CharacterEllipsis" Foreground="#666666" Margin="6,2,12,0" />
+                  <StackPanel Grid.Column="3" Spacing="6" HorizontalAlignment="Right">
+                    <TextBlock Text="{Binding LastMessageTime}" Foreground="#999999" />
+                    <TextBlock Text="{Binding UnreadCount}" Foreground="#2B587A" IsVisible="{Binding UnreadCount, Converter={StaticResource CountToBool}}" />
+                  </StackPanel>
+                </Grid>
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+      <TextBlock Grid.Row="1" Text="No conversations found." Foreground="#777777" HorizontalAlignment="Center" VerticalAlignment="Center" IsVisible="{Binding !HasVisibleChats}" />
+    </Grid>
+
+    <Grid Grid.Row="2" RowDefinitions="Auto,*,Auto" IsVisible="{Binding HasSelectedChat}">
+      <Border Padding="14,10" BorderBrush="#E7EAED" BorderThickness="0,0,0,1">
+        <Grid ColumnDefinitions="*,Auto">
+          <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,16,0">
+            <Image Source="{Binding SelectedChat.Avatar}" Width="32" Height="32" Margin="0,0,8,0" Stretch="UniformToFill"
+                   IsVisible="{Binding SelectedChat.Avatar, Converter={x:Static ObjectConverters.IsNotNull}}" />
+            <TextBlock Grid.Column="1" Text="{Binding SelectedChat.DisplayName}" FontWeight="Bold" Foreground="#2B587A" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="2" Text="Online" Foreground="#999999" Margin="8,0,0,0" IsVisible="{Binding IsSelectedChatOnline}" />
+          </Grid>
+          <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
+            <Button x:Name="ClassicCallButton" Classes="jelly glass" Content="Call" Command="{Binding StartCallCommand}" IsVisible="{Binding !SelectedChat.IsGroup, FallbackValue=False}" />
+            <Button Classes="jelly glass" Content="Video" Command="{Binding StartVideoCallCommand}" IsVisible="{Binding !SelectedChat.IsGroup, FallbackValue=False}" />
+            <Button x:Name="ConversationOptionsButton" Classes="jelly glass" Width="32" Height="30" Padding="0"
+                    ToolTip.Tip="Conversation options" Command="{Binding OpenConversationMenuCommand}">
+              <PathIcon Data="{StaticResource IconMore}" Width="16" Height="16" Foreground="{DynamicResource TextPrimaryBrush}" />
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Grid Grid.Row="1">
+        <ScrollViewer x:Name="HistoryScrollViewer" IsVisible="{Binding IsServerOnline}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl ItemsSource="{Binding SelectedChat.Messages}" Margin="14,8">
+            <ItemsControl.ItemTemplate>
+              <DataTemplate DataType="models:Message">
+                <Border Classes="classicMessage" Classes.outgoing="{Binding IsOutgoing}" Padding="8,10" BorderBrush="#EEEEEE" BorderThickness="0,0,0,1" ContextRequested="OnMessageContextRequested">
+                  <Grid ColumnDefinitions="125,*,45">
+                    <TextBlock Text="{Binding SenderName}" Foreground="#2B587A" FontWeight="Bold" TextWrapping="Wrap" Margin="0,0,12,0" />
+                    <StackPanel Grid.Column="1" Spacing="4" Margin="0,0,12,0">
+                      <TextBlock Text="{Binding Body}" TextWrapping="Wrap" IsVisible="{Binding !IsEditing}" />
+                      <StackPanel IsVisible="{Binding IsEditing}" Spacing="6">
+                        <TextBox Text="{Binding Draft, Mode=TwoWay}" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="4000" MaxHeight="120" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <Button Classes="jelly blue" Content="Save" Command="{Binding $parent[UserControl].DataContext.ConfirmMessageActionCommand}" CommandParameter="{Binding}" IsEnabled="{Binding !IsSaving}" />
+                          <Button Classes="jelly glass" Content="Cancel" Command="{Binding CancelActionCommand}" />
+                        </StackPanel>
+                      </StackPanel>
+                      <StackPanel IsVisible="{Binding IsConfirmingDelete}" Spacing="6">
+                        <TextBlock Text="Delete this message for everyone?" TextWrapping="Wrap" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                          <Button Classes="jelly red" Content="Delete" Command="{Binding $parent[UserControl].DataContext.ConfirmMessageActionCommand}" CommandParameter="{Binding}" IsEnabled="{Binding !IsSaving}" />
+                          <Button Classes="jelly glass" Content="Cancel" Command="{Binding CancelActionCommand}" />
+                        </StackPanel>
+                      </StackPanel>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Spacing="4">
+                      <TextBlock Text="{Binding Timestamp}" Foreground="#999999" />
+                      <TextBlock Text="edited" Foreground="#999999" IsVisible="{Binding IsEdited}" />
+                    </StackPanel>
+                  </Grid>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+        <TextBlock IsVisible="{Binding !IsServerOnline}" Text="Reconnecting…" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="#2B587A" />
+        <Border IsVisible="{Binding IsChatSettingsOpen}" Background="White" BorderBrush="#B7C7D7" BorderThickness="1" HorizontalAlignment="Right" VerticalAlignment="Top" Padding="8" Margin="0,4,14,0">
+          <StackPanel Spacing="4">
+            <Button HorizontalAlignment="Stretch" Classes="jelly glass" Content="{Binding MuteChatActionLabel}" Command="{Binding ToggleMuteChatCommand}" />
+            <Button HorizontalAlignment="Stretch" Classes="jelly glass" Content="{Binding PinChatActionLabel}" Command="{Binding TogglePinChatCommand}" />
+            <Button Classes="jelly glass" HorizontalAlignment="Stretch" Content="Edit group"
+                    IsVisible="{Binding SelectedChat.IsGroup, FallbackValue=False}" Command="{Binding EditGroupCommand}" />
+            <Button HorizontalAlignment="Stretch" Classes="jelly red" Content="Leave group" Command="{Binding LeaveChatCommand}" IsVisible="{Binding SelectedChat.IsGroup, FallbackValue=False}" />
+          </StackPanel>
+        </Border>
+      </Grid>
+      <Border Grid.Row="2" IsEnabled="{Binding IsServerOnline}" Background="#F7F7F7" BorderBrush="#D9E0E7" BorderThickness="0,1,0,0" Padding="20,14">
+        <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="72,*">
+          <Border Width="50" Height="50" Background="#DCE3E9" VerticalAlignment="Top">
+            <Grid>
+              <TextBlock IsVisible="{Binding SettingsViewModel.AvatarPath, Converter={x:Static ObjectConverters.IsNull}}" Text="{Binding CurrentUser.AvatarInitials}" Foreground="#6C8298" FontWeight="Bold" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
+              <Image Source="{Binding SettingsViewModel.AvatarPath, Converter={StaticResource PathToBitmap}}" Stretch="UniformToFill" />
+            </Grid>
+          </Border>
+          <TextBox Grid.Column="1" x:Name="ClassicComposer" Text="{Binding MessageText, Mode=TwoWay}" Watermark="Write a message…" MinHeight="64" MaxHeight="130" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="4000">
+            <TextBox.KeyBindings><KeyBinding Gesture="Control+Enter" Command="{Binding SendMessageCommand}" /></TextBox.KeyBindings>
+          </TextBox>
+          <StackPanel Grid.Row="1" Grid.Column="1" Orientation="Horizontal" Spacing="12" Margin="0,8,0,0">
+            <Button x:Name="ClassicSendButton" Classes="jelly blue" Content="Send" Command="{Binding SendMessageCommand}" Padding="20,0" Height="28" />
+            <TextBlock Text="Ctrl+Enter to send" Foreground="#999999" VerticalAlignment="Center" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Grid>
+  </Grid>
+</UserControl>
