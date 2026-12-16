@@ -1,0 +1,101 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <SolidColorBrush x:Key="TextPrimaryBrush" Color="#332B1F" />
+  <SolidColorBrush x:Key="TextSecondaryBrush" Color="#67583E" />
+  <SolidColorBrush x:Key="OnlineBrush" Color="#74BD36" />
+  <SolidColorBrush x:Key="GlassBorderBrush" Color="#978F845B" />
+  <SolidColorBrush x:Key="SelectedChatBrush" Color="#C5E1EABA" />
+  <SolidColorBrush x:Key="IncomingBubbleBorderBrush" Color="#F9FFFEEF" />
+  <SolidColorBrush x:Key="OutgoingBubbleBorderBrush" Color="#EEFAFFD0" />
+  <SolidColorBrush x:Key="WindowButtonBrush" Color="#40FFF8D7" />
+  <SolidColorBrush x:Key="WindowButtonBorderBrush" Color="#90FFF9CF" />
+  <SolidColorBrush x:Key="WindowSurface" Color="#F9EED3" />
+  <SolidColorBrush x:Key="PanelSurface" Color="#C9FFF9E7" />
+  <SolidColorBrush x:Key="CardSurface" Color="#EEFFFAEC" />
+  <SolidColorBrush x:Key="FloatingSurface" Color="#F4FFF9E9" />
+  <SolidColorBrush x:Key="CardBorder" Color="#F5FFFDF0" />
+  <SolidColorBrush x:Key="ButtonSurface" Color="#E3FFF9E7" />
+  <SolidColorBrush x:Key="ButtonBorder" Color="#C9FFFCEE" />
+  <SolidColorBrush x:Key="NavText" Color="#FFFAE8" />
+  <SolidColorBrush x:Key="NavHover" Color="#40FFFAD4" />
+  <SolidColorBrush x:Key="MessageMeta" Color="#39502A" />
+  <SolidColorBrush x:Key="ListHover" Color="#85FFFDF0" />
+  <SolidColorBrush x:Key="InputSurface" Color="#FFFDF6" />
+  <SolidColorBrush x:Key="LoginAccent" Color="#FFBD60" />
+  <SolidColorBrush x:Key="HighlightSurface" Color="#FFFBEF" />
+  <SolidColorBrush x:Key="SectionAccent" Color="#795028" />
+  <SolidColorBrush x:Key="DialogSurface" Color="#F7FFFAEE" />
+  <SolidColorBrush x:Key="MenuSurface" Color="#FAFFF8E6" />
+  <SolidColorBrush x:Key="WallpaperTint" Color="#30FCE5AB" />
+  <SolidColorBrush x:Key="ActionLink" Color="#54672D" />
+  <SolidColorBrush x:Key="EmojiIcon" Color="#73542F" />
+  <SolidColorBrush x:Key="ReadMark" Color="#396C2A" />
+  <SolidColorBrush x:Key="SearchSurface" Color="#DEFFFDF2" />
+  <SolidColorBrush x:Key="FieldFocus" Color="#FFFEF9" />
+  <SolidColorBrush x:Key="SelectedHover" Color="#D2EDF2CE" />
+  <SolidColorBrush x:Key="DividerBrush" Color="#358D6338" />
+  <SolidColorBrush x:Key="CommandAccent" Color="#7D562D" />
+  <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#B57936" />
+  <BoxShadows x:Key="ButtonShadow">0 2 5 0 #553E2C0C</BoxShadows>
+  <BoxShadows x:Key="MessageShadow">0 4 12 0 #553F250F</BoxShadows>
+  <BoxShadows x:Key="DialogShadow">0 12 30 0 #663A210D</BoxShadows>
+  <BoxShadows x:Key="PanelShadow">0 14 36 0 #663A210D</BoxShadows>
+  <LinearGradientBrush x:Key="TitleBarBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Offset="0" Color="#8DA463" />
+    <GradientStop Offset="0.52" Color="#557742" />
+    <GradientStop Offset="1" Color="#3C582C" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="NavBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Offset="0" Color="#6F8B48" />
+    <GradientStop Offset="0.52" Color="#476530" />
+    <GradientStop Offset="1" Color="#253D22" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="GreenJellyBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Offset="0" Color="#B1CE6C" />
+    <GradientStop Offset="0.48" Color="#648F30" />
+    <GradientStop Offset="0.51" Color="#426D18" />
+    <GradientStop Offset="1" Color="#749B35" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="BlueJellyBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Offset="0" Color="#FFC677" />
+    <GradientStop Offset="0.48" Color="#C47520" />
+    <GradientStop Offset="0.51" Color="#9C4E12" />
+    <GradientStop Offset="1" Color="#D7872D" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="RedJellyBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Offset="0" Color="#EF9972" />
+    <GradientStop Offset="0.52" Color="#C05030" />
+    <GradientStop Offset="1" Color="#973C29" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="UnreadBadgeBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Offset="0" Color="#FFD986" />
+    <GradientStop Offset="0.52" Color="#E59D3D" />
+    <GradientStop Offset="1" Color="#B56113" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="IncomingBubbleBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Offset="0" Color="#FAFFFFF7" />
+    <GradientStop Offset="0.52" Color="#E9FFF8E4" />
+    <GradientStop Offset="1" Color="#EFF9E8C8" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="OutgoingBubbleBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Offset="0" Color="#F5F0FFD9" />
+    <GradientStop Offset="0.48" Color="#ECCBE6A0" />
+    <GradientStop Offset="0.51" Color="#E5B1D47C" />
+    <GradientStop Offset="1" Color="#EFD0EB9C" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="ChatListBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Offset="0" Color="#FFF9F0" />
+    <GradientStop Offset="0.52" Color="#F8EBCB" />
+    <GradientStop Offset="1" Color="#E4EACB" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="ChatHeaderBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Offset="0" Color="#F9FFFFF2" />
+    <GradientStop Offset="0.52" Color="#DDFDF4DA" />
+    <GradientStop Offset="1" Color="#D3EEF0D4" />
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="InputBarBrush" StartPoint="0%,0%" EndPoint="0%,100%">
+    <GradientStop Offset="0" Color="#EEFFF9E9" />
+    <GradientStop Offset="0.52" Color="#E1F7E6BE" />
+    <GradientStop Offset="1" Color="#EBEEDBB8" />
+  </LinearGradientBrush>
+</ResourceDictionary>

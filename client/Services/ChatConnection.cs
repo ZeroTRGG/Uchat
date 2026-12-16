@@ -10,11 +10,11 @@ public sealed class ChatConnection : IAsyncDisposable
 
     private readonly HttpClient _http;
     private readonly HubConnection _hub;
-    private string? _token;
     private int _sipPort;
     private long _lastVersion;
     private long? _syncFrom;
 
+    public event Action<UserDto>? ProfileChanged;
     public event Action<MessageDto>? MessageChanged;
     public event Action<ChatDto>? ChatCreated;
     public event Action<ChatDto>? ChatUpdated;
@@ -22,16 +22,19 @@ public sealed class ChatConnection : IAsyncDisposable
     public event Action<bool>? OnlineChanged;
     public event Func<Task>? ChatsRefreshRequested;
 
-    public ChatConnection(string serverAddress)
+    public ChatConnection(Uri serverAddress, IAuthService authService)
     {
-        var address = new Uri(serverAddress);
-        _http = new HttpClient { BaseAddress = address };
-        _hub = new HubConnectionBuilder()
-            .WithUrl(new Uri(address, "hubs/chat"), options =>
-                options.AccessTokenProvider = () => Task.FromResult(_token))
-            .WithAutomaticReconnect(new RetryForever())
-            .Build();
+        _http = new HttpClient(new ChatAuthHandler(authService, serverAddress))
+        {
+            BaseAddress = serverAddress
+        };
 
+        _hub = new HubConnectionBuilder().WithUrl(new Uri(serverAddress, "hubs/chat"), options =>
+        {
+            options.AccessTokenProvider = () => authService.GetAccessTokenAsync();
+        }).WithAutomaticReconnect(new RetryForever()).Build();
+
+        _hub.On<UserDto>("ProfileChanged", profile => ProfileChanged?.Invoke(profile));
         _hub.On<MessageDto>("MessageChanged", Apply);
         _hub.On<ChatDto>("ChatCreated", chat => ChatCreated?.Invoke(chat));
         _hub.On<ChatDto>("ChatUpdated", chat => ChatUpdated?.Invoke(chat));
@@ -54,25 +57,91 @@ public sealed class ChatConnection : IAsyncDisposable
         };
     }
 
-    public async Task<UserDto> ConnectAsync(string token, int sipPort)
+    public async Task<UserDto> ConnectAsync(int sipPort)
     {
         _sipPort = sipPort;
-        _token = token;
-        _http.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", token);
         Interlocked.Exchange(ref _lastVersion, 0);
+
         _syncFrom = null;
 
         await _hub.StartAsync();
         await RegisterSipEndpointAsync();
-        return await _http.GetFromJsonAsync<UserDto>("users/me")
-            ?? throw new InvalidOperationException("The server did not return the user.");
+        return await GetMeAsync();
     }
 
-    public async Task DisconnectAsync()
+    // ---- Profile (see docs/PROFILE_BACKEND.md for the server side) ----
+
+    public async Task<UserDto> GetMeAsync() =>
+        await _http.GetFromJsonAsync<UserDto>("users/me")
+            ?? throw new InvalidOperationException("The server did not return the user.");
+
+    public async Task<UserDto> UpdateProfileAsync(UpdateProfileRequest request)
     {
-        await _hub.StopAsync();
-        _token = null;
-        _http.DefaultRequestHeaders.Authorization = null;
+        using var response = await _http.PutAsJsonAsync("users/me", request);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<UserDto>()
+            ?? throw new InvalidOperationException("The server did not return the profile.");
+    }
+
+    public async Task<UserDto> UploadAvatarAsync(string filePath)
+    {
+        using var response = await PutAvatarAsync("users/me/avatar", filePath);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadFromJsonAsync<UserDto>()
+            ?? throw new InvalidOperationException("The server did not return the profile.");
+    }
+
+    public async Task RenameGroupAsync(int chatId, string title)
+    {
+        using var response = await _http.PutAsJsonAsync($"chats/{chatId}/title", new { title });
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task UploadGroupAvatarAsync(int chatId, string filePath)
+    {
+        using var response = await PutAvatarAsync($"chats/{chatId}/avatar", filePath);
+        response.EnsureSuccessStatusCode();
+    }
+
+    public async Task DeleteGroupAvatarAsync(int chatId)
+    {
+        using var response = await _http.DeleteAsync($"chats/{chatId}/avatar");
+        response.EnsureSuccessStatusCode();
+    }
+
+    private async Task<HttpResponseMessage> PutAvatarAsync(string url, string filePath)
+    {
+        await using var stream = File.OpenRead(filePath);
+        using var content = new MultipartFormDataContent();
+        var file = new StreamContent(stream);
+        file.Headers.ContentType = new MediaTypeHeaderValue(
+            Path.GetExtension(filePath).ToLowerInvariant() switch
+            {
+                ".png" => "image/png",
+                ".webp" => "image/webp",
+                _ => "image/jpeg"
+            });
+        content.Add(file, "file", Path.GetFileName(filePath));
+
+        return await _http.PutAsync(url, content);
+    }
+
+    public async Task DeleteAvatarAsync()
+    {
+        using var response = await _http.DeleteAsync("users/me/avatar");
+        response.EnsureSuccessStatusCode();
+    }
+
+    /// <summary>Downloads an avatar by the relative URL the server gave in <c>AvatarUrl</c>; null if it is gone.</summary>
+    public async Task<byte[]?> DownloadAvatarAsync(string avatarUrl)
+    {
+        using var response = await _http.GetAsync(avatarUrl.TrimStart('/'));
+        return response.IsSuccessStatusCode ? await response.Content.ReadAsByteArrayAsync() : null;
+    }
+
+    public Task DisconnectAsync()
+    {
+        return _hub.StopAsync();
     }
 
     public async Task<List<ChatDto>> GetChatsAsync() =>
@@ -105,8 +174,21 @@ public sealed class ChatConnection : IAsyncDisposable
     {
         if (!response.IsSuccessStatusCode)
         {
-            var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
-            throw new InvalidOperationException(error?.Message ?? "The request failed.");
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized)
+                throw new InvalidOperationException("Your session expired. Please sign in again.");
+            if ((int)response.StatusCode >= 500)
+                throw new InvalidOperationException("The server is unavailable. Please try again later.");
+            try
+            {
+                var error = await response.Content.ReadFromJsonAsync<ErrorResponse>();
+                if (!string.IsNullOrWhiteSpace(error?.Message))
+                    throw new InvalidOperationException(error.Message);
+            }
+            catch (System.Text.Json.JsonException)
+            {
+                // Some HTTP errors have no JSON body.
+            }
+            throw new InvalidOperationException($"The request failed (HTTP {(int)response.StatusCode}).");
         }
     }
 

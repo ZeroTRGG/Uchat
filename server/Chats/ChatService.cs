@@ -2,6 +2,8 @@ using System.Linq.Expressions;
 using System.Runtime.InteropServices;
 using Microsoft.EntityFrameworkCore;
 using server.Datainfo;
+using server.Avatars;
+using Microsoft.AspNetCore.SignalR;
 
 namespace server.Chats;
 
@@ -19,10 +21,33 @@ public sealed class ChatService(ApplicationDbContext db)
         m.Id, m.ChatId, m.SenderId, m.Sender.Username ?? m.Sender.Email, m.Body,
         m.SentAt, m.EditedAt, m.IsDeleted, m.Version);
 
-    public async Task<UserDto?> GetUserAsync(int userId) =>
-        await db.users.Where(u => u.Id == userId)
-            .Select(u => new UserDto(u.Id, u.Username ?? u.Email, u.Email))
+    public async Task<UserDto?> GetUserAsync(int userId)
+    {
+        var user = await db.users.Where(u => u.Id == userId)
+            .Select(u => new UserDto(u.Id, u.Username ?? u.Email, u.Email, null, u.DisplayName))
             .SingleOrDefaultAsync();
+
+        return user is null ? null : user with { AvatarUrl = AvatarService.GetAvatarUrl(userId, isGroup: false) };
+    }
+
+    public async Task<UserDto?> UpdateProfileAsync(int userId, string username, string? displayName)
+    {
+        var account = await db.users.FindAsync(userId);
+        if (account is null) return null;
+        account.Username = username;
+        account.DisplayName = string.IsNullOrWhiteSpace(displayName) ? null : displayName.Trim();
+        await db.SaveChangesAsync();
+        return await GetUserAsync(userId);
+    }
+
+    public async Task NotifyProfileAsync(UserDto profile, IHubContext<ChatHub, IChatClient> hub)
+    {
+        var recipients = await db.ChatMembers
+            .Where(m => m.Chat.Members.Any(other => other.UserId == profile.Id))
+            .Select(m => m.UserId).Distinct().ToListAsync();
+        if (!recipients.Contains(profile.Id)) recipients.Add(profile.Id);
+        await hub.Clients.Users(recipients.ConvertAll(id => id.ToString())).ProfileChanged(profile);
+    }
 
     public async Task<List<ChatDto>> GetChatsAsync(int userId)
     {
@@ -155,6 +180,18 @@ public sealed class ChatService(ApplicationDbContext db)
         return (ToChatDto(chat), added.ConvertAll(u => u.Id.ToString()));
     }
 
+    public async Task<ChatDto> RenameGroupAsync(int userId, int chatId, string? title)
+    {
+        var group = await GetGroupAsync(userId, chatId);
+        var name = title?.Trim();
+        if (string.IsNullOrEmpty(name) || name.Length > MaxGroupTitleLength)
+            throw new ChatException($"A group name must contain 1–{MaxGroupTitleLength} characters.");
+
+        group.Title = name;
+        await db.SaveChangesAsync();
+        return ToChatDto(group);
+    }
+
     public async Task<ChatDto> LeaveAsync(int userId, int ChatId)
     {
         var chat = await GetGroupAsync(userId, ChatId);
@@ -210,8 +247,39 @@ public sealed class ChatService(ApplicationDbContext db)
         return text;
     }
 
-    private static ChatDto ToChatDto(Chat chat) => new(
-        chat.Id,
-        chat.Title,
-        chat.Members.ConvertAll(m => new UserDto(m.UserId, m.User.Username ?? m.User.Email, m.User.Email)));
+    private static ChatDto ToChatDto(Chat chat)
+    {
+        string? avatarUrl = null;
+
+        if (chat.Title is not null)
+        {
+            avatarUrl = AvatarService.GetAvatarUrl(chat.Id, true);
+        }
+
+        return new ChatDto(
+            chat.Id,
+            chat.Title,
+            chat.Members.ConvertAll(m => new UserDto(
+                m.UserId,
+                m.User.Username ?? m.User.Email,
+                m.User.Email,
+                AvatarService.GetAvatarUrl(m.UserId, false),
+                m.User.DisplayName)),
+            avatarUrl);
+    }
+
+
+    public async Task NotifyGroupAsync(
+        int userId,
+        int chatId,
+        IHubContext<ChatHub, IChatClient> hub)
+    {
+        var chat = await GetGroupAsync(userId, chatId);
+        var dto = ToChatDto(chat);
+
+        var members = dto.Members.Select(m => m.Id.ToString()).ToList();
+
+        await hub.Clients.Users(members).ChatUpdated(dto);
+    }
+
 }
