@@ -10,6 +10,7 @@ public sealed class ChatConnection : IAsyncDisposable
 
     private readonly HttpClient _http;
     private readonly HubConnection _hub;
+    private int _sipPort;
     private long _lastVersion;
     private long? _syncFrom;
 
@@ -20,6 +21,7 @@ public sealed class ChatConnection : IAsyncDisposable
     public event Action<int>? ChatRemoved;
     public event Action<bool>? OnlineChanged;
     public event Func<Task>? ChatsRefreshRequested;
+    public event Action<CallDto>? CallChanged;
 
     public ChatConnection(Uri serverAddress, IAuthService authService)
     {
@@ -38,6 +40,7 @@ public sealed class ChatConnection : IAsyncDisposable
         _hub.On<ChatDto>("ChatCreated", chat => ChatCreated?.Invoke(chat));
         _hub.On<ChatDto>("ChatUpdated", chat => ChatUpdated?.Invoke(chat));
         _hub.On<int>("ChatRemoved", chatId => ChatRemoved?.Invoke(chatId));
+        _hub.On<CallDto>("CallChanged", call => CallChanged?.Invoke(call));
         _hub.Reconnecting += _ =>
         {
             _syncFrom ??= Interlocked.Read(ref _lastVersion);
@@ -46,6 +49,7 @@ public sealed class ChatConnection : IAsyncDisposable
         };
         _hub.Reconnected += async _ =>
         {
+            await RegisterSipEndpointAsync();
             if (ChatsRefreshRequested is not null)
             {
                 await ChatsRefreshRequested.Invoke();
@@ -55,14 +59,15 @@ public sealed class ChatConnection : IAsyncDisposable
         };
     }
 
-    public async Task<UserDto> ConnectAsync()
+    public async Task<UserDto> ConnectAsync(int sipPort)
     {
+        _sipPort = sipPort;
         Interlocked.Exchange(ref _lastVersion, 0);
 
         _syncFrom = null;
 
         await _hub.StartAsync();
-
+        await RegisterSipEndpointAsync();
         return await GetMeAsync();
     }
 
@@ -201,6 +206,37 @@ public sealed class ChatConnection : IAsyncDisposable
     }
 
     public Task SendAsync(int chatId, string body) => _hub.InvokeAsync("SendMessage", chatId, body);
+
+    private async Task RegisterSipEndpointAsync()
+    {
+        try
+        {
+            await _hub.InvokeAsync("RegisterSipEndpoint", _sipPort);
+            SipCallService.Log($"Registered SIP port {_sipPort}");
+        }
+        catch (Exception ex)
+        {
+            // Voice registration must not prevent chat synchronization.
+            SipCallService.Log($"SIP registration failed: {ex}");
+        }
+    }
+
+    public Task<Dictionary<int, string>> GetSipDestinationsAsync(int chatId)
+    {
+        return _hub.InvokeAsync<Dictionary<int, string>>(
+            "GetSipDestinations", chatId);
+    }
+
+    public async Task<List<CallDto>> GetCallsAsync() =>
+        await _http.GetFromJsonAsync<List<CallDto>>("calls") ?? [];
+
+    public Task<CallDto> LogCallStartedAsync(int chatId) => _hub.InvokeAsync<CallDto>("StartCall", chatId);
+
+    public Task<CallDto> LogCallAnsweredAsync(int callId) => _hub.InvokeAsync<CallDto>("AnswerCall", callId);
+
+    public Task<CallDto> LogCallEndedAsync(int callId) => _hub.InvokeAsync<CallDto>("EndCall", callId);
+
+    public Task<CallDto?> GetIncomingCallAsync() => _hub.InvokeAsync<CallDto?>("GetIncomingCall");
 
     public Task EditAsync(int messageId, string body) => _hub.InvokeAsync("EditMessage", messageId, body);
 

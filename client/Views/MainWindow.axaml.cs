@@ -202,7 +202,7 @@ public partial class MainWindow : Window
 
     private void OnMessageContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (sender is not Border { DataContext: Models.Message { IsOutgoing: true,
+        if (sender is not Border { DataContext: Models.Message { IsOutgoing: true, IsCall: false,
             IsEditing: false, IsConfirmingDelete: false, IsSaving: false } message } bubble)
             return;
 
