@@ -9,6 +9,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<Chat> chats { get; set; } = null!;
     public DbSet<ChatMember> ChatMembers { get; set; } = null!;
     public DbSet<Message> messages { get; set; } = null!;
+    public DbSet<CallRecord> calls { get; set; } = null!;
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -63,5 +64,12 @@ public class ApplicationDbContext : DbContext
         modelBuilder.Entity<Message>()
             .HasIndex(m => m.Version)
             .IsUnique();
+        modelBuilder.Entity<CallRecord>(call =>
+        {
+            call.HasOne(c => c.Caller).WithMany().HasForeignKey(c => c.CallerId).OnDelete(DeleteBehavior.Restrict);
+            call.HasOne(c => c.Callee).WithMany().HasForeignKey(c => c.CalleeId).OnDelete(DeleteBehavior.Restrict);
+            call.HasIndex(c => new { c.CallerId, c.StartedAt });
+            call.HasIndex(c => new { c.CalleeId, c.StartedAt });
+        });
     }
 }
