@@ -18,7 +18,6 @@
         FontFamily="{StaticResource AeroFontFamily}">
 
   <Window.Resources>
-    <converters:HexToBrushConverter x:Key="HexToBrush" />
     <converters:CountToBoolConverter x:Key="CountToBool" />
 
     <!-- ============================ Chat list row ============================ -->
@@ -27,13 +26,13 @@
             RowDefinitions="Auto,Auto">
 
         <Grid Grid.RowSpan="2" Width="48" Height="48" VerticalAlignment="Center">
-          <Border CornerRadius="24"
-                  Background="{Binding AvatarColor, Converter={StaticResource HexToBrush}}"
+          <Border CornerRadius="{DynamicResource Radius24}"
+                  ClipToBounds="True" Classes="avatar"
                   BorderBrush="#99FFFFFF"
                   BorderThickness="1"
-                  BoxShadow="0 2 6 0 #33003A66">
+                  BoxShadow="{DynamicResource AvatarShadow}">
             <Grid>
-              <Border CornerRadius="24" IsHitTestVisible="False">
+              <Border CornerRadius="{DynamicResource Radius24}" IsHitTestVisible="False" Opacity="{DynamicResource GlossOpacity}">
                 <Border.Background>
                   <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
                     <GradientStop Color="#66FFFFFF" Offset="0" />
@@ -41,25 +40,26 @@
                   </LinearGradientBrush>
                 </Border.Background>
               </Border>
-              <TextBlock Text="{Binding AvatarInitials}"
+              <TextBlock IsVisible="{Binding Avatar, Converter={x:Static ObjectConverters.IsNull}}" Text="{Binding AvatarInitials}"
                          FontSize="16"
                          FontWeight="Bold"
-                         Foreground="White"
+                         Classes="avatarInitials"
                          HorizontalAlignment="Center"
                          VerticalAlignment="Center" />
+              <Image Source="{Binding Avatar}" Stretch="UniformToFill" />
             </Grid>
           </Border>
 
           <Border Width="12"
                   Height="12"
-                  CornerRadius="6"
-                  Background="{StaticResource OnlineBrush}"
+                  CornerRadius="{DynamicResource Radius6}"
+                  Background="{DynamicResource OnlineBrush}"
                   BorderBrush="White"
                   BorderThickness="2"
                   HorizontalAlignment="Right"
                   VerticalAlignment="Bottom"
                   IsVisible="{Binding IsOnline}"
-                  BoxShadow="0 0 5 0 #8049D133" />
+                  BoxShadow="{DynamicResource PresenceGlow}" />
         </Grid>
 
         <StackPanel Grid.Column="1"
@@ -70,7 +70,7 @@
           <PathIcon Data="{StaticResource IconPin}"
                     Width="11"
                     Height="11"
-                    Foreground="#2D97E6"
+                    Foreground="{DynamicResource CommandAccent}"
                     IsVisible="{Binding IsPinned}"
                     VerticalAlignment="Center" />
           <TextBlock Classes="chatName"
@@ -80,14 +80,14 @@
 
         <TextBlock Grid.Column="2"
                    Classes="time"
-                   Text="{Binding LastMessageTime}"
+                   IsVisible="{Binding $parent[Window].DataContext.IsServerOnline}" Text="{Binding LastMessageTime}"
                    HorizontalAlignment="Right"
                    VerticalAlignment="Center" />
 
         <TextBlock Grid.Row="1"
                    Grid.Column="1"
                    Classes="preview"
-                   Text="{Binding PreviewText}"
+                   IsVisible="{Binding $parent[Window].DataContext.IsServerOnline}" Text="{Binding PreviewText}"
                    Margin="10,1,8,0"
                    VerticalAlignment="Center" />
 
@@ -96,13 +96,13 @@
                 MinWidth="18"
                 Height="18"
                 Padding="5,0"
-                CornerRadius="9"
-                Background="{StaticResource UnreadBadgeBrush}"
+                CornerRadius="{DynamicResource Radius9}"
+                Background="{DynamicResource UnreadBadgeBrush}"
                 BorderBrush="#B3FFFFFF"
                 BorderThickness="1"
                 HorizontalAlignment="Right"
                 VerticalAlignment="Center"
-                BoxShadow="0 1 4 0 #4D2FAE1F"
+                BoxShadow="{DynamicResource UnreadShadow}"
                 IsVisible="{Binding UnreadCount, Converter={StaticResource CountToBool}}">
           <TextBlock Classes="badgeText" Text="{Binding UnreadCount}" />
         </Border>
@@ -113,10 +113,11 @@
     <DataTemplate x:Key="MessageTemplate" DataType="models:Message">
       <Grid Margin="0,3">
         <Border Classes="bubble"
+                ContextRequested="OnMessageContextRequested"
                 Classes.outgoing="{Binding IsOutgoing}"
                 Padding="0">
           <Grid>
-            <Border CornerRadius="15" IsHitTestVisible="False">
+            <Border CornerRadius="{DynamicResource Radius15}" IsHitTestVisible="False" Opacity="{DynamicResource GlossOpacity}">
               <Border.Background>
                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
                   <GradientStop Color="#59FFFFFF" Offset="0" />
@@ -127,9 +128,38 @@
               </Border.Background>
             </Border>
 
-            <StackPanel Margin="14,9,14,8" Spacing="2">
-              <TextBlock Classes="bubbleTime" FontWeight="SemiBold" Text="{Binding SenderName}" IsVisible="{Binding !IsOutgoing}" />
-              <TextBlock Classes="bubbleText" Text="{Binding Body}" />
+            <StackPanel Classes="messageContent" Spacing="2">
+              <StackPanel.Styles>
+                <Style Selector="Button">
+                  <Setter Property="FontSize" Value="12" />
+                  <Setter Property="Padding" Value="5,2" />
+                  <Setter Property="MinHeight" Value="22" />
+                  <Setter Property="Background" Value="Transparent" />
+                  <Setter Property="Foreground" Value="{DynamicResource ActionLink}" />
+                </Style>
+                <Style Selector="Button.delete">
+                  <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
+                </Style>
+              </StackPanel.Styles>
+              <TextBlock Classes="bubbleTime messageSender" FontWeight="SemiBold" Text="{Binding SenderName}" TextWrapping="Wrap" />
+              <TextBlock Classes="bubbleText" Text="{Binding Body}" IsVisible="{Binding !IsEditing}" />
+              <StackPanel IsVisible="{Binding IsOutgoing}" IsEnabled="{Binding !IsSaving}">
+                <StackPanel IsVisible="{Binding IsEditing}" Spacing="4">
+                  <TextBox Text="{Binding Draft, Mode=TwoWay}" AcceptsReturn="True"
+                           TextWrapping="Wrap" MinWidth="220" MaxHeight="160" MaxLength="4000" />
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button Content="Save" Command="{Binding $parent[Window].DataContext.ConfirmMessageActionCommand}" CommandParameter="{Binding}" />
+                    <Button Content="Cancel" Command="{Binding CancelActionCommand}" />
+                  </StackPanel>
+                </StackPanel>
+                <StackPanel IsVisible="{Binding IsConfirmingDelete}" Spacing="4">
+                  <TextBlock Classes="bubbleText" Text="Delete this message for everyone?" />
+                  <StackPanel Orientation="Horizontal" Spacing="4">
+                    <Button Classes="delete" Content="Delete" Command="{Binding $parent[Window].DataContext.ConfirmMessageActionCommand}" CommandParameter="{Binding}" />
+                    <Button Content="Cancel" Command="{Binding CancelActionCommand}" />
+                  </StackPanel>
+                </StackPanel>
+              </StackPanel>
               <StackPanel Orientation="Horizontal"
                           Spacing="4"
                           HorizontalAlignment="Right">
@@ -139,7 +169,7 @@
                           Data="{StaticResource IconCheckDouble}"
                           Width="13"
                           Height="13"
-                          Foreground="#2F8F25"
+                          Foreground="{DynamicResource ReadMark}"
                           VerticalAlignment="Center"
                           IsVisible="{Binding ShowReadReceipt}" />
               </StackPanel>
@@ -154,20 +184,20 @@
 
     <!-- ============================== Window frame ============================== -->
     <Border x:Name="WindowFrame"
-            CornerRadius="12"
-            Background="#F5FBFF"
-            BorderBrush="{StaticResource GlassBorderBrush}"
+            CornerRadius="{DynamicResource Radius12}"
+            Background="{DynamicResource WindowSurface}"
+            BorderBrush="{DynamicResource GlassBorderBrush}"
             BorderThickness="1"
             ClipToBounds="True"
-            BoxShadow="0 18 48 0 #66001A33">
-      <Grid RowDefinitions="32,*">
+            BoxShadow="{DynamicResource WindowShadow}">
+      <Grid x:Name="WindowBody" Classes="windowBody" RowDefinitions="32,*,0">
 
         <!-- ============================ Title bar ============================ -->
-        <Border Grid.Row="0"
-                Background="{StaticResource TitleBarBrush}"
+        <Border Classes="siteHeader" Grid.Row="0"
+                Background="{DynamicResource TitleBarBrush}"
                 PointerPressed="OnTitleBarPointerPressed">
           <Grid>
-            <Border IsHitTestVisible="False">
+            <Border IsHitTestVisible="False" Opacity="{DynamicResource GlossOpacity}">
               <Border.Background>
                 <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
                   <GradientStop Color="#40FFFFFF" Offset="0" />
@@ -182,17 +212,18 @@
               <StackPanel Orientation="Horizontal"
                           Spacing="8"
                           VerticalAlignment="Center">
-                <Border Width="20"
+                <TextBlock Classes="terminalPrompt" Text="&gt;_" VerticalAlignment="Center" FontSize="16" />
+                <Border Classes="brandIcon" Width="20"
                         Height="20"
-                        CornerRadius="10"
-                        Background="{StaticResource BlueJellyBrush}"
+                        CornerRadius="{DynamicResource Radius10}"
+                        Background="{DynamicResource BlueJellyBrush}"
                         BorderBrush="#99FFFFFF"
                         BorderThickness="1"
-                        BoxShadow="0 1 4 0 #40002F55">
+                        BoxShadow="{DynamicResource BrandShadow}">
                   <PathIcon Data="{StaticResource IconChat}"
                             Width="11"
                             Height="11"
-                            Foreground="White"
+                            Foreground="{DynamicResource ButtonTextBrush}"
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center" />
                 </Border>
@@ -226,7 +257,7 @@
                   <PathIcon Data="{StaticResource IconMinimize}"
                             Width="10"
                             Height="10"
-                            Foreground="White" />
+                            Foreground="{DynamicResource ButtonTextBrush}" />
                 </Button>
 
                 <Button Classes="jelly win"
@@ -237,12 +268,12 @@
                               Data="{StaticResource IconMaximize}"
                               Width="10"
                               Height="10"
-                              Foreground="White" />
+                              Foreground="{DynamicResource ButtonTextBrush}" />
                     <PathIcon x:Name="RestoreGlyph"
                               Data="{StaticResource IconRestore}"
                               Width="10"
                               Height="10"
-                              Foreground="White"
+                              Foreground="{DynamicResource ButtonTextBrush}"
                               IsVisible="False" />
                   </Panel>
                 </Button>
@@ -253,7 +284,7 @@
                   <PathIcon Data="{StaticResource IconClose}"
                             Width="10"
                             Height="10"
-                            Foreground="White" />
+                            Foreground="{DynamicResource ButtonTextBrush}" />
                 </Button>
               </StackPanel>
             </Grid>
@@ -266,23 +297,23 @@
         </Panel>
 
         <!-- ============================ Main shell ============================ -->
-        <Grid Grid.Row="1"
-              ColumnDefinitions="64,280,*"
+        <Grid x:Name="MainShell" Classes="mainShell" Grid.Row="1" RowDefinitions="0,*"
+              ColumnDefinitions="64,280,5,*"
               IsVisible="{Binding IsAuthenticated}">
 
           <!-- ========================== Navigation rail ========================= -->
-          <Border Grid.Column="0"
-                  Background="{StaticResource NavBrush}"
-                  BorderBrush="{StaticResource GlassBorderBrush}"
+          <Border x:Name="NavigationPanel" Classes="navigation" Grid.Column="0" Grid.Row="1"
+                  Background="{DynamicResource NavBrush}"
+                  BorderBrush="{DynamicResource GlassBorderBrush}"
                   BorderThickness="0,0,1,0">
             <Grid RowDefinitions="*,Auto">
-              <StackPanel Margin="0,14,0,0"
+              <StackPanel x:Name="NavigationButtons" Margin="0,14,0,0"
                           Spacing="7"
                           HorizontalAlignment="Center">
 
                 <Button Classes="nav"
                         Classes.active="{Binding IsChatsTab}"
-                        Command="{Binding ShowChatsCommand}"
+                        Command="{Binding ShowChatsCommand}" Click="OnClassicBackToChats"
                         ToolTip.Tip="Chats">
                   <StackPanel HorizontalAlignment="Center"
                               VerticalAlignment="Center"
@@ -291,7 +322,8 @@
                               Width="22"
                               Height="22"
                               HorizontalAlignment="Center" />
-                    <TextBlock Text="Chats" />
+                    <TextBlock Classes="standardNavLabel" Text="Chats" />
+                    <TextBlock Classes="classicNavLabel" Text="My messages" />
                   </StackPanel>
                 </Button>
 
@@ -306,7 +338,8 @@
                               Width="22"
                               Height="22"
                               HorizontalAlignment="Center" />
-                    <TextBlock Text="Contacts" />
+                    <TextBlock Classes="standardNavLabel" Text="Contacts" />
+                    <TextBlock Classes="classicNavLabel" Text="My friends" />
                   </StackPanel>
                 </Button>
 
@@ -321,7 +354,8 @@
                               Width="22"
                               Height="22"
                               HorizontalAlignment="Center" />
-                    <TextBlock Text="Settings" />
+                    <TextBlock Classes="standardNavLabel" Text="Settings" />
+                    <TextBlock Classes="classicNavLabel" Text="My settings" />
                   </StackPanel>
                 </Button>
               </StackPanel>
@@ -336,99 +370,154 @@
           </Border>
 
           <!-- ============================ Chat list ============================ -->
-          <Border Grid.Column="1"
-                  Background="{StaticResource ChatListBrush}"
-                  BorderBrush="{StaticResource GlassBorderBrush}"
-                  BorderThickness="0,0,1,0">
-            <Grid RowDefinitions="Auto,*">
-              <Border Grid.Row="0" Padding="12,14,12,10">
-                <Grid ColumnDefinitions="*,Auto">
-                  <Grid Grid.Column="0">
-                    <TextBox Classes="search"
-                             Watermark="Search conversations…"
-                             Text="{Binding SearchText, Mode=TwoWay}" />
-                    <PathIcon Data="{StaticResource IconSearch}"
-                              Width="14"
-                              Height="14"
-                              Foreground="{StaticResource TextSecondaryBrush}"
-                              HorizontalAlignment="Left"
+          <Grid x:Name="DirectoryPage" Classes="directoryPage" Grid.Column="1" Grid.Row="1">
+            <Border Classes="chatDirectory"
+                    IsVisible="{Binding IsChatsTab}"
+                    Background="{DynamicResource ChatListBrush}"
+                    BorderBrush="{DynamicResource GlassBorderBrush}"
+                    BorderThickness="0,0,1,0">
+              <Grid RowDefinitions="Auto,*">
+                <Border Classes="directoryToolbar" Grid.Row="0" Padding="12,14,12,10">
+                  <StackPanel Spacing="8">
+                    <Grid Grid.Column="0">
+                      <TextBox Classes="search"
+                               Watermark="Search chats…"
+                               Text="{Binding SearchText, Mode=TwoWay}" />
+                      <PathIcon Data="{StaticResource IconSearch}"
+                                Width="14"
+                                Height="14"
+                                Foreground="{DynamicResource TextSecondaryBrush}"
+                                HorizontalAlignment="Left"
+                                VerticalAlignment="Center"
+                                Margin="12,0,0,0"
+                                IsHitTestVisible="False" />
+                    </Grid>
+                    <Grid ColumnDefinitions="*,8,*">
+                      <Button Classes="jelly blue" Content="Add Contact" Command="{Binding AddContactCommand}" HorizontalAlignment="Stretch" />
+                      <Button Grid.Column="2" Classes="jelly green" Content="Create Group" Command="{Binding NewGroupCommand}" HorizontalAlignment="Stretch" />
+                    </Grid>
+                  </StackPanel>
+                </Border>
+
+                <Grid Grid.Row="1">
+                  <ListBox Classes="chatList"
+                           Margin="8,0,8,10"
+                           ItemsSource="{Binding VisibleChats}"
+                           SelectedItem="{Binding SelectedChat, Mode=TwoWay}"
+                           ItemTemplate="{StaticResource ChatItemTemplate}"
+                           ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                           ScrollViewer.VerticalScrollBarVisibility="Auto" />
+
+                  <StackPanel IsVisible="{Binding !HasVisibleChats}"
+                              HorizontalAlignment="Center"
                               VerticalAlignment="Center"
-                              Margin="12,0,0,0"
-                              IsHitTestVisible="False" />
-                  </Grid>
-
-                  <Button Grid.Column="1"
-                          Classes="jelly blue"
-                          Width="32"
-                          Height="32"
-                          Padding="0"
-                          Margin="8,0,0,0"
-                          Command="{Binding OpenNewChatDialogCommand}"
-                          ToolTip.Tip="New conversation">
-                    <TextBlock Text="+"
-                               FontSize="18"
-                               FontWeight="Bold"
-                               Foreground="White"
-                               HorizontalAlignment="Center"
-                               VerticalAlignment="Center"
-                               Margin="0,-2,0,0" />
-                  </Button>
+                              Spacing="6"
+                              Margin="16,0,16,40">
+                    <PathIcon Data="{StaticResource IconSearch}"
+                              Width="26"
+                              Height="26"
+                              Foreground="#8AA6BE"
+                              HorizontalAlignment="Center" />
+                    <TextBlock Text="No chats found"
+                               FontSize="13"
+                               FontWeight="SemiBold"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="Try another contact or chat name."
+                               FontSize="11"
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               HorizontalAlignment="Center" />
+                  </StackPanel>
                 </Grid>
-              </Border>
-
-              <Grid Grid.Row="1">
-                <ListBox Classes="chatList"
-                         Margin="8,0,8,10"
-                         ItemsSource="{Binding VisibleChats}"
-                         SelectedItem="{Binding SelectedChat, Mode=TwoWay}"
-                         ItemTemplate="{StaticResource ChatItemTemplate}"
-                         ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                         ScrollViewer.VerticalScrollBarVisibility="Auto" />
-
-                <StackPanel IsVisible="{Binding !HasVisibleChats}"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            Spacing="6"
-                            Margin="16,0,16,40">
-                  <PathIcon Data="{StaticResource IconSearch}"
-                            Width="26"
-                            Height="26"
-                            Foreground="#8AA6BE"
-                            HorizontalAlignment="Center" />
-                  <TextBlock Text="No conversations found"
-                             FontSize="13"
-                             FontWeight="SemiBold"
-                             HorizontalAlignment="Center" />
-                  <TextBlock Text="Try another name or message."
-                             FontSize="11"
-                             Foreground="{StaticResource TextSecondaryBrush}"
-                             HorizontalAlignment="Center" />
-                </StackPanel>
               </Grid>
-            </Grid>
-          </Border>
+            </Border>
+
+          </Grid>
+          <GridSplitter x:Name="DirectorySplitter" Grid.Row="1" Grid.Column="2"
+                        Width="5"
+                        ResizeDirection="Columns"
+                        ResizeBehavior="PreviousAndNext"
+                        Background="#33FFFFFF"
+                        Cursor="SizeWestEast"
+                        ToolTip.Tip="Drag to resize" />
 
           <!-- ============================ Chat panel =========================== -->
-          <Grid Grid.Column="2">
+          <Grid x:Name="ContentPanel" Classes="contentPanel" Grid.Column="3" ClipToBounds="True" Grid.Row="1">
 
-            <Grid IsVisible="{Binding IsChatsTab}"
-                  RowDefinitions="65,*,65">
+            <Grid x:Name="StandardChatHost">
+            <Grid IsVisible="{Binding IsChatsTab}">
+              <!-- Chat wallpaper -->
+              <Image Opacity="{DynamicResource GlossOpacity}" Classes="aeroWallpaper"
+                     Stretch="UniformToFill" />
+              <Border IsHitTestVisible="False" Opacity="{DynamicResource GlossOpacity}">
+                <Border.Background>
+                  <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+                    <GradientStop Color="#12FFFFFF" Offset="0" />
+                    <GradientStop Color="#00000000" Offset="0.35" />
+                    <GradientStop Color="#1F002A4D" Offset="1" />
+                  </LinearGradientBrush>
+                </Border.Background>
+              </Border>
+
+              <!-- Empty State When No Chat Selected -->
+              <Border Classes="emptyConversation" IsVisible="{Binding !HasSelectedChat}"
+                      MaxWidth="380"
+                      Margin="24"
+                      Padding="28,24"
+                      CornerRadius="{DynamicResource Radius16}"
+                      Background="{DynamicResource CardSurface}"
+                      BorderBrush="{DynamicResource CardBorder}"
+                      BorderThickness="1"
+                      BoxShadow="{DynamicResource EmptyStateShadow}"
+                      HorizontalAlignment="Center"
+                      VerticalAlignment="Center">
+                <StackPanel Spacing="10" HorizontalAlignment="Center">
+                  <Border Width="54"
+                          Height="54"
+                          CornerRadius="{DynamicResource Radius27}"
+                          Background="{DynamicResource BlueJellyBrush}"
+                          BorderBrush="#99FFFFFF"
+                          BorderThickness="1"
+                          HorizontalAlignment="Center"
+                          BoxShadow="{DynamicResource PanelIconShadow}">
+                    <PathIcon Data="{StaticResource IconChat}"
+                              Width="24"
+                              Height="24"
+                              Foreground="{DynamicResource ButtonTextBrush}"
+                              HorizontalAlignment="Center"
+                              VerticalAlignment="Center" />
+                  </Border>
+                  <TextBlock Text="Select a chat"
+                             FontSize="18"
+                             FontWeight="Bold"
+                             HorizontalAlignment="Center" />
+                  <TextBlock Text="Choose a chat, add a contact or create a group on the left."
+                             FontSize="12"
+                             Foreground="{DynamicResource TextSecondaryBrush}"
+                             TextAlignment="Center"
+                             TextWrapping="Wrap"
+                             MaxWidth="280"
+                             HorizontalAlignment="Center" />
+                </StackPanel>
+              </Border>
+
+              <Grid IsVisible="{Binding HasSelectedChat}"
+                    x:Name="ConversationBody" Classes="conversationBody" RowDefinitions="65,*,65">
 
               <!-- Chat header -->
               <Border Grid.Row="0"
-                      Background="{StaticResource ChatHeaderBrush}"
-                      BorderBrush="{StaticResource GlassBorderBrush}"
+                      Background="{DynamicResource ChatHeaderBrush}"
+                      BorderBrush="{DynamicResource GlassBorderBrush}"
                       BorderThickness="0,0,0,1">
-                <Grid ColumnDefinitions="Auto,*,Auto" Margin="18,0,14,0">
+                <Grid Classes="conversationHeading" ColumnDefinitions="Auto,*,Auto">
 
-                  <Grid Width="42" Height="42" VerticalAlignment="Center">
-                    <Border CornerRadius="21"
-                            Background="{Binding SelectedChat.AvatarColor, Converter={StaticResource HexToBrush}}"
+                  <Grid Classes="headingAvatar" Width="42" Height="42" VerticalAlignment="Center">
+                    <Border CornerRadius="{DynamicResource Radius21}"
+                            ClipToBounds="True" Classes="selectedAvatar"
                             BorderBrush="#99FFFFFF"
                             BorderThickness="1"
-                            BoxShadow="0 2 8 0 #33003A66">
+                            BoxShadow="{DynamicResource HeaderAvatarShadow}">
                       <Grid>
-                        <Border CornerRadius="21" IsHitTestVisible="False">
+                        <Border CornerRadius="{DynamicResource Radius21}" IsHitTestVisible="False" Opacity="{DynamicResource GlossOpacity}">
                           <Border.Background>
                             <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
                               <GradientStop Color="#66FFFFFF" Offset="0" />
@@ -436,77 +525,78 @@
                             </LinearGradientBrush>
                           </Border.Background>
                         </Border>
-                        <TextBlock Text="{Binding SelectedChat.AvatarInitials}"
+                        <TextBlock IsVisible="{Binding SelectedChat.Avatar, Converter={x:Static ObjectConverters.IsNull}}" Text="{Binding SelectedChat.AvatarInitials}"
                                    FontSize="15"
                                    FontWeight="Bold"
-                                   Foreground="White"
+                                   Classes="avatarInitials"
                                    HorizontalAlignment="Center"
                                    VerticalAlignment="Center" />
+                        <Image Source="{Binding SelectedChat.Avatar}" Stretch="UniformToFill" />
                       </Grid>
                     </Border>
 
                     <Border Width="11"
                             Height="11"
-                            CornerRadius="5.5"
-                            Background="{StaticResource OnlineBrush}"
+                            CornerRadius="{DynamicResource Radius5_5}"
+                            Background="{DynamicResource OnlineBrush}"
                             BorderBrush="White"
                             BorderThickness="2"
                             HorizontalAlignment="Right"
                             VerticalAlignment="Bottom"
-                            IsVisible="{Binding SelectedChat.IsOnline}"
-                            BoxShadow="0 0 6 0 #9949D133" />
+                            IsVisible="{Binding IsSelectedChatOnline}"
+                            BoxShadow="{DynamicResource HeaderPresenceGlow}" />
                   </Grid>
 
-                  <StackPanel Grid.Column="1"
-                              Margin="12,0,0,0"
-                              VerticalAlignment="Center"
+                  <StackPanel Classes="headingDetails" Grid.Column="1"
+                              Margin="12,0,12,0"
                               Spacing="1">
                     <TextBlock Classes="headerName"
-                               Text="{Binding SelectedChat.DisplayName}" />
+                               Text="{Binding SelectedChat.DisplayName}"
+                               TextTrimming="CharacterEllipsis" />
                     <StackPanel Orientation="Horizontal" Spacing="5">
                       <Border Width="7"
                               Height="7"
-                              CornerRadius="3.5"
-                              Background="{StaticResource OnlineBrush}"
+                              CornerRadius="{DynamicResource Radius3_5}"
+                              Background="{DynamicResource OnlineBrush}"
                               VerticalAlignment="Center"
-                              IsVisible="{Binding SelectedChat.IsOnline}" />
+                              IsVisible="{Binding IsSelectedChatOnline}" />
                       <Border Width="7"
                               Height="7"
-                              CornerRadius="3.5"
+                              CornerRadius="{DynamicResource Radius3_5}"
                               Background="#9FB3C6"
                               VerticalAlignment="Center"
-                              IsVisible="{Binding !SelectedChat.IsOnline}" />
+                              IsVisible="{Binding IsSelectedChatOffline}" />
                       <TextBlock Classes="online"
                                  Text="Online"
                                  VerticalAlignment="Center"
-                                 IsVisible="{Binding SelectedChat.IsOnline}" />
+                                 IsVisible="{Binding IsSelectedChatOnline}" />
                       <TextBlock Classes="offline"
                                  Text="Offline"
                                  VerticalAlignment="Center"
-                                 IsVisible="{Binding !SelectedChat.IsOnline}" />
+                                 IsVisible="{Binding IsSelectedChatOffline}" />
                     </StackPanel>
                   </StackPanel>
 
-                  <StackPanel Grid.Column="2"
+                  <StackPanel Classes="headingActions" Grid.Column="2"
                               Orientation="Horizontal"
-                              Spacing="8"
-                              VerticalAlignment="Center">
+                              Spacing="8">
 
                     <Button Classes="jelly green"
                             Height="32"
                             Padding="12,0"
+                            IsVisible="{Binding !SelectedChat.IsGroup, FallbackValue=False}"
                             Command="{Binding StartCallCommand}"
                             ToolTip.Tip="Start an audio call">
                       <StackPanel Orientation="Horizontal" Spacing="6">
                         <PathIcon Data="{StaticResource IconPhone}"
                                   Width="13"
                                   Height="13"
-                                  Foreground="White"
+                                  Foreground="{DynamicResource ButtonTextBrush}"
                                   VerticalAlignment="Center" />
                         <TextBlock Text="Call"
                                    FontSize="12"
                                    FontWeight="SemiBold"
-                                   Foreground="White"
+                                   Foreground="{DynamicResource ButtonTextBrush}"
                                    VerticalAlignment="Center" />
                       </StackPanel>
                     </Button>
@@ -520,7 +610,7 @@
                       <PathIcon Data="{StaticResource IconMore}"
                                 Width="16"
                                 Height="16"
-                                Foreground="{StaticResource TextPrimaryBrush}" />
+                                Foreground="{DynamicResource TextPrimaryBrush}" />
                     </Button>
                   </StackPanel>
                 </Grid>
@@ -528,34 +618,19 @@
 
               <!-- Message canvas -->
               <Panel Grid.Row="1">
-                <Image Source="avares://AeroChat/Assets/bliss.jpg"
-                       Stretch="UniformToFill" />
-
-                <Border IsHitTestVisible="False">
-                  <Border.Background>
-                    <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
-                      <GradientStop Color="#12FFFFFF" Offset="0" />
-                      <GradientStop Color="#00000000" Offset="0.35" />
-                      <GradientStop Color="#1F002A4D" Offset="1" />
-                    </LinearGradientBrush>
-                  </Border.Background>
-                </Border>
-
-                <ScrollViewer x:Name="MessagesScrollViewer"
+                <ScrollViewer x:Name="MessagesScrollViewer" IsVisible="{Binding IsServerOnline}"
                               VerticalScrollBarVisibility="Auto"
                               HorizontalScrollBarVisibility="Disabled">
-                  <StackPanel Margin="22,16,14,18">
-                    <Border Background="#66FFFFFF"
+                  <StackPanel Classes="messageCanvas">
+                    <Border Classes="messageDate"
                             BorderBrush="#99FFFFFF"
-                            BorderThickness="1"
-                            CornerRadius="10"
+                            CornerRadius="{DynamicResource Radius10}"
                             Padding="12,3"
                             HorizontalAlignment="Center"
-                            Margin="0,0,0,14"
-                            BoxShadow="0 1 4 0 #22002F55">
+                            BoxShadow="{DynamicResource DateShadow}">
                       <TextBlock Text="Today"
                                  FontSize="11"
-                                 Foreground="{StaticResource TextSecondaryBrush}" />
+                                 Foreground="{DynamicResource TextSecondaryBrush}" />
                     </Border>
 
                     <ItemsControl ItemsSource="{Binding SelectedChat.Messages}"
@@ -569,29 +644,68 @@
                   </StackPanel>
                 </ScrollViewer>
 
-                <!-- Toast (call / menu feedback) -->
-                <Border IsVisible="{Binding ShouldShowToast}"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Top"
-                        Margin="0,14,0,0"
-                        Padding="14,7"
-                        CornerRadius="12"
-                        Background="#E6FFFFFF"
-                        BorderBrush="#CCFFFFFF"
+                <!-- Reconnecting overlay -->
+                <Border IsVisible="{Binding !IsServerOnline}"
+                        MaxWidth="360"
+                        Margin="24"
+                        Padding="28,24"
+                        CornerRadius="16"
+                        Background="{DynamicResource ChatListBrush}"
+                        BorderBrush="#E6FFFFFF"
                         BorderThickness="1"
-                        BoxShadow="0 6 18 0 #33002F55">
-                  <StackPanel Orientation="Horizontal" Spacing="8">
-                    <PathIcon Data="{StaticResource IconSparkle}"
-                              Width="14"
-                              Height="14"
-                              Foreground="#2FAE1F"
-                              VerticalAlignment="Center" />
-                    <TextBlock Text="{Binding ToastMessage}"
+                        BoxShadow="0 12 32 0 #40002F55"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center">
+                  <StackPanel Spacing="10" HorizontalAlignment="Center">
+                    <TextBlock Text="Connection lost"
+                               FontSize="18"
+                               FontWeight="Bold"
+                               Foreground="{DynamicResource TextPrimaryBrush}"
+                               HorizontalAlignment="Center" />
+                    <TextBlock Text="Waiting for server to reconnect…"
                                FontSize="12"
-                               FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}"
-                               VerticalAlignment="Center" />
+                               Foreground="{DynamicResource TextSecondaryBrush}"
+                               TextAlignment="Center"
+                               TextWrapping="Wrap"
+                               HorizontalAlignment="Center" />
                   </StackPanel>
+                </Border>
+
+                <!-- Emoji Picker Popup -->
+                <Border HorizontalAlignment="Right"
+                        VerticalAlignment="Bottom"
+                        Margin="0,0,16,10"
+                        Width="236"
+                        Padding="10"
+                        CornerRadius="{DynamicResource Radius14}"
+                        Background="{DynamicResource MenuSurface}"
+                        BorderBrush="{DynamicResource CardBorder}"
+                        BorderThickness="1.5"
+                        BoxShadow="{DynamicResource PopupShadow}"
+                        IsVisible="{Binding IsEmojiPickerOpen}">
+                  <ItemsControl ItemsSource="{Binding QuickEmojis}">
+                    <ItemsControl.ItemsPanel>
+                      <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                      </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                      <DataTemplate>
+                        <Button Classes="jelly glass"
+                                Width="34"
+                                Height="34"
+                                Margin="2"
+                                Padding="0"
+                                Command="{Binding #RootLayout.DataContext.AppendEmojiCommand}"
+                                CommandParameter="{Binding}">
+                          <TextBlock Text="{Binding}"
+                                     FontSize="16"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center" />
+                        </Button>
+                      </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                  </ItemsControl>
                 </Border>
 
                 <!-- Conversation Settings Popup / Flyout -->
@@ -600,18 +714,18 @@
                         Margin="0,8,16,0"
                         Width="260"
                         Padding="16,14"
-                        CornerRadius="14"
-                        Background="#F7FFFFFF"
-                        BorderBrush="#E6FFFFFF"
+                        CornerRadius="{DynamicResource Radius14}"
+                        Background="{DynamicResource MenuSurface}"
+                        BorderBrush="{DynamicResource CardBorder}"
                         BorderThickness="1.5"
-                        BoxShadow="0 10 28 0 #4D002644"
+                        BoxShadow="{DynamicResource PopupShadow}"
                         IsVisible="{Binding IsChatSettingsOpen}">
                   <StackPanel Spacing="10">
                     <Grid ColumnDefinitions="*,Auto">
                       <TextBlock Text="Chat Settings"
                                  FontSize="13"
                                  FontWeight="Bold"
-                                 Foreground="{StaticResource TextPrimaryBrush}"
+                                 Foreground="{DynamicResource TextPrimaryBrush}"
                                  VerticalAlignment="Center" />
                       <Button Grid.Column="1"
                               Classes="jelly glass"
@@ -622,11 +736,11 @@
                         <PathIcon Data="{StaticResource IconClose}"
                                   Width="10"
                                   Height="10"
-                                  Foreground="{StaticResource TextPrimaryBrush}" />
+                                  Foreground="{DynamicResource TextPrimaryBrush}" />
                       </Button>
                     </Grid>
 
-                    <Border Height="1" Background="#26000000" />
+                    <Border Height="1" Background="{DynamicResource DividerBrush}" />
 
                     <Button Classes="jelly glass"
                             HorizontalAlignment="Stretch"
@@ -638,10 +752,10 @@
                         <PathIcon Data="{StaticResource IconBell}"
                                   Width="13"
                                   Height="13"
-                                  Foreground="{StaticResource TextPrimaryBrush}" />
-                        <TextBlock Text="Mute Notifications"
+                                  Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding MuteChatActionLabel}"
                                    FontSize="12"
-                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                    VerticalAlignment="Center" />
                       </StackPanel>
                     </Button>
@@ -656,14 +770,16 @@
                         <PathIcon Data="{StaticResource IconPin}"
                                   Width="13"
                                   Height="13"
-                                  Foreground="{StaticResource TextPrimaryBrush}" />
-                        <TextBlock Text="Pin Conversation"
+                                  Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding PinChatActionLabel}"
                                    FontSize="12"
-                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Foreground="{DynamicResource TextPrimaryBrush}"
                                    VerticalAlignment="Center" />
                       </StackPanel>
                     </Button>
 
+                    <Button Classes="jelly glass" HorizontalAlignment="Stretch" Content="Edit group"
+                    IsVisible="{Binding SelectedChat.IsGroup, FallbackValue=False}" Command="{Binding EditGroupCommand}" />
                     <Button Classes="jelly glass"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Left"
@@ -679,69 +795,28 @@
                   </StackPanel>
                 </Border>
 
-                <!-- New Conversation Dialog Modal -->
-                <Grid IsVisible="{Binding IsNewChatDialogOpen}"
-                      Background="#66000000"
-                      HorizontalAlignment="Stretch"
-                      VerticalAlignment="Stretch">
-                  <Border Width="340"
-                          Padding="24,20"
-                          CornerRadius="16"
-                          Background="#F5FFFFFF"
-                          BorderBrush="#E6FFFFFF"
-                          BorderThickness="1"
-                          BoxShadow="0 14 36 0 #66001E33"
-                          HorizontalAlignment="Center"
-                          VerticalAlignment="Center">
-                    <StackPanel Spacing="14">
-                      <TextBlock Text="Start New Conversation"
-                                 FontSize="16"
-                                 FontWeight="Bold"
-                                 Foreground="{StaticResource TextPrimaryBrush}" />
-                      <TextBlock Text="Enter a username, or several separated by commas for a group:"
-                                 FontSize="12"
-                                 Foreground="{StaticResource TextSecondaryBrush}"
-                                 TextWrapping="Wrap" />
-                      <TextBox Text="{Binding NewGroupTitle, Mode=TwoWay}"
-                               Watermark="Group name (optional)"
-                               CornerRadius="8"
-                               Height="36" />
-                      <TextBox Text="{Binding NewChatName, Mode=TwoWay}"
-                               Watermark="e.g. bob, carol"
-                               CornerRadius="8"
-                               Height="36" />
-                      <Grid ColumnDefinitions="*,8,*">
-                        <Button Grid.Column="0"
-                                Classes="jelly glass"
-                                Content="Cancel"
-                                Command="{Binding CloseNewChatDialogCommand}"
-                                HorizontalAlignment="Stretch" />
-                        <Button Grid.Column="2"
-                                Classes="jelly green"
-                                Content="Create"
-                                Command="{Binding CreateNewChatCommand}"
-                                HorizontalAlignment="Stretch" />
-                      </Grid>
-                    </StackPanel>
-                  </Border>
-                </Grid>
               </Panel>
 
               <!-- Composer bar -->
               <Border Grid.Row="2"
-                      Background="{StaticResource InputBarBrush}"
-                      BorderBrush="{StaticResource GlassBorderBrush}"
+                      IsEnabled="{Binding IsServerOnline}" Background="{DynamicResource InputBarBrush}"
+                      BorderBrush="{DynamicResource GlassBorderBrush}"
                       BorderThickness="0,1,0,0">
                 <Grid ColumnDefinitions="*,Auto,Auto"
                       Margin="14,0"
                       VerticalAlignment="Center">
 
+                  <TextBlock Classes="terminalPrompt" Text="&gt;" Margin="12,0,0,0" VerticalAlignment="Center"
+                             FontSize="16" ZIndex="1" IsHitTestVisible="False" />
                   <TextBox x:Name="ComposerBox"
                            Classes="composer"
                            Watermark="Type a message…"
                            Text="{Binding MessageText, Mode=TwoWay}"
-                           AcceptsReturn="False"
-                           />
+                           AcceptsReturn="False">
+                    <TextBox.KeyBindings>
+                      <KeyBinding Gesture="Enter" Command="{Binding SendMessageCommand}" />
+                    </TextBox.KeyBindings>
+                  </TextBox>
 
                   <Button Grid.Column="1"
                           Classes="jelly glass"
@@ -754,7 +829,7 @@
                     <PathIcon Data="{StaticResource IconSmile}"
                               Width="18"
                               Height="18"
-                              Foreground="#2B6D96" />
+                              Foreground="{DynamicResource EmojiIcon}" />
                   </Button>
 
                   <Button Grid.Column="2"
@@ -769,18 +844,22 @@
                       <PathIcon Data="{StaticResource IconSend}"
                                 Width="14"
                                 Height="14"
-                                Foreground="White"
+                                Foreground="{DynamicResource ButtonTextBrush}"
                                 VerticalAlignment="Center" />
                       <TextBlock Text="Send"
                                  FontSize="12"
                                  FontWeight="Bold"
-                                 Foreground="White"
+                                 Foreground="{DynamicResource ButtonTextBrush}"
                                  VerticalAlignment="Center" />
                     </StackPanel>
                   </Button>
                 </Grid>
               </Border>
+              </Grid>
             </Grid>
+
+            </Grid>
+            <views:ClassicChatView x:Name="ClassicChatHost" IsVisible="False" />
 
             <!-- ======================= Settings Tab ======================= -->
             <Panel IsVisible="{Binding IsSettingsTab}">
@@ -789,29 +868,29 @@
 
             <!-- ======================= Calls Tab (Call History) ======================= -->
             <Grid IsVisible="{Binding IsCallsTab}">
-              <Image Source="avares://AeroChat/Assets/bliss.jpg"
+              <Image Opacity="{DynamicResource GlossOpacity}" Classes="aeroWallpaper"
                      Stretch="UniformToFill" />
-              <Border Background="#40F0F8FF" />
+              <Border Background="{DynamicResource WallpaperTint}" />
 
-              <Border Width="600"
-                      Margin="0,24"
-                      Padding="28,24"
-                      CornerRadius="18"
-                      Background="#F4FFFFFF"
-                      BorderBrush="#E6FFFFFF"
+              <Border MaxWidth="640"
+                      Margin="24"
+                      Padding="24,20"
+                      CornerRadius="{DynamicResource Radius18}"
+                      Background="{DynamicResource FloatingSurface}"
+                      BorderBrush="{DynamicResource CardBorder}"
                       BorderThickness="1.5"
-                      BoxShadow="0 16 48 0 #4D002F55"
-                      HorizontalAlignment="Center"
+                      BoxShadow="{DynamicResource PanelShadow}"
+                      HorizontalAlignment="Stretch"
                       VerticalAlignment="Stretch">
                 <Grid RowDefinitions="Auto,Auto,*">
                   <Grid ColumnDefinitions="Auto,*,Auto">
                     <Border Width="44"
                             Height="44"
-                            CornerRadius="22"
-                            Background="{StaticResource GreenJellyBrush}"
-                            BorderBrush="#E6FFFFFF"
+                            CornerRadius="{DynamicResource Radius22}"
+                            Background="{DynamicResource GreenJellyBrush}"
+                            BorderBrush="{DynamicResource CardBorder}"
                             BorderThickness="1"
-                            BoxShadow="0 2 8 0 #40002F55">
+                            BoxShadow="{DynamicResource CallIconShadow}">
                       <PathIcon Data="{StaticResource IconPhone}"
                                 Width="18"
                                 Height="18"
@@ -820,14 +899,16 @@
                                 VerticalAlignment="Center" />
                     </Border>
 
-                    <StackPanel Grid.Column="1" Margin="14,0,0,0" VerticalAlignment="Center">
+                    <StackPanel Grid.Column="1" Margin="14,0,12,0" VerticalAlignment="Center">
                       <TextBlock Text="Call History"
                                  FontSize="18"
                                  FontWeight="Bold"
-                                 Foreground="{StaticResource TextPrimaryBrush}" />
+                                 Foreground="{DynamicResource TextPrimaryBrush}"
+                                 TextTrimming="CharacterEllipsis" />
                       <TextBlock Text="Recent voice and video conversations"
                                  FontSize="12"
-                                 Foreground="{StaticResource TextSecondaryBrush}" />
+                                 Foreground="{DynamicResource TextSecondaryBrush}"
+                                 TextTrimming="CharacterEllipsis" />
                     </StackPanel>
 
                     <Button Grid.Column="2"
@@ -838,179 +919,211 @@
                       <TextBlock Text="Back to Chats"
                                  FontSize="11"
                                  FontWeight="SemiBold"
-                                 Foreground="White" />
+                                 Foreground="{DynamicResource ButtonTextBrush}" />
                     </Button>
                   </Grid>
 
-                  <Border Grid.Row="1" Height="1" Background="#26000000" Margin="0,16" />
+                  <Border Grid.Row="1" Height="1" Background="{DynamicResource DividerBrush}" Margin="0,16" />
 
                   <!-- Call History List -->
-                  <ScrollViewer Grid.Row="2"
-                                VerticalScrollBarVisibility="Auto"
-                                HorizontalScrollBarVisibility="Disabled">
-                    <ItemsControl ItemsSource="{Binding CallHistory}">
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                          <Border CornerRadius="12"
-                                  Background="#F0F8FF"
-                                  BorderBrush="{StaticResource GlassBorderBrush}"
-                                  BorderThickness="1"
-                                  Padding="14,10"
-                                  Margin="0,0,0,8">
-                            <Grid ColumnDefinitions="40,*,Auto,Auto">
-                              <!-- Avatar -->
-                              <Border Width="38"
-                                      Height="38"
-                                      CornerRadius="19"
-                                      Background="{Binding AvatarColor, Converter={StaticResource HexToBrush}}"
-                                      BorderBrush="#B3FFFFFF"
-                                      BorderThickness="1"
-                                      BoxShadow="0 1 4 0 #33002644">
-                                <TextBlock Text="{Binding AvatarInitials}"
-                                           FontSize="13"
-                                           FontWeight="Bold"
-                                           Foreground="White"
-                                           HorizontalAlignment="Center"
-                                           VerticalAlignment="Center" />
-                              </Border>
+                  <Grid Grid.Row="2">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"
+                                  HorizontalScrollBarVisibility="Disabled"
+                                  IsVisible="{Binding HasCallHistory}">
+                      <ItemsControl ItemsSource="{Binding CallHistory}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate DataType="models:CallHistoryItem">
+                            <Border CornerRadius="{DynamicResource Radius12}"
+                                    Background="{DynamicResource PanelSurface}"
+                                    BorderBrush="{DynamicResource GlassBorderBrush}"
+                                    BorderThickness="1"
+                                    Padding="14,10"
+                                    Margin="0,0,0,8">
+                              <Grid ColumnDefinitions="40,*,Auto,Auto">
+                                <!-- Avatar -->
+                                <Border Width="38"
+                                        Height="38"
+                                        CornerRadius="{DynamicResource Radius19}"
+                                        Classes="avatar"
+                                        BorderBrush="#B3FFFFFF"
+                                        BorderThickness="1"
+                                        ClipToBounds="True" BoxShadow="{DynamicResource HistoryAvatarShadow}">
+                                  <Grid>
+                                    <TextBlock IsVisible="{Binding Contact.Avatar, Converter={x:Static ObjectConverters.IsNull}}"
+                                               Text="{Binding Contact.AvatarInitials}"
+                                               FontSize="13"
+                                               FontWeight="Bold"
+                                               Classes="avatarInitials"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center" />
+                                    <Image Source="{Binding Contact.Avatar}" Stretch="UniformToFill" />
+                                  </Grid>
+                                </Border>
 
-                              <!-- Name, direction & time -->
-                              <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" Spacing="2">
-                                <TextBlock Text="{Binding ContactName}"
-                                           FontSize="13"
-                                           FontWeight="Bold"
-                                           Foreground="{StaticResource TextPrimaryBrush}" />
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                  <TextBlock Text="{Binding Timestamp}"
-                                             FontSize="11"
-                                             Foreground="{StaticResource TextSecondaryBrush}" />
-                                  <TextBlock Text="•" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
-                                  <TextBlock Text="{Binding Direction}"
-                                             FontSize="11"
-                                             FontWeight="SemiBold"
-                                             Foreground="#0E71CE" />
-                                  <TextBlock Text="•" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
-                                  <TextBlock Text="{Binding CallType}"
-                                             FontSize="11"
-                                             Foreground="{StaticResource TextSecondaryBrush}" />
-                                </StackPanel>
-                              </StackPanel>
-
-                              <!-- Duration -->
-                              <TextBlock Grid.Column="2"
-                                         Text="{Binding DurationText}"
-                                         FontSize="12"
-                                         FontWeight="SemiBold"
-                                         Foreground="{StaticResource TextSecondaryBrush}"
-                                         VerticalAlignment="Center"
-                                         Margin="0,0,16,0" />
-
-                              <!-- Call back button -->
-                              <Button Grid.Column="3"
-                                      Classes="jelly green"
-                                      Height="30"
-                                      Padding="12,0"
-                                      Command="{Binding #RootLayout.DataContext.CallHistoryContactCommand}"
-                                      CommandParameter="{Binding}"
-                                      ToolTip.Tip="Call contact back">
-                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                  <PathIcon Data="{StaticResource IconPhone}"
-                                            Width="12"
-                                            Height="12"
-                                            Foreground="White"
-                                            VerticalAlignment="Center" />
-                                  <TextBlock Text="Call"
-                                             FontSize="11"
+                                <!-- Name, direction & time -->
+                                <StackPanel Grid.Column="1" Margin="12,0,10,0" VerticalAlignment="Center" Spacing="2">
+                                  <TextBlock Text="{Binding Contact.DisplayName}"
+                                             FontSize="13"
                                              FontWeight="Bold"
-                                             Foreground="White"
-                                             VerticalAlignment="Center" />
+                                             Foreground="{DynamicResource TextPrimaryBrush}"
+                                             TextTrimming="CharacterEllipsis" />
+                                  <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <TextBlock Text="{Binding Timestamp}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <TextBlock Text="•" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <TextBlock Text="{Binding Direction}"
+                                               FontSize="11"
+                                               FontWeight="SemiBold"
+                                               Foreground="{DynamicResource SectionAccent}" />
+                                    <TextBlock Text="•" FontSize="11" Foreground="{DynamicResource TextSecondaryBrush}" />
+                                    <TextBlock Text="{Binding CallType}"
+                                               FontSize="11"
+                                               Foreground="{DynamicResource TextSecondaryBrush}" />
+                                  </StackPanel>
                                 </StackPanel>
-                              </Button>
+
+                                <!-- Duration -->
+                                <TextBlock Grid.Column="2"
+                                           Text="{Binding DurationText}"
+                                           FontSize="12"
+                                           FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                           VerticalAlignment="Center"
+                                           Margin="0,0,12,0" />
+
+                                <!-- Call back button -->
+                                <Button Grid.Column="3"
+                                        Classes="jelly green"
+                                        Height="30"
+                                        Padding="12,0"
+                                        Command="{Binding #RootLayout.DataContext.CallHistoryContactCommand}"
+                                        CommandParameter="{Binding}"
+                                        ToolTip.Tip="Call contact back">
+                                  <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <PathIcon Data="{StaticResource IconPhone}"
+                                              Width="12"
+                                              Height="12"
+                                              Foreground="{DynamicResource ButtonTextBrush}"
+                                              VerticalAlignment="Center" />
+                                    <TextBlock Text="Call"
+                                               FontSize="11"
+                                               FontWeight="Bold"
+                                               Foreground="{DynamicResource ButtonTextBrush}"
+                                               VerticalAlignment="Center" />
+                                  </StackPanel>
+                                </Button>
+                              </Grid>
+                            </Border>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </ScrollViewer>
+
+                    <StackPanel IsVisible="{Binding !HasCallHistory}"
+                                HorizontalAlignment="Center"
+                                VerticalAlignment="Center"
+                                Spacing="6">
+                      <PathIcon Data="{StaticResource IconPhone}"
+                                Width="28"
+                                Height="28"
+                                Foreground="#8AA6BE"
+                                HorizontalAlignment="Center" />
+                      <TextBlock Text="No recent calls"
+                                 FontSize="14"
+                                 FontWeight="SemiBold"
+                                 HorizontalAlignment="Center" />
+                      <TextBlock Text="Start a voice or video call from any conversation."
+                                 FontSize="12"
+                                 Foreground="{DynamicResource TextSecondaryBrush}"
+                                 TextWrapping="Wrap"
+                                 TextAlignment="Center" />
+                    </StackPanel>
+                  </Grid>
+                </Grid>
+              </Border>
+            </Grid>
+
+            <Panel IsVisible="{Binding IsContactsTab}">
+              <Image Opacity="{DynamicResource GlossOpacity}" Classes="aeroWallpaper" Stretch="UniformToFill" />
+              <Border MaxWidth="460" Margin="24" Padding="24" CornerRadius="{DynamicResource Radius16}"
+                      Background="{DynamicResource FloatingSurface}" BoxShadow="{DynamicResource EmptyStateShadow}">
+                <Grid RowDefinitions="Auto,Auto,*">
+                  <TextBlock Text="Contacts" FontSize="20" FontWeight="Bold" />
+                  <Grid Grid.Row="1" Margin="0,14" ColumnDefinitions="*,8,*">
+                    <Button Classes="jelly blue" Content="Add Contact" Command="{Binding AddContactCommand}" HorizontalAlignment="Stretch" />
+                    <Button Grid.Column="2" Classes="jelly green" Content="Create Group" Command="{Binding NewGroupCommand}" HorizontalAlignment="Stretch" />
+                  </Grid>
+                  <TextBlock Grid.Row="2" IsVisible="{Binding !HasContacts}" Text="Add a contact by username to start chatting."
+                             TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" />
+                  <ScrollViewer Grid.Row="2" IsVisible="{Binding HasContacts}">
+                    <ItemsControl ItemsSource="{Binding Contacts}">
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="models:Chat">
+                          <Button Command="{Binding $parent[Window].DataContext.SelectChatCommand}"
+                                  CommandParameter="{Binding}" HorizontalAlignment="Stretch"
+                                  HorizontalContentAlignment="Stretch" Background="Transparent" Padding="8">
+                            <Grid ColumnDefinitions="36,*,Auto">
+                              <Border ClipToBounds="True" Classes="avatar" CornerRadius="{DynamicResource Radius18}" Height="36">
+                                <Grid>
+                                  <TextBlock IsVisible="{Binding Avatar, Converter={x:Static ObjectConverters.IsNull}}" Text="{Binding AvatarInitials}" Classes="avatarInitials" FontWeight="Bold"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                  <Image Source="{Binding Avatar}" Stretch="UniformToFill" />
+                                </Grid>
+                              </Border>
+                              <TextBlock Grid.Column="1" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis"
+                                         Margin="10,0" VerticalAlignment="Center" FontWeight="SemiBold" />
+                              <TextBlock Grid.Column="2" Text="Message" Foreground="{DynamicResource ActionLink}" VerticalAlignment="Center" />
                             </Grid>
-                          </Border>
+                          </Button>
                         </DataTemplate>
                       </ItemsControl.ItemTemplate>
                     </ItemsControl>
                   </ScrollViewer>
                 </Grid>
               </Border>
-            </Grid>
-
-            <!-- ======================= Contacts / Other Tab Placeholder ======================= -->
-            <Panel IsVisible="{Binding IsContactsTab}">
-              <Image Source="avares://AeroChat/Assets/bliss.jpg"
-                     Stretch="UniformToFill" />
-              <Border Background="#33F4FBFF" />
-
-              <Border Width="380"
-                      Padding="28,24"
-                      CornerRadius="16"
-                      Background="#F4FFFFFF"
-                      BorderBrush="#E6FFFFFF"
-                      BorderThickness="1"
-                      BoxShadow="0 12 32 0 #40002F55"
-                      HorizontalAlignment="Center"
-                      VerticalAlignment="Center">
-                <StackPanel Spacing="8" HorizontalAlignment="Center">
-                  <Border Width="56"
-                          Height="56"
-                          CornerRadius="28"
-                          Background="{StaticResource BlueJellyBrush}"
-                          BorderBrush="#99FFFFFF"
-                          BorderThickness="1"
-                          HorizontalAlignment="Center"
-                          BoxShadow="0 3 10 0 #40002F55">
-                    <PathIcon Data="{StaticResource IconContacts}"
-                              Width="26"
-                              Height="26"
-                              Foreground="White"
-                              HorizontalAlignment="Center"
-                              VerticalAlignment="Center" />
-                  </Border>
-
-                  <TextBlock Text="Contacts"
-                             FontSize="20"
-                             FontWeight="Bold"
-                             HorizontalAlignment="Center"
-                             Margin="0,4,0,0" />
-
-                  <TextBlock Text="Your Aero address book is synchronized and up to date."
-                             FontSize="12"
-                             Foreground="{StaticResource TextSecondaryBrush}"
-                             TextAlignment="Center"
-                             TextWrapping="Wrap"
-                             MaxWidth="280"
-                             HorizontalAlignment="Center" />
-
-                  <Button Classes="jelly blue"
-                          Content="Back to chats"
-                          Command="{Binding ShowChatsCommand}"
-                          HorizontalAlignment="Center"
-                          Margin="0,8,0,0" />
-                </StackPanel>
-              </Border>
             </Panel>
+
+            <!-- ======================= Shared Overlays (Toast, Active Call, New Chat Modal) ======================= -->
+            <!-- Toast (call / menu / settings feedback) -->
+            <Border IsVisible="{Binding ShouldShowToast}"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Top"
+                    Margin="0,14,0,0"
+                    Padding="14,7"
+                    CornerRadius="{DynamicResource Radius12}"
+                    Background="{DynamicResource HighlightSurface}"
+                    BorderBrush="{DynamicResource ButtonBorder}"
+                    BorderThickness="1"
+                    BoxShadow="{DynamicResource ToastShadow}"
+                    IsHitTestVisible="False">
+              <TextBlock Text="{Binding ToastMessage}"
+                         FontSize="12"
+                         FontWeight="SemiBold"
+                         Foreground="{DynamicResource TextPrimaryBrush}"
+                         VerticalAlignment="Center" />
+            </Border>
 
             <!-- Active Call Floating Banner -->
             <Border HorizontalAlignment="Center"
                     VerticalAlignment="Top"
-                    Margin="0,80,0,0"
+                    Margin="16,16,16,0"
                     Padding="18,10"
-                    CornerRadius="18"
+                    CornerRadius="{DynamicResource Radius18}"
                     Background="#E60D2742"
                     BorderBrush="#9980D4FF"
                     BorderThickness="1.5"
-                    BoxShadow="0 10 32 0 #8000213D"
+                    BoxShadow="{DynamicResource CallBannerShadow}"
                     IsVisible="{Binding IsInCall}">
               <Grid ColumnDefinitions="Auto,Auto,Auto">
                 <!-- Call avatar with glowing border -->
                 <Border Width="40"
                         Height="40"
-                        CornerRadius="20"
-                        Background="{Binding ActiveCallAvatarColor, Converter={StaticResource HexToBrush}}"
+                        CornerRadius="{DynamicResource Radius20}"
+                        Classes="callAvatar"
                         BorderBrush="#FFFFFF"
                         BorderThickness="1.5"
-                        BoxShadow="0 0 10 0 #8048C6F7">
+                        BoxShadow="{DynamicResource CallAvatarGlow}">
                   <TextBlock Text="{Binding ActiveCallAvatarInitials}"
                              FontSize="14"
                              FontWeight="Bold"
@@ -1028,7 +1141,7 @@
                   <StackPanel Orientation="Horizontal" Spacing="6">
                     <TextBlock Classes="callName"
                                Text="{Binding ActiveCallName}" />
-                    <Border CornerRadius="4"
+                    <Border CornerRadius="{DynamicResource Radius4}"
                             Background="#33FFFFFF"
                             Padding="6,1"
                             VerticalAlignment="Center">
@@ -1052,18 +1165,18 @@
                           Padding="0"
                           Command="{Binding ToggleMuteCommand}"
                           ToolTip.Tip="{Binding MicrophoneToolTip}">
-                    <Grid>
+                    <Panel>
                       <PathIcon Data="{StaticResource IconMic}"
                                 Width="14"
                                 Height="14"
-                                IsVisible="{Binding !IsMicrophoneMuted}"
-                                Foreground="White" />
+                                Foreground="{DynamicResource ButtonTextBrush}"
+                                IsVisible="{Binding !IsMicrophoneMuted}" />
                       <PathIcon Data="{StaticResource IconMicOff}"
                                 Width="14"
                                 Height="14"
-                                IsVisible="{Binding IsMicrophoneMuted}"
-                                Foreground="#FF9090" />
-                    </Grid>
+                                Foreground="#FF8A80"
+                                IsVisible="{Binding IsMicrophoneMuted}" />
+                    </Panel>
                   </Button>
 
                   <Button Classes="jelly red"
@@ -1075,12 +1188,12 @@
                       <PathIcon Data="{StaticResource IconHangup}"
                                 Width="14"
                                 Height="14"
-                                Foreground="White"
+                                Foreground="{DynamicResource ButtonTextBrush}"
                                 VerticalAlignment="Center" />
                       <TextBlock Text="End"
                                  FontSize="12"
                                  FontWeight="Bold"
-                                 Foreground="White"
+                                 Foreground="{DynamicResource ButtonTextBrush}"
                                  VerticalAlignment="Center" />
                     </StackPanel>
                   </Button>
@@ -1094,7 +1207,93 @@
             </Border>
 
           </Grid>
+          <Grid Grid.ColumnSpan="4" Grid.RowSpan="2" IsVisible="{Binding IsGroupEditorOpen}" Background="#66000000">
+            <Border MaxWidth="380" Margin="20" Padding="22" CornerRadius="{DynamicResource Radius16}"
+                    Background="{DynamicResource DialogSurface}" BoxShadow="{DynamicResource DialogShadow}" VerticalAlignment="Center">
+              <StackPanel Spacing="14" IsEnabled="{Binding !SaveGroupCommand.IsRunning}">
+                <TextBlock Text="Edit group" FontSize="18" FontWeight="Bold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                <Grid ColumnDefinitions="80,16,*">
+                  <Border Classes="avatar" Width="80" Height="80" CornerRadius="{DynamicResource Radius20}" ClipToBounds="True">
+                    <Grid>
+                      <TextBlock Classes="avatarInitials" Text="{Binding SelectedChat.AvatarInitials}" FontSize="24" FontWeight="Bold"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center"
+                                 IsVisible="{Binding GroupPhotoPreview, Converter={x:Static ObjectConverters.IsNull}}" />
+                      <Image Source="{Binding GroupPhotoPreview}" Stretch="UniformToFill" />
+                    </Grid>
+                  </Border>
+                  <StackPanel Grid.Column="2" Spacing="6" VerticalAlignment="Center">
+                    <Button Classes="jelly glass" Content="Choose photo" HorizontalAlignment="Stretch"
+                            Command="{Binding ChangeGroupPhotoCommand}" CommandParameter="{Binding $parent[Window].StorageProvider}" />
+                    <Button Classes="jelly glass" Content="Remove photo" HorizontalAlignment="Stretch"
+                            IsVisible="{Binding GroupPhotoPreview, Converter={x:Static ObjectConverters.IsNotNull}}"
+                            Command="{Binding RemoveGroupPhotoCommand}" />
+                  </StackPanel>
+                </Grid>
+                <StackPanel Spacing="5">
+                  <TextBlock Text="Group name" Foreground="{DynamicResource TextSecondaryBrush}" />
+                  <TextBox Text="{Binding GroupTitleDraft, Mode=TwoWay}" MaxLength="50" Watermark="Group name">
+                    <TextBox.KeyBindings>
+                      <KeyBinding Gesture="Enter" Command="{Binding SaveGroupCommand}" />
+                      <KeyBinding Gesture="Escape" Command="{Binding CloseGroupEditorCommand}" />
+                    </TextBox.KeyBindings>
+                  </TextBox>
+                </StackPanel>
+                <TextBlock Text="{Binding GroupEditError}" Foreground="{DynamicResource DangerText}" TextWrapping="Wrap"
+                           IsVisible="{Binding GroupEditError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                <Grid ColumnDefinitions="*,8,*">
+                  <Button Classes="jelly glass" HorizontalAlignment="Stretch" Content="Cancel" Command="{Binding CloseGroupEditorCommand}" />
+                  <Button Grid.Column="2" Classes="jelly green" HorizontalAlignment="Stretch" Content="Save changes" Command="{Binding SaveGroupCommand}" />
+                </Grid>
+              </StackPanel>
+            </Border>
+          </Grid>
+          <Grid x:Name="NewChatModal" Grid.ColumnSpan="3" Grid.RowSpan="2" IsVisible="{Binding IsNewChatDialogOpen}" Background="#66000000">
+            <Border MaxWidth="400" Margin="20" Padding="22" CornerRadius="{DynamicResource Radius16}"
+                    Background="{DynamicResource DialogSurface}" BoxShadow="{DynamicResource DialogShadow}" VerticalAlignment="Center">
+              <ScrollViewer>
+                <StackPanel Spacing="12" IsEnabled="{Binding !CreateNewChatCommand.IsRunning}">
+                  <TextBlock Text="{Binding DialogTitle}" FontSize="18" FontWeight="Bold" />
+                  <StackPanel IsVisible="{Binding CreatingGroup}" Spacing="8">
+                    <TextBox Text="{Binding NewGroupTitle, Mode=TwoWay}" Watermark="Group name" MaxLength="50" />
+                    <TextBlock Text="Choose members" IsVisible="{Binding HasContacts}" FontWeight="SemiBold" />
+                    <ScrollViewer MaxHeight="140" IsVisible="{Binding HasContacts}">
+                      <ItemsControl ItemsSource="{Binding GroupMembers}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <CheckBox IsChecked="{Binding Selected, Mode=TwoWay}" Content="{Binding Username}" />
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </ScrollViewer>
+                    <TextBlock Text="Add usernames separated by commas" TextWrapping="Wrap" />
+                  </StackPanel>
+                  <TextBox Text="{Binding NewChatName, Mode=TwoWay}" Watermark="Username" Height="36">
+                    <TextBox.KeyBindings>
+                      <KeyBinding Gesture="Enter" Command="{Binding CreateNewChatCommand}" />
+                    </TextBox.KeyBindings>
+                  </TextBox>
+                  <TextBlock Text="{Binding CreationError}" IsVisible="{Binding CreationError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                             Foreground="{DynamicResource DangerText}" TextWrapping="Wrap" />
+                  <Grid ColumnDefinitions="*,8,*">
+                    <Button Classes="jelly glass" Content="Cancel" Command="{Binding CloseNewChatDialogCommand}" HorizontalAlignment="Stretch" />
+                    <Button Grid.Column="2" Classes="jelly green" Content="{Binding DialogTitle}"
+                            Command="{Binding CreateNewChatCommand}" HorizontalAlignment="Stretch" />
+                  </Grid>
+                </StackPanel>
+              </ScrollViewer>
+            </Border>
+          </Grid>
         </Grid>
+        <Border Classes="desktopStatusBar" Grid.Row="2" Background="{DynamicResource PanelSurface}"
+                BorderBrush="{DynamicResource GlassBorderBrush}" BorderThickness="0,1,0,0" Padding="12,0">
+          <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+            <TextBlock Text="~/aerochat" Foreground="{DynamicResource SectionAccent}" FontSize="11" />
+            <TextBlock Grid.Column="1" Text="{Binding ActiveTabTitle, StringFormat='/{0}'}"
+                       Foreground="{DynamicResource TextPrimaryBrush}" FontSize="11" />
+            <TextBlock Grid.Column="2" Text="{Binding ChatCountLabel}" IsVisible="{Binding IsChatsTab}"
+                       Foreground="{DynamicResource TextSecondaryBrush}" FontSize="11" />
+          </Grid>
+        </Border>
       </Grid>
     </Border>
 

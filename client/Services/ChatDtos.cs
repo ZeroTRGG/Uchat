@@ -1,8 +1,14 @@
 namespace AeroChat.Services;
 
-public record UserDto(int Id, string Username, string Email);
+public record UserDto(
+    int Id, string Username, string Email,
+    string? DisplayName = null,
+    string? Bio = null,
+    string? AvatarUrl = null);
 
-public record ChatDto(int Id, string? Title, IReadOnlyList<UserDto> Members);
+public record UpdateProfileRequest(string? DisplayName, string Username, string? Bio);
+
+public record ChatDto(int Id, string? Title, IReadOnlyList<UserDto> Members, string? AvatarUrl = null);
 
 public record MessageDto(
     int Id, int ChatId, int SenderId, string SenderName, string Body,
