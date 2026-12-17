@@ -9,9 +9,6 @@ using SoundFlow.Structs;
 
 namespace AeroChat.Services;
 
-/// <summary>
-/// Cross-platform sound notification service powered by SoundFlow (miniaudio).
-/// </summary>
 public sealed class SoundService : ISoundService
 {
     private static readonly TimeSpan Cooldown = TimeSpan.FromMilliseconds(200);
@@ -136,9 +133,10 @@ public sealed class SoundService : ISoundService
                 device.MasterMixer.AddComponent(player);
             }
 
+            var cleanupToken = activePlayback.CleanupToken;
             player.Play();
 
-            _ = Task.Delay(MaxPlaybackLifetime, activePlayback.CleanupToken).ContinueWith(
+            _ = Task.Delay(MaxPlaybackLifetime, cleanupToken).ContinueWith(
                 _ => CleanupPlayback(activePlayback),
                 CancellationToken.None,
                 TaskContinuationOptions.OnlyOnRanToCompletion,
@@ -146,7 +144,7 @@ public sealed class SoundService : ISoundService
         }
         catch (Exception ex)
         {
-            Trace.TraceWarning($"SoundService playback failed: {ex.Message}");
+            Debug.WriteLine($"SoundService playback failed: {ex.Message}");
             if (registered && playback is not null)
             {
                 CleanupPlayback(playback);
@@ -178,7 +176,7 @@ public sealed class SoundService : ISoundService
             var devices = _engine.PlaybackDevices;
             if (devices is null || devices.Length == 0)
             {
-                Trace.TraceWarning("SoundService: No audio playback devices found.");
+                Debug.WriteLine("SoundService: No audio playback devices found.");
                 _isAudioUnavailable = true;
                 DisposeEngineLocked();
                 return false;
@@ -196,7 +194,7 @@ public sealed class SoundService : ISoundService
         }
         catch (Exception ex)
         {
-            Trace.TraceWarning($"SoundService initialization failed (audio disabled): {ex.Message}");
+            Debug.WriteLine($"SoundService initialization failed (audio disabled): {ex.Message}");
             _isAudioUnavailable = true;
             DisposeEngineLocked();
             return false;
@@ -218,7 +216,7 @@ public sealed class SoundService : ISoundService
             }
             catch (Exception ex)
             {
-                Trace.TraceWarning($"SoundService cleanup warning: {ex.Message}");
+                Debug.WriteLine($"SoundService cleanup warning: {ex.Message}");
             }
         }
 
@@ -243,7 +241,7 @@ public sealed class SoundService : ISoundService
         }
         catch (Exception ex)
         {
-            Trace.TraceWarning($"SoundService failed to load asset '{uri}': {ex.Message}");
+            Debug.WriteLine($"SoundService failed to load asset '{uri}': {ex.Message}");
             return null;
         }
     }
@@ -263,7 +261,6 @@ public sealed class SoundService : ISoundService
         }
         catch
         {
-            // Ignore disposal errors during fallback/shutdown.
         }
         finally
         {
@@ -276,7 +273,6 @@ public sealed class SoundService : ISoundService
         }
         catch
         {
-            // Ignore disposal errors during fallback/shutdown.
         }
         finally
         {
@@ -306,16 +302,18 @@ public sealed class SoundService : ISoundService
                 }
                 catch
                 {
-                    // Ignore cleanup errors on shutdown.
                 }
             }
-
-            DisposeEngineLocked();
         }
 
         foreach (var playback in toDispose)
         {
             playback.Dispose();
+        }
+
+        lock (_sync)
+        {
+            DisposeEngineLocked();
         }
     }
 
@@ -353,7 +351,6 @@ public sealed class SoundService : ISoundService
             }
             catch
             {
-                // Ignore cancellation errors during cleanup.
             }
 
             _cleanupCts.Dispose();
@@ -364,7 +361,6 @@ public sealed class SoundService : ISoundService
             }
             catch
             {
-                // Ignore stop errors during cleanup.
             }
 
             Player.Dispose();

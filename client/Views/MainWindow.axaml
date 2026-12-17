@@ -5,7 +5,7 @@
         xmlns:views="using:AeroChat.Views"
         xmlns:vm="using:AeroChat.ViewModels"
         x:Class="AeroChat.Views.MainWindow"
-        Title="AeroChat — People closer"
+        Title="AeroChat"
         Width="1280"
         Height="840"
         MinWidth="900"
@@ -283,12 +283,9 @@
                 <Border Width="1"
                         Height="12"
                         Background="#59FFFFFF"
-                        Margin="3,0" />
+                        Margin="3,0"
+                        IsVisible="{Binding !IsAuthenticated}" />
 
-                <TextBlock Classes="titleSub"
-                           Text="People closer"
-                           IsVisible="{Binding IsAuthenticated}"
-                           VerticalAlignment="Center" />
                 <TextBlock Classes="titleSub"
                            Text="Welcome"
                            IsVisible="{Binding !IsAuthenticated}"

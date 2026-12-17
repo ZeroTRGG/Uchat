@@ -28,6 +28,7 @@ public partial class App : Application
 
             desktop.Exit += (_, _) =>
             {
+                viewModel.SettingsViewModel.FlushPendingSave();
                 soundService.Dispose();
                 chatConnection.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
             };
