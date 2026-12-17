@@ -28,7 +28,7 @@ public partial class Message : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowReadReceipt))]
     private bool _isRead;
 
-    public int SenderId { get; set; }
+
 
     [ObservableProperty]
     private string _senderName = string.Empty;
@@ -46,6 +46,36 @@ public partial class Message : ObservableObject
     private bool _isEdited;
 
     public long Version { get; set; }
+
+    /// <summary>Server id of the author; used to group consecutive messages.</summary>
+    public int SenderId { get; init; }
+
+    /// <summary>When the server accepted the message; drives day separators and grouping.</summary>
+    public DateTimeOffset SentAt { get; init; }
+
+    // ---- Layout, filled in by MessageLayout whenever the chat's message list changes ----
+
+    /// <summary>True for the first message of a calendar day: a date separator is drawn above it.</summary>
+    [ObservableProperty]
+    private bool _showDateHeader;
+
+    /// <summary>"Today", "Yesterday" or a date; empty when <see cref="ShowDateHeader"/> is false.</summary>
+    [ObservableProperty]
+    private string _dateHeaderText = string.Empty;
+
+    /// <summary>Continues the previous message of the same author: tighter spacing, joined corners.</summary>
+    [ObservableProperty]
+    private bool _joinsPrevious;
+
+    /// <summary>The next message continues this one.</summary>
+    [ObservableProperty]
+    private bool _joinsNext;
+
+    /// <summary>The author's name is shown on the first incoming message of a group in group chats.</summary>
+    [ObservableProperty]
+    private bool _showSenderName;
+
+    public bool IsCall { get; set; }
 
     [ObservableProperty]
     private string _draft = string.Empty;

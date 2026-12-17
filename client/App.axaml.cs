@@ -21,10 +21,15 @@ public partial class App : Application
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
 
+            var serverAddress = new UriBuilder(Uri.UriSchemeHttps, Program.ServerHost, Program.ServerPort).Uri;
+
             var authService = new ApiAuthService(Program.ServerHost, Program.ServerPort);
-            var chatConnection = new ChatConnection($"http://{Program.ServerHost}:{Program.ServerPort}/");
+
+            var chatConnection = new ChatConnection(serverAddress, authService);
+            var sipCallService = new SipCallService(0);
+            sipCallService.Start();
             var soundService = new SoundService();
-            var viewModel = new MainViewModel(authService, chatConnection, soundService);
+            var viewModel = new MainViewModel(authService, chatConnection, sipCallService, soundService);
 
             desktop.Exit += (_, _) =>
             {

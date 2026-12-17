@@ -36,6 +36,10 @@ public static class ChatEndpoints
             return Results.Ok(profile);
         }).RequireAuthorization();
 
+        app.MapGet("/calls", (ClaimsPrincipal user, CallService calls) =>
+            calls.GetHistoryAsync(GetUserId(user)))
+            .RequireAuthorization();
+
         var group = app.MapGroup("/chats").RequireAuthorization();
 
         group.MapGet("", (ClaimsPrincipal user, ChatService chats) =>
@@ -87,11 +91,11 @@ public static class ChatEndpoints
             }
             catch (ChatException e)
             {
-                return Results.BadRequest(new {message = e.Message});
+                return Results.BadRequest(new { message = e.Message });
             }
         });
 
-        group.MapDelete("{chatId:int}/members/me", async (int chatId, ClaimsPrincipal user, 
+        group.MapDelete("{chatId:int}/members/me", async (int chatId, ClaimsPrincipal user,
         ChatService chats, IHubContext<ChatHub, IChatClient> hub) =>
         {
             try
@@ -103,13 +107,16 @@ public static class ChatEndpoints
                 await hub.Clients.Users(members).ChatUpdated(chat);
                 return Results.NoContent();
             }
-            catch(ChatException e)
+            catch (ChatException e)
             {
-                return Results.BadRequest(new {message = e.Message});
+                return Results.BadRequest(new { message = e.Message });
             }
         });
-        
-        app.MapHub<ChatHub>("/hubs/chat");
+
+        app.MapHub<ChatHub>("/hubs/chat", options =>
+        {
+            options.CloseOnAuthenticationExpiration = true;
+        });
     }
 
     private static int GetUserId(ClaimsPrincipal user) =>

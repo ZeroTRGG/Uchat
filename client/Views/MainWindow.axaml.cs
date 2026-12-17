@@ -35,6 +35,7 @@ public partial class MainWindow : Window
         DataContextChanged += OnDataContextChanged;
         Loaded += OnLoaded;
         MainShell.SizeChanged += (_, e) => ApplyChatListLimit(e.NewSize.Width);
+        MessagesScrollViewer.ScrollChanged += (_, _) => OnMessagesScrolled();
     }
 
     /// <summary>The chat list may be dragged up to 75% of the window, keeping room for the conversation.</summary>
@@ -58,11 +59,16 @@ public partial class MainWindow : Window
         }
     }
 
-    private void OnLoaded(object? sender, RoutedEventArgs e)
+    private async void OnLoaded(object? sender, RoutedEventArgs e)
     {
         UpdateWindowStateVisuals();
+
+        if (_viewModel is not null)
+        {
+            await _viewModel.InitializeAsync();
+        }
+
         ScrollMessagesToEnd();
-        TrySaveVerificationScreenshot();
     }
 
     private async void TrySaveVerificationScreenshot()
@@ -119,6 +125,7 @@ public partial class MainWindow : Window
         {
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel.ScrollToBottomRequested -= OnScrollToBottomRequested;
+            _viewModel.IncomingMessageShown -= OnIncomingMessageShown;
             _viewModel.SettingsViewModel.Settings.PropertyChanged -= OnAppearanceChanged;
         }
 
@@ -128,6 +135,7 @@ public partial class MainWindow : Window
         {
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
             _viewModel.ScrollToBottomRequested += OnScrollToBottomRequested;
+            _viewModel.IncomingMessageShown += OnIncomingMessageShown;
             _viewModel.SettingsViewModel.Settings.PropertyChanged += OnAppearanceChanged;
         }
 
@@ -217,7 +225,7 @@ public partial class MainWindow : Window
 
     private void OnMessageContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (sender is not Border { DataContext: Models.Message { IsOutgoing: true,
+        if (sender is not Border { DataContext: Models.Message { IsOutgoing: true, IsCall: false,
             IsEditing: false, IsConfirmingDelete: false, IsSaving: false } message } bubble)
             return;
 
@@ -233,7 +241,60 @@ public partial class MainWindow : Window
         e.Handled = true;
     }
 
-    private void OnScrollToBottomRequested(object? sender, EventArgs e) => ScrollMessagesToEnd();
+    // ------------------------------------------------ "Scroll to newest" button
+
+    /// <summary>Closer to the end than this counts as reading the newest messages.</summary>
+    private const double BottomThreshold = 60;
+
+    /// <summary>Messages from others that arrived while the reader was scrolled up.</summary>
+    private int _unseenCount;
+
+    private bool IsNearBottom =>
+        MessagesScrollViewer.Offset.Y
+        >= MessagesScrollViewer.Extent.Height - MessagesScrollViewer.Viewport.Height - BottomThreshold;
+
+    private void OnScrollToBottomRequested(object? sender, EventArgs e)
+    {
+        _unseenCount = 0;
+        ScrollMessagesToEnd();
+    }
+
+    private void OnIncomingMessageShown(object? sender, EventArgs e)
+    {
+        // Checked before the new message is laid out, so this is where the reader was.
+        if (IsNearBottom)
+        {
+            ScrollMessagesToEnd();
+            return;
+        }
+
+        _unseenCount++;
+        UpdateScrollDownButton();
+    }
+
+    private void OnMessagesScrolled()
+    {
+        if (IsNearBottom)
+        {
+            _unseenCount = 0;
+        }
+
+        UpdateScrollDownButton();
+    }
+
+    private void OnScrollDownTapped(object? sender, TappedEventArgs e)
+    {
+        _unseenCount = 0;
+        ScrollMessagesToEnd();
+        e.Handled = true;
+    }
+
+    private void UpdateScrollDownButton()
+    {
+        ScrollDownButton.IsVisible = !IsNearBottom;
+        UnseenBadge.IsVisible = _unseenCount > 0;
+        UnseenCount.Text = _unseenCount > 99 ? "99+" : _unseenCount.ToString();
+    }
 
     private void ScrollMessagesToEnd()
     {
