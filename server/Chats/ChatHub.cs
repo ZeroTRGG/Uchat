@@ -17,6 +17,9 @@ public sealed class ChatHub(ChatService chats, CallService calls, SipEndpointReg
     public Task DeleteMessage(int messageId) =>
         PublishAsync(() => chats.DeleteAsync(UserId, messageId));
 
+    public Task ToggleReaction(int messageId, string emoji) =>
+        PublishAsync(() => chats.ToggleReactionAsync(UserId, messageId, emoji));
+
     public Task<List<MessageDto>> GetChanges(long afterVersion) =>
         chats.GetChangesAsync(UserId, afterVersion);
 

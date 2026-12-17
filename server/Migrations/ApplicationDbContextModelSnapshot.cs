@@ -126,6 +126,24 @@ namespace AeroChat.Migrations
                     b.ToTable("messages");
                 });
 
+            modelBuilder.Entity("server.Datainfo.MessageReaction", b =>
+                {
+                    b.Property<int>("MessageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Emoji")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("MessageId", "UserId", "Emoji");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("MessageReactions");
+                });
+
             modelBuilder.Entity("server.Datainfo.RefreshToken", b =>
                 {
                     b.Property<long>("Id")
@@ -280,6 +298,25 @@ namespace AeroChat.Migrations
                     b.Navigation("Sender");
                 });
 
+            modelBuilder.Entity("server.Datainfo.MessageReaction", b =>
+                {
+                    b.HasOne("server.Datainfo.Message", "Message")
+                        .WithMany("Reactions")
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("server.Datainfo.user", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Message");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("server.Datainfo.RefreshToken", b =>
                 {
                     b.HasOne("server.Datainfo.user", null)
@@ -292,6 +329,11 @@ namespace AeroChat.Migrations
             modelBuilder.Entity("server.Datainfo.Chat", b =>
                 {
                     b.Navigation("Members");
+                });
+
+            modelBuilder.Entity("server.Datainfo.Message", b =>
+                {
+                    b.Navigation("Reactions");
                 });
 #pragma warning restore 612, 618
         }

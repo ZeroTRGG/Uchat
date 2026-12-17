@@ -11,6 +11,7 @@ public sealed class ChatException(string message) : Exception(message);
 
 public sealed class ChatService(ApplicationDbContext db)
 {
+    private const int MaxEmojiLength = 16;
     private const int MaxBodyLength = 4000;
     private const int MaxPageSize = 100;
     private const int MaxGroupTitleLength = 50;
@@ -19,8 +20,37 @@ public sealed class ChatService(ApplicationDbContext db)
 
     private static readonly Expression<Func<Message, MessageDto>> ToDto = m => new MessageDto(
         m.Id, m.ChatId, m.SenderId, m.Sender.Username ?? m.Sender.Email, m.Body,
-        m.SentAt, m.EditedAt, m.IsDeleted, m.Version, m.CallId);
+        m.SentAt, m.EditedAt, m.IsDeleted, m.Version, m.CallId,
+        m.Reactions.Select(r => new ReactionDto(r.Emoji, r.UserId)).ToList());
 
+    public async Task<MessageDto> ToggleReactionAsync(int userId, int messageId, string? emoji)
+    {
+        var value = emoji?.Trim() ?? string.Empty;
+        if (value.Length is 0 or > MaxEmojiLength)
+            throw new ChatException("Invalid reaction.");
+
+        var message = await db.messages
+            .SingleOrDefaultAsync(m => m.Id == messageId
+                && !m.IsDeleted
+                && m.Chat.Members.Any(cm => cm.UserId == userId))
+            ?? throw new ChatException("Message not found.");
+
+        var existing = await db.MessageReactions.FindAsync(messageId, userId, value);
+        if (existing is not null)
+        {
+            db.MessageReactions.Remove(existing);
+        }
+        else
+        {
+            db.MessageReactions.Add(new MessageReaction
+            {
+                MessageId = messageId,
+                UserId = userId,
+                Emoji = value
+            });
+        }
+        return await SaveAsync(message);
+    }
     public async Task<UserDto?> GetUserAsync(int userId)
     {
         var user = await db.users.Where(u => u.Id == userId)

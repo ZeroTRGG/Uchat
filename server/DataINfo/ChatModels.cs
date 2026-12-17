@@ -20,6 +20,7 @@ public class ChatMember
 
 public class Message
 {
+    public List<MessageReaction> Reactions { get; set; } = [];
     public int Id {get; set;}
     
     public int ChatId {get; set;}
@@ -36,4 +37,15 @@ public class Message
     public long Version {get; set;}
 
     public int? CallId {get; set;}
+}
+
+public class MessageReaction
+{
+    public int MessageId { get; set; }
+    public Message Message { get; set; } = null!;
+
+    public int UserId { get; set; }
+    public user User { get; set; } = null!;
+
+    public string Emoji { get; set; } = string.Empty;
 }
