@@ -34,4 +34,6 @@ public class Message
     public bool IsDeleted {get; set;}
 
     public long Version {get; set;}
+
+    public int? CallId {get; set;}
 }

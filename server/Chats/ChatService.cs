@@ -19,7 +19,7 @@ public sealed class ChatService(ApplicationDbContext db)
 
     private static readonly Expression<Func<Message, MessageDto>> ToDto = m => new MessageDto(
         m.Id, m.ChatId, m.SenderId, m.Sender.Username ?? m.Sender.Email, m.Body,
-        m.SentAt, m.EditedAt, m.IsDeleted, m.Version);
+        m.SentAt, m.EditedAt, m.IsDeleted, m.Version, m.CallId);
 
     public async Task<UserDto?> GetUserAsync(int userId)
     {
@@ -220,8 +220,23 @@ public sealed class ChatService(ApplicationDbContext db)
         await db.messages.SingleOrDefaultAsync(m => m.Id == messageId
         && m.SenderId == userId
         && !m.IsDeleted
+        && m.CallId == null
         && m.Chat.Members.Any(cm => cm.UserId == userId))
         ?? throw new ChatException("Message not found.");
+
+    public async Task<MessageDto> AddCallMessageAsync(int chatId, int senderId, int callId, string body, DateTimeOffset sentAt)
+    {
+        var message = new Message
+        {
+            ChatId = chatId,
+            SenderId = senderId,
+            Body = body,
+            SentAt = sentAt,
+            CallId = callId
+        };
+        db.messages.Add(message);
+        return await SaveAsync(message);
+    }
 
     private async Task<MessageDto> SaveAsync(Message message)
     {

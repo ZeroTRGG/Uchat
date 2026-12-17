@@ -36,7 +36,7 @@ public partial class ClassicChatView : UserControl
 
     private void OnMessageContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (sender is not Border { DataContext: Message { IsOutgoing: true,
+        if (sender is not Border { DataContext: Message { IsOutgoing: true, IsCall: false,
                 IsEditing: false, IsConfirmingDelete: false, IsSaving: false } message } row)
             return;
         new ContextMenu
