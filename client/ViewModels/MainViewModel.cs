@@ -35,6 +35,7 @@ public partial class MainViewModel : ObservableObject
     private int _callVersion;
     private int? _activeCallLogId;
     private readonly Dictionary<int, CallDto> _callLog = new();
+    public ObservableCollection<Attachment> PendingAttachments { get; } = new();
 
     public MainViewModel(IAuthService authService, ChatConnection chatConnection, SipCallService sipCallService)
     {
@@ -104,7 +105,6 @@ public partial class MainViewModel : ObservableObject
             _toastTimer.Stop();
         };
 
-        // "Today" / "Yesterday" labels have to move on when the date changes while the app is open.
         _dayTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         _dayTimer.Tick += OnDayTimerTick;
         _dayTimer.Start();
@@ -115,13 +115,9 @@ public partial class MainViewModel : ObservableObject
         CurrentUser = _authService.CurrentUser;
     }
 
-    /// <summary>Raised whenever the message list should scroll to the newest message.</summary>
     public event EventHandler? ScrollToBottomRequested;
 
-    /// <summary>
-    /// Raised when someone else's message arrives in the open chat. The view scrolls to it only
-    /// if the reader is already at the bottom; otherwise it counts it on the "scroll down" button.
-    /// </summary>
+   
     public event EventHandler? IncomingMessageShown;
 
     public IAuthService AuthService => _authService;
@@ -129,7 +125,6 @@ public partial class MainViewModel : ObservableObject
     public LoginViewModel LoginViewModel { get; }
     public SettingsViewModel SettingsViewModel { get; }
 
-    /// <summary>Conversations currently visible after applying the search filter.</summary>
     public ObservableCollection<Chat> VisibleChats { get; } = new();
     public ObservableCollection<Chat> Chats { get; } = new();
     public ObservableCollection<CallHistoryItem> CallHistory { get; } = new();
@@ -356,6 +351,7 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnSelectedChatChanged(Chat? value)
     {
+        PendingAttachments.Clear();
         ListSelection = value;
         CloseGroupEditor();
         if (value is not null)
@@ -381,6 +377,7 @@ public partial class MainViewModel : ObservableObject
         if (value is not null)
         {
             value.UnreadCount = 0;
+            LoadMedia(value);
             _ = LoadHistoryAsync(value);
         }
     }
@@ -615,7 +612,6 @@ public partial class MainViewModel : ObservableObject
 
     private void ClearGroupPhotoDraft()
     {
-        // Only the picked preview belongs to this dialog. Chat avatars are shared.
         var owned = _groupPhotoPath is null ? null : GroupPhotoPreview;
         GroupPhotoPreview = null;
         _groupPhotoPath = null;
@@ -661,6 +657,12 @@ public partial class MainViewModel : ObservableObject
         ClearGroupPhotoDraft();
         _removeGroupPhoto = SelectedChat?.Avatar is not null;
         GroupEditError = null;
+    }
+
+    [RelayCommand]
+    private void RemoveAttachment(Attachment attachment)
+    {
+        PendingAttachments.Remove(attachment);
     }
 
     [RelayCommand]
@@ -740,25 +742,48 @@ public partial class MainViewModel : ObservableObject
         ApplyFilter();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanSendMessage))]
     private async Task SendMessageAsync()
     {
         var chat = SelectedChat;
         var body = MessageText.Trim();
-        if (chat is null || body.Length == 0)
+        var files = PendingAttachments.ToArray();
+        if (chat is null || (body.Length == 0 && files.Length == 0))
         {
             return;
         }
 
-        MessageText = string.Empty;
         IsEmojiPickerOpen = false;
         try
         {
-            await _chatConnection.SendAsync(int.Parse(chat.Id), body);
+            if (files.Length == 0)
+            {
+                await _chatConnection.SendAsync(int.Parse(chat.Id), body);
+            }
+            else
+            {
+                var chatId = int.Parse(chat.Id);
+                foreach (var file in files)
+                {
+                    await _chatConnection.UploadAsync(chatId, file);
+                }
+
+                var attachments = files.Select(f => new AttachmentDto(
+                    0, 0, f.FileName, f.FileSize, f.MimeType, f.FileHash)).ToList();
+                await _chatConnection.SendWithAttachmentsAsync(chatId, body, attachments);
+            }
+
+            if (SelectedChat == chat && MessageText.Trim() == body)
+            {
+                MessageText = string.Empty;
+            }
+            foreach (var file in files)
+            {
+                PendingAttachments.Remove(file);
+            }
         }
         catch (Exception e) when (IsChatFailure(e))
         {
-            MessageText = body;
             ShowToast("The message was not sent. Check the connection.");
         }
     }
@@ -1044,6 +1069,7 @@ public partial class MainViewModel : ObservableObject
         }
         else if (existing is not null)
         {
+            ApplyAttachments(existing, dto, isLive || chat == SelectedChat);
             existing.Body = MessageBody(dto);
             existing.IsEdited = dto.EditedAt is not null;
             existing.Version = dto.Version;
@@ -1069,6 +1095,7 @@ public partial class MainViewModel : ObservableObject
             {
                 index++;
             }
+            ApplyAttachments(message, dto, isLive || chat == SelectedChat);
             chat.Messages.Insert(index, message);
             added = message;
 
@@ -1117,7 +1144,9 @@ public partial class MainViewModel : ObservableObject
     private void UpdateChatSummary(Chat chat)
     {
         var last = chat.Messages.LastOrDefault();
-        chat.PreviewText = last?.Body ?? string.Empty;
+        chat.PreviewText = string.IsNullOrEmpty(last?.Body)
+            ? last?.Attachments.FirstOrDefault()?.FileName ?? string.Empty
+            : last.Body;
 
         // A chat without messages keeps its time, e.g. the moment it was created in this session.
         var lastAt = last?.SentAt ?? chat.LastMessageAt;
