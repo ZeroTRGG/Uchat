@@ -10,11 +10,9 @@
   </UserControl.Resources>
 
   <Grid Background="{DynamicResource LoginSurface}">
-    <!-- Background layer 1: Bliss hillside wallpaper -->
     <Image Opacity="{DynamicResource GlossOpacity}" Classes="aeroWallpaper"
            Stretch="UniformToFill" />
 
-    <!-- Background layer 2: Windows XP & Aero glass ambient gradients -->
     <Border Opacity="{DynamicResource GlossOpacity}">
       <Border.Background>
         <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
@@ -26,7 +24,6 @@
       </Border.Background>
     </Border>
 
-    <!-- Top Windows XP decorative bar with orange accent line -->
     <Grid VerticalAlignment="Top" Height="40">
       <Border Background="#4D0E3966" />
       <Border Height="2"
@@ -35,42 +32,12 @@
               BoxShadow="{DynamicResource LoginAccentGlow}" />
     </Grid>
 
-    <!-- Bottom Windows XP decorative bar -->
-    <Grid VerticalAlignment="Bottom" Height="48">
-      <Border Background="#99061629" />
-      <Border Height="1"
-              Background="{DynamicResource ButtonSurface}"
-              VerticalAlignment="Top" />
-      <Grid Margin="32,0">
-        <StackPanel Orientation="Horizontal"
-                    Spacing="8"
-                    VerticalAlignment="Center">
-          <PathIcon Data="{StaticResource IconShield}"
-                    Width="14"
-                    Height="14"
-                    Foreground="#85D1FF" />
-          <TextBlock Text="AeroChat Messenger • Windows XP Edition"
-                     FontSize="11"
-                     Foreground="#B3D9FF"
-                     VerticalAlignment="Center" />
-        </StackPanel>
-
-        <TextBlock Text="To begin, click your user name or sign in to your account."
-                   FontSize="11"
-                   Foreground="#80C8F5"
-                   HorizontalAlignment="Right"
-                   VerticalAlignment="Center" />
-      </Grid>
-    </Grid>
-
-    <!-- Main Content Area: Split 2-column layout -->
-    <Grid Margin="48,54,48,60"
+    <Grid Margin="48,54,48,48"
           ColumnDefinitions="1.1*,Auto,1.2*"
           MaxWidth="1060"
           VerticalAlignment="Center"
           HorizontalAlignment="Center">
 
-      <!-- Left Column: Classic XP Welcome Branding & User Tiles -->
       <StackPanel Grid.Column="0"
                   VerticalAlignment="Center"
                   Spacing="24"
@@ -108,20 +75,15 @@
               </Grid>
             </Border>
 
-            <StackPanel VerticalAlignment="Center" Spacing="2">
-              <TextBlock Text="AeroChat"
-                         FontSize="32"
-                         FontWeight="Bold"
-                         Foreground="White">
-                <TextBlock.Effect>
-                  <DropShadowEffect Color="#80001E3D" BlurRadius="8" OffsetY="2" />
-                </TextBlock.Effect>
-              </TextBlock>
-              <TextBlock Text="Welcome Screen"
-                         FontSize="14"
-                         FontWeight="SemiBold"
-                         Foreground="#BFE2FF" />
-            </StackPanel>
+            <TextBlock Text="AeroChat"
+                       FontSize="32"
+                       FontWeight="Bold"
+                       Foreground="White"
+                       VerticalAlignment="Center">
+              <TextBlock.Effect>
+                <DropShadowEffect Color="#80001E3D" BlurRadius="8" OffsetY="2" />
+              </TextBlock.Effect>
+            </TextBlock>
           </StackPanel>
 
           <TextBlock Text="Choose your user profile for quick sign-in, or enter your credentials on the right."
@@ -140,7 +102,6 @@
                      IsVisible="{Binding !HasQuickProfiles}" />
         </StackPanel>
 
-        <!-- Quick User Tiles List (Windows XP style, optional dev mock) -->
         <StackPanel Spacing="10" IsVisible="{Binding HasQuickProfiles}">
           <TextBlock Text="SELECT AN ACCOUNT TO SIGN IN"
                      FontSize="11"
@@ -239,7 +200,6 @@
         </Border.Background>
       </Border>
 
-      <!-- Right Column: Glass Credentials Form Card -->
       <Border Grid.Column="2"
               CornerRadius="{DynamicResource Radius18}"
               Background="{DynamicResource CardSurface}"
