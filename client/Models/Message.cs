@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using System.Collections.ObjectModel;
 
 namespace AeroChat.Models;
 
@@ -8,6 +9,21 @@ namespace AeroChat.Models;
 /// </summary>
 public partial class Message : ObservableObject
 {
+    private IReadOnlyList<MessageReactionItem>? _quickReactions;
+
+    public ObservableCollection<MessageReactionItem> Reactions { get; } = new();
+
+    public IReadOnlyList<MessageReactionItem> QuickReactions => _quickReactions ??=
+    new[] { "👍", "❤️", "😂", "🔥", "😮", "😢" }
+        .Select(emoji => new MessageReactionItem(this, emoji))
+        .ToArray();
+
+    [ObservableProperty]
+    private bool _isReactionPickerOpen;
+
+    [RelayCommand]
+    private void ToggleReactionPicker() => IsReactionPickerOpen = !IsReactionPickerOpen;
+
     [ObservableProperty]
     private string _id = Guid.NewGuid().ToString("N");
 
@@ -93,6 +109,7 @@ public partial class Message : ObservableObject
     {
         IsEditing = IsConfirmingDelete = false;
         Draft = string.Empty;
+        IsReactionPickerOpen = false;
     }
 
     /// <summary>Outgoing, read messages get the double check mark.</summary>
@@ -109,4 +126,13 @@ public partial class Message : ObservableObject
         IsOutgoing = isOutgoing;
         IsRead = isRead;
     }
+}
+
+public sealed class MessageReactionItem(Message message, string emoji, int count = 0, bool isMine = false)
+{
+    public Message Message { get; } = message;
+    public string Emoji { get; } = emoji;
+    public int Count { get; } = count;
+    public bool IsMine { get; } = isMine;
+    public string Label => $"{Emoji} {Count}";
 }

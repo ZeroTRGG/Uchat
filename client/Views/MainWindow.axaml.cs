@@ -32,6 +32,17 @@ public partial class MainWindow : Window
     {
         InitializeComponent();
 
+        Styles.Add(new Style(x => x.OfType<FlyoutPresenter>().Class("reactionMenu"))
+        {
+            Setters =
+            {
+                new Setter(Avalonia.Controls.Primitives.TemplatedControl.CornerRadiusProperty, new CornerRadius(16)),
+                new Setter(Avalonia.Controls.Primitives.TemplatedControl.PaddingProperty, new Thickness(6, 4)),
+                new Setter(Avalonia.Layout.Layoutable.MinWidthProperty, 0.0),
+                new Setter(Avalonia.Layout.Layoutable.MinHeightProperty, 0.0)
+            }
+        });
+
         DataContextChanged += OnDataContextChanged;
         Loaded += OnLoaded;
         MainShell.SizeChanged += (_, e) => ApplyChatListLimit(e.NewSize.Width);
@@ -202,20 +213,90 @@ public partial class MainWindow : Window
 
     private void OnMessageContextRequested(object? sender, ContextRequestedEventArgs e)
     {
-        if (sender is not Border { DataContext: Models.Message { IsOutgoing: true, IsCall: false,
+        if (sender is not Border { DataContext: Models.Message {IsCall: false,
             IsEditing: false, IsConfirmingDelete: false, IsSaving: false } message } bubble)
             return;
 
-        var menu = new ContextMenu
+        var flyout = new Flyout();
+        flyout.FlyoutPresenterClasses.Add("reactionMenu");
+
+        var root = new StackPanel { Spacing = 2 };
+
+        var reactionBar = new StackPanel
         {
-            Items =
-            {
-                new MenuItem { Header = "Edit", Command = message.BeginEditCommand },
-                new MenuItem { Header = "Delete", Command = message.BeginDeleteCommand }
-            }
+            Orientation = Avalonia.Layout.Orientation.Horizontal,
+            Spacing = 2
         };
-        menu.Open(bubble);
+
+        foreach (var item in message.QuickReactions)
+        {
+            var button = new Button
+            {
+                Content = item.Emoji,
+                FontSize = 16,
+                Padding = new Thickness(0),
+                MinWidth = 32,
+                MinHeight = 32,
+                HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Center,
+                VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Center,
+                Background = Avalonia.Media.Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                CornerRadius = new CornerRadius(16)
+            };
+            button.Click += (_, _) =>
+            {
+                flyout.Hide();
+                _viewModel?.ToggleReactionCommand.Execute(item);
+            };
+            reactionBar.Children.Add(button);
+        }
+
+        root.Children.Add(reactionBar);
+
+        if (message.IsOutgoing)
+        {
+            root.Children.Add(new Border
+            {
+                Height = 1,
+                Margin = new Thickness(4, 3),
+                Background = new Avalonia.Media.SolidColorBrush(Avalonia.Media.Color.FromArgb(45, 128, 128, 128))
+            });
+
+            root.Children.Add(CreateMenuButton("Edit", () =>
+            {
+                flyout.Hide();
+                message.BeginEditCommand.Execute(null);
+            }));
+
+            root.Children.Add(CreateMenuButton("Delete", () =>
+            {
+                flyout.Hide();
+                message.BeginDeleteCommand.Execute(null);
+            }, isDanger: true));
+        }
+
+        flyout.Content = root;
+        flyout.ShowAt(bubble, showAtPointer: true);
         e.Handled = true;
+
+        static Button CreateMenuButton(string text, Action onClick, bool isDanger = false)
+        {
+            var btn = new Button
+            {
+                Content = text,
+                FontSize = 13,
+                Padding = new Thickness(10, 6),
+                HorizontalAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Left,
+                Background = Avalonia.Media.Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                CornerRadius = new CornerRadius(8)
+            };
+            if (isDanger)
+                btn.Foreground = Avalonia.Media.Brush.Parse("#D9534F");
+            btn.Click += (_, _) => onClick();
+            return btn;
+        }
     }
 
     // ------------------------------------------------ "Scroll to newest" button

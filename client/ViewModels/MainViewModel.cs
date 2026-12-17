@@ -806,6 +806,23 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ToggleReactionAsync(MessageReactionItem? item)
+    {
+        if (item is null || !int.TryParse(item.Message.Id, out var id))
+            return;
+
+        item.Message.IsReactionPickerOpen = false;
+        try
+        {
+            await _chatConnection.ToggleReactionAsync(id, item.Emoji);
+        }
+        catch (Exception e) when (IsChatFailure(e))
+        {
+            ShowToast("Could not update reaction.");
+        }
+    }
+
     private static bool IsChatFailure(Exception e) => e is HttpRequestException or IOException
         or InvalidOperationException or OperationCanceledException or TimeoutException or HubException
         or System.Text.Json.JsonException or System.Net.WebSockets.WebSocketException
@@ -1008,6 +1025,22 @@ public partial class MainViewModel : ObservableObject
         return dto.Body.Replace("📞 Call", outgoing ? "📞 Outgoing call" : "📞 Incoming call");
     }
 
+    private void SyncReactions(Message message, IReadOnlyList<ReactionDto>? reactions)
+    {
+        message.Reactions.Clear();
+        if (reactions is null || reactions.Count == 0)
+            return;
+
+        foreach (var group in reactions.GroupBy(r => r.Emoji))
+        {
+            message.Reactions.Add(new MessageReactionItem(
+                message,
+                group.Key,
+                group.Count(),
+                group.Any(r => r.UserId == _currentUserId)));
+        }
+    }
+
     private void ApplyMessage(MessageDto dto, bool isLive)
     {
         if (_deletedMessages.Contains(dto.Id))
@@ -1047,6 +1080,7 @@ public partial class MainViewModel : ObservableObject
             existing.Body = MessageBody(dto);
             existing.IsEdited = dto.EditedAt is not null;
             existing.Version = dto.Version;
+            SyncReactions(existing, dto.Reactions);
         }
         else
         {
@@ -1063,7 +1097,7 @@ public partial class MainViewModel : ObservableObject
                 Version = dto.Version,
                 IsCall = dto.CallId is not null
             };
-
+            SyncReactions(message, dto.Reactions);
             var index = 0;
             while (index < chat.Messages.Count && int.Parse(chat.Messages[index].Id) < dto.Id)
             {

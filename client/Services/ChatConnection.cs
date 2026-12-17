@@ -240,6 +240,8 @@ public sealed class ChatConnection : IAsyncDisposable
 
     public Task EditAsync(int messageId, string body) => _hub.InvokeAsync("EditMessage", messageId, body);
 
+    public Task ToggleReactionAsync(int messageId, string emoji) => _hub.InvokeAsync("ToggleReaction", messageId, emoji);
+
     public Task DeleteAsync(int messageId) => _hub.InvokeAsync("DeleteMessage", messageId);
 
     public async ValueTask DisposeAsync()

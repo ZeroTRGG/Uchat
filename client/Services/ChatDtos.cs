@@ -1,5 +1,8 @@
 namespace AeroChat.Services;
 
+public record ReactionDto(string Emoji, int UserId);
+
+
 public record UserDto(
     int Id, string Username, string Email,
     string? DisplayName = null,
@@ -12,7 +15,8 @@ public record ChatDto(int Id, string? Title, IReadOnlyList<UserDto> Members, str
 
 public record MessageDto(
     int Id, int ChatId, int SenderId, string SenderName, string Body,
-    DateTimeOffset SentAt, DateTimeOffset? EditedAt, bool IsDeleted, long Version, int? CallId = null);
+    DateTimeOffset SentAt, DateTimeOffset? EditedAt, bool IsDeleted, long Version, int? CallId = null,
+    List<ReactionDto>? Reactions = null);
 
 public record CreateChatRequest(string? Title, List<string> Usernames);
 
