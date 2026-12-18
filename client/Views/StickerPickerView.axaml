@@ -20,7 +20,6 @@
                 Height="28"
                 Padding="12,0"
                 Content="GIF"
-                IsVisible="False"
                 Click="OnGifTabClick" />
       </StackPanel>
 
@@ -51,13 +50,57 @@
         </ItemsControl>
       </ScrollViewer>
 
-      <TextBlock x:Name="GifPage"
-                 Grid.Row="1"
-                 Text="GIF search is coming soon."
-                 Foreground="{DynamicResource TextSecondaryBrush}"
-                 HorizontalAlignment="Center"
-                 VerticalAlignment="Center"
-                 IsVisible="False" />
+      <Grid x:Name="GifPage"
+            Grid.Row="1"
+            RowDefinitions="Auto,*,Auto"
+            IsVisible="False">
+        <TextBox x:Name="GifSearchBox"
+                 Watermark="Search KLIPY"
+                 MaxLength="100"
+                 Margin="0,0,0,6"
+                 TextChanged="OnGifSearchChanged" />
+
+        <ScrollViewer Grid.Row="1"
+                      VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollBarVisibility="Disabled">
+          <ItemsControl x:Name="GifList">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <UniformGrid Columns="3" />
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate>
+                <Button Classes="jelly glass"
+                        Height="84"
+                        Margin="2"
+                        Padding="2"
+                        HorizontalAlignment="Stretch"
+                        Tag="{Binding Url}"
+                        Click="OnGifClick">
+                  <Image Source="{Binding Preview}" Stretch="UniformToFill" />
+                </Button>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </ScrollViewer>
+
+        <TextBlock x:Name="GifStatus"
+                   Grid.Row="1"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
+                   TextWrapping="Wrap"
+                   TextAlignment="Center"
+                   HorizontalAlignment="Center"
+                   VerticalAlignment="Center"
+                   IsVisible="False" />
+
+        <TextBlock Grid.Row="2"
+                   Text="Powered by KLIPY"
+                   FontSize="10"
+                   Foreground="{DynamicResource TextSecondaryBrush}"
+                   HorizontalAlignment="Right"
+                   Margin="0,4,2,0" />
+      </Grid>
     </Grid>
   </Border>
 </UserControl>
