@@ -9,5 +9,11 @@
            Stretch="Uniform"
            HorizontalAlignment="Left"
            IsVisible="False" />
+    <Image x:Name="GifView"
+           MaxWidth="240"
+           MaxHeight="240"
+           Stretch="Uniform"
+           HorizontalAlignment="Left"
+           IsVisible="False" />
   </Panel>
 </UserControl>
