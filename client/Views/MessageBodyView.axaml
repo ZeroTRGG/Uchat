@@ -1,0 +1,13 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AeroChat.Views.MessageBodyView">
+  <Panel>
+    <TextBlock x:Name="BodyText" Classes="bubbleText" TextWrapping="Wrap" />
+    <Image x:Name="StickerImage"
+           Width="128"
+           Height="128"
+           Stretch="Uniform"
+           HorizontalAlignment="Left"
+           IsVisible="False" />
+  </Panel>
+</UserControl>
