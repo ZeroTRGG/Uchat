@@ -1,0 +1,63 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AeroChat.Views.StickerPickerView">
+  <Border Padding="10"
+          CornerRadius="{DynamicResource Radius14}"
+          Background="{DynamicResource MenuSurface}"
+          BorderBrush="{DynamicResource CardBorder}"
+          BorderThickness="1.5"
+          BoxShadow="{DynamicResource PopupShadow}">
+    <Grid RowDefinitions="Auto,*">
+      <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,0,0,8">
+        <Button x:Name="StickersTab"
+                Classes="jelly glass"
+                Height="28"
+                Padding="12,0"
+                Content="Stickers"
+                Click="OnStickersTabClick" />
+        <Button x:Name="GifTab"
+                Classes="jelly glass"
+                Height="28"
+                Padding="12,0"
+                Content="GIF"
+                IsVisible="False"
+                Click="OnGifTabClick" />
+      </StackPanel>
+
+      <ScrollViewer x:Name="StickersPage"
+                    Grid.Row="1"
+                    VerticalScrollBarVisibility="Auto"
+                    HorizontalScrollBarVisibility="Disabled">
+        <ItemsControl x:Name="StickerList">
+          <ItemsControl.ItemsPanel>
+            <ItemsPanelTemplate>
+              <UniformGrid Columns="4" />
+            </ItemsPanelTemplate>
+          </ItemsControl.ItemsPanel>
+          <ItemsControl.ItemTemplate>
+            <DataTemplate>
+              <Button Classes="jelly glass"
+                      Height="68"
+                      Margin="2"
+                      Padding="4"
+                      HorizontalAlignment="Stretch"
+                      Tag="{Binding Id}"
+                      ToolTip.Tip="{Binding Name}"
+                      Click="OnStickerClick">
+                <Image Source="{Binding Image}" Stretch="Uniform" />
+              </Button>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </ScrollViewer>
+
+      <TextBlock x:Name="GifPage"
+                 Grid.Row="1"
+                 Text="GIF search is coming soon."
+                 Foreground="{DynamicResource TextSecondaryBrush}"
+                 HorizontalAlignment="Center"
+                 VerticalAlignment="Center"
+                 IsVisible="False" />
+    </Grid>
+  </Border>
+</UserControl>
