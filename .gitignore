@@ -37,3 +37,15 @@ ehthumbs.db
 *.log
 shot-*.png
 aero-headless.png
+
+# Local launch scripts
+/client.sh
+/server.sh
+
+# Certificates and private keys
+*.pem
+*.crt
+*.cer
+*.key
+*.pfx
+*.p12

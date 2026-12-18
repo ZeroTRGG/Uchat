@@ -1,0 +1,30 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AeroChat.Views.AttachmentComposer">
+  <StackPanel>
+    <ProgressBar IsVisible="{Binding IsPreparingAttachments}" IsIndeterminate="True" Height="3" />
+  <ScrollViewer MaxHeight="104" HorizontalScrollBarVisibility="Disabled">
+    <ItemsControl ItemsSource="{Binding PendingAttachments}">
+      <ItemsControl.ItemsPanel>
+        <ItemsPanelTemplate><WrapPanel /></ItemsPanelTemplate>
+      </ItemsControl.ItemsPanel>
+      <ItemsControl.ItemTemplate>
+        <DataTemplate>
+          <Border Margin="0,5,6,0" Padding="9,4,3,4" CornerRadius="6" Background="#20749BCD"
+                  BorderBrush="#60749BCD" BorderThickness="1">
+            <StackPanel Orientation="Horizontal" Spacing="8">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Text="{Binding FileName}" MaxWidth="160" TextTrimming="CharacterEllipsis" FontSize="12" />
+                <TextBlock Text="{Binding SizeLabel}" Opacity="0.75" FontSize="10" />
+              </StackPanel>
+              <Button Command="{Binding $parent[Window].DataContext.RemoveAttachmentCommand}"
+                      CommandParameter="{Binding}" ToolTip.Tip="Remove attachment" Content="×"
+                      Padding="6,0" Background="Transparent" BorderThickness="0" />
+            </StackPanel>
+          </Border>
+        </DataTemplate>
+      </ItemsControl.ItemTemplate>
+    </ItemsControl>
+  </ScrollViewer>
+  </StackPanel>
+</UserControl>
