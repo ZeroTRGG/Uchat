@@ -87,7 +87,7 @@
         <TextBlock Grid.Row="1"
                    Grid.Column="1"
                    Classes="preview"
-                   IsVisible="{Binding $parent[Window].DataContext.IsServerOnline}" Text="{Binding PreviewText}"
+                   IsVisible="{Binding $parent[Window].DataContext.IsServerOnline}" Text="{Binding PreviewText, Converter={x:Static converters:RichBodyConverters.Preview}}"
                    Margin="10,1,8,0"
                    VerticalAlignment="Center" />
 
@@ -159,7 +159,7 @@
               </StackPanel.Styles>
               <TextBlock Classes="bubbleTime messageSender" FontWeight="SemiBold" Text="{Binding SenderName}" TextWrapping="Wrap"
                          IsVisible="{Binding ShowSenderName}" />
-              <TextBlock Classes="bubbleText" Text="{Binding Body}" IsVisible="{Binding !IsEditing}" />
+              <views:MessageBodyView Body="{Binding Body}" IsVisible="{Binding !IsEditing}" />
               <StackPanel IsVisible="{Binding IsOutgoing}" IsEnabled="{Binding !IsSaving}">
                 <StackPanel IsVisible="{Binding IsEditing}" Spacing="4">
                   <TextBox Text="{Binding Draft, Mode=TwoWay}" AcceptsReturn="True"
@@ -764,6 +764,14 @@
                   </ItemsControl>
                 </Border>
 
+                <views:StickerPickerView x:Name="StickerPicker"
+                                         HorizontalAlignment="Right"
+                                         VerticalAlignment="Bottom"
+                                         Margin="0,0,16,10"
+                                         Width="320"
+                                         Height="300"
+                                         IsVisible="False" />
+
                 <!-- Conversation Settings Popup / Flyout -->
                 <Border HorizontalAlignment="Right"
                         VerticalAlignment="Top"
@@ -858,7 +866,7 @@
                       IsEnabled="{Binding IsServerOnline}" Background="{DynamicResource InputBarBrush}"
                       BorderBrush="{DynamicResource GlassBorderBrush}"
                       BorderThickness="0,1,0,0">
-                <Grid ColumnDefinitions="*,Auto,Auto"
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto"
                       Margin="14,0"
                       VerticalAlignment="Center">
 
@@ -888,7 +896,22 @@
                               Foreground="{DynamicResource EmojiIcon}" />
                   </Button>
 
-                  <Button Grid.Column="2"
+                  <Button x:Name="StickerButton"
+                          Grid.Column="2"
+                          Classes="jelly glass"
+                          Width="38"
+                          Height="38"
+                          Padding="0"
+                          Margin="10,0,0,0"
+                          Click="OnStickerButtonClick"
+                          ToolTip.Tip="Stickers">
+                    <PathIcon Data="F1 M5 3h10l6 6v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14 4.5V9a1 1 0 0 0 1 1h4.5zM8.5 13.5a3.5 3.5 0 0 0 7 0h-1.6a1.9 1.9 0 0 1-3.8 0z"
+                              Width="18"
+                              Height="18"
+                              Foreground="{DynamicResource EmojiIcon}" />
+                  </Button>
+
+                  <Button Grid.Column="3"
                           Classes="jelly green"
                           Width="98"
                           Height="38"
