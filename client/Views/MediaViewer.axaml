@@ -1,0 +1,93 @@
+<Window xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="AeroChat.Views.MediaViewer" Background="#0B0D10" Foreground="White"
+        Width="1060" Height="720" MinWidth="560" MinHeight="400"
+        WindowStartupLocation="CenterOwner" WindowState="FullScreen" ShowInTaskbar="False">
+  <Window.Styles>
+    <Style Selector="Button">
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Foreground" Value="White"/>
+      <Setter Property="BorderThickness" Value="0"/>
+      <Setter Property="CornerRadius" Value="24"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Width" Value="40"/>
+      <Setter Property="Height" Value="40"/>
+      <Setter Property="Padding" Value="0"/>
+      <Setter Property="HorizontalContentAlignment" Value="Center"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button:pointerover /template/ ContentPresenter">
+      <Setter Property="Background" Value="#44FFFFFF"/>
+    </Style>
+    <Style Selector="PathIcon">
+      <Setter Property="Width" Value="19"/>
+      <Setter Property="Height" Value="19"/>
+      <Setter Property="Foreground" Value="White"/>
+    </Style>
+    <Style Selector="TextBlock"><Setter Property="Foreground" Value="White"/></Style>
+  </Window.Styles>
+  <Grid ClipToBounds="True">
+    <Panel x:Name="Stage" Background="Transparent">
+      <Image x:Name="Picture" Stretch="Uniform" IsHitTestVisible="False" />
+    </Panel>
+    <TextBlock x:Name="Status" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False"/>
+    <Grid x:Name="Chrome">
+      <Border VerticalAlignment="Top" Padding="24,12,16,28">
+        <Border.Background>
+          <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
+            <GradientStop Color="#BE000000" Offset="0"/><GradientStop Color="#00000000" Offset="1"/>
+          </LinearGradientBrush>
+        </Border.Background>
+        <Grid ColumnDefinitions="*,Auto,*">
+          <StackPanel VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+            <TextBlock x:Name="Filename" TextTrimming="CharacterEllipsis" FontSize="15" FontWeight="SemiBold"/>
+            <TextBlock x:Name="Metadata" TextTrimming="CharacterEllipsis" Opacity="0.78" FontSize="12"/>
+          </StackPanel>
+          <TextBlock Grid.Column="1" x:Name="Counter" FontSize="14" VerticalAlignment="Center"/>
+          <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="4">
+            <Button Click="Save" ToolTip.Tip="Save as">
+              <PathIcon Data="M9 0H11V12L16 7L17.5 8.5L10 16L2.5 8.5L4 7L9 12ZM1 17H19V19H1Z"/>
+            </Button>
+            <Button Click="Fullscreen" ToolTip.Tip="Toggle fullscreen (F)">
+              <PathIcon Data="M0 0H7V2H2V7H0ZM13 0H20V7H18V2H13ZM0 13H2V18H7V20H0ZM18 13H20V20H13V18H18Z"/>
+            </Button>
+            <Button Click="Dismiss" ToolTip.Tip="Close (Esc)">
+              <PathIcon Data="M0 1.5L1.5 0L9 7.5L16.5 0L18 1.5L10.5 9L18 16.5L16.5 18L9 10.5L1.5 18L0 16.5L7.5 9Z"/>
+            </Button>
+          </StackPanel>
+        </Grid>
+      </Border>
+      <Button x:Name="Previous" Click="Back" HorizontalAlignment="Left" VerticalAlignment="Center"
+              Margin="18,0" Background="#90000000" ToolTip.Tip="Previous (←)">
+        <PathIcon Width="11" Data="M10 0L12 2L4 10L12 18L10 20L0 10Z"/>
+      </Button>
+      <Button x:Name="Next" Click="Forward" HorizontalAlignment="Right" VerticalAlignment="Center"
+              Margin="18,0" Background="#90000000" ToolTip.Tip="Next (→)">
+        <PathIcon Width="11" Data="M2 0L0 2L8 10L0 18L2 20L12 10Z"/>
+      </Button>
+      <StackPanel VerticalAlignment="Bottom" Margin="24,0,24,24" Spacing="12">
+        <Border x:Name="CaptionPanel" Background="#B0101318" CornerRadius="10" Padding="14,8" HorizontalAlignment="Center" MaxWidth="660">
+          <TextBlock x:Name="Caption" TextWrapping="Wrap" MaxLines="3" TextTrimming="CharacterEllipsis"/>
+        </Border>
+        <Border x:Name="ZoomBar" HorizontalAlignment="Center" Background="#DC20242B" CornerRadius="24" Padding="4">
+          <StackPanel Orientation="Horizontal">
+            <Button Click="Smaller" ToolTip.Tip="Zoom out (Ctrl + wheel down)"><PathIcon Height="2" Width="16" Data="M0 0H16V2H0Z"/></Button>
+            <Button Click="Fit" x:Name="ScaleLabel" Width="68" ToolTip.Tip="Fit to screen" Content="100%"/>
+            <Button Click="Larger" ToolTip.Tip="Zoom in (Ctrl + wheel up)"><PathIcon Width="16" Height="16" Data="M7 0H9V7H16V9H9V16H7V9H0V7H7Z"/></Button>
+          </StackPanel>
+        </Border>
+        <Border x:Name="Playback" Background="#E51B2026" CornerRadius="27" MaxWidth="780" Padding="7,4,20,4">
+          <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto,90">
+            <Button Click="Play" ToolTip.Tip="Play / pause (Space)"><PathIcon x:Name="PlayIcon" Width="15" Height="17"/></Button>
+            <TextBlock x:Name="Elapsed" Grid.Column="1" VerticalAlignment="Center" FontSize="13"/>
+            <Slider x:Name="Seek" Grid.Column="2" Margin="12,0" VerticalAlignment="Center" IsSnapToTickEnabled="False"/>
+            <TextBlock x:Name="Total" Grid.Column="3" VerticalAlignment="Center" FontSize="13" Opacity="0.8"/>
+            <Button Grid.Column="4" Click="Mute" ToolTip.Tip="Mute (M)">
+              <PathIcon x:Name="Sound" Data="M0 6H5L12 0V20L5 14H0ZM15 5Q21 10 15 15L14 13Q18 10 14 7ZM18 2Q27 10 18 18L17 16Q24 10 17 4Z"/>
+            </Button>
+            <Slider x:Name="Volume" Grid.Column="5" Minimum="0" Maximum="100" Value="80" VerticalAlignment="Center"/>
+          </Grid>
+        </Border>
+      </StackPanel>
+    </Grid>
+  </Grid>
+</Window>

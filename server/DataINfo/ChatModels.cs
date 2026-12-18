@@ -35,5 +35,27 @@ public class Message
 
     public long Version {get; set;}
 
-    public int? CallId {get; set;}
+    public int? CallId { get; set; }
+    
+    public ICollection<Attachment> Attachments { get; set; } = new List<Attachment>();
+
+}
+
+
+
+public class Attachment
+{
+    public int Id { get; set; }
+
+    public int MessageId { get; set; }
+    public string file_name { get; set; }
+
+    public long FileSize { get; set; }
+
+    public string mime_type { get; set; }
+
+    public string file_hash { get; set; }
+
+    public Message Message {get; set; }
+
 }
