@@ -14,6 +14,7 @@ public partial class ClassicChatView : UserControl
     public ClassicChatView()
     {
         InitializeComponent();
+        AttachmentComposer.Connect(ConversationBody, AttachButton);
         Loaded += ScrollToBottom;
         DataContextChanged += (_, _) =>
         {

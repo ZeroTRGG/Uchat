@@ -11,6 +11,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<Message> messages { get; set; } = null!;
     public DbSet<CallRecord> calls { get; set; } = null!;
 
+    public DbSet<Attachment> attachments { get; set; } = null!;
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         if (!optionsBuilder.IsConfigured)
