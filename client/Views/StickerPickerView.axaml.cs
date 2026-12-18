@@ -1,4 +1,6 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using AeroChat.Models;
 using AeroChat.Services;
 using AeroChat.ViewModels;
@@ -7,6 +9,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
+using Avalonia.Threading;
 using Avalonia.VisualTree;
 
 namespace AeroChat.Views;
@@ -20,6 +23,10 @@ public partial class StickerPickerView : UserControl
     /// <summary>Name of the composer button that toggles the panel; a press on it is not a click outside.</summary>
     public const string ToggleButtonName = "StickerButton";
 
+    private readonly ObservableCollection<GifItem> _gifs = new();
+    private readonly DispatcherTimer _searchDelay = new() { Interval = TimeSpan.FromMilliseconds(450) };
+    private CancellationTokenSource? _gifQuery;
+    private bool _gifsLoaded;
     private MainViewModel? _viewModel;
     private TopLevel? _topLevel;
 
@@ -32,10 +39,26 @@ public partial class StickerPickerView : UserControl
             .Where(item => item.Image is not null)
             .ToList();
 
+        GifList.ItemsSource = _gifs;
+        _searchDelay.Tick += (_, _) =>
+        {
+            _searchDelay.Stop();
+            _ = LoadGifsAsync(GifSearchBox.Text);
+        };
+
         DataContextChanged += (_, _) => AttachViewModel(DataContext as MainViewModel);
     }
 
     public sealed record StickerItem(string Id, string Name, Bitmap? Image);
+
+    /// <summary>A GIF search result; its still preview is filled in once downloaded.</summary>
+    public sealed partial class GifItem(string url) : ObservableObject
+    {
+        public string Url { get; } = url;
+
+        [ObservableProperty]
+        private Bitmap? _preview;
+    }
 
     public bool IsOpen => IsVisible;
 
@@ -146,6 +169,103 @@ public partial class StickerPickerView : UserControl
     {
         StickersPage.IsVisible = false;
         GifPage.IsVisible = true;
+        GifSearchBox.Focus();
+        if (!_gifsLoaded)
+        {
+            _ = LoadGifsAsync(GifSearchBox.Text);
+        }
+    }
+
+    /// <summary>The request waits until the user stops typing for a moment.</summary>
+    private void OnGifSearchChanged(object? sender, TextChangedEventArgs e)
+    {
+        _searchDelay.Stop();
+        _searchDelay.Start();
+    }
+
+    private async Task LoadGifsAsync(string? query)
+    {
+        _gifQuery?.Cancel();
+        var cancel = _gifQuery = new CancellationTokenSource();
+        _gifsLoaded = true;
+        _gifs.Clear();
+
+        if (!GifClient.Shared.HasKey)
+        {
+            ShowGifStatus($"GIF search needs a KLIPY API key. Set {GifClient.KeyEnvironmentVariable} or put the key in {GifClient.KeyFilePath}.");
+            return;
+        }
+
+        ShowGifStatus("Loading…");
+        IReadOnlyList<GifResult> results;
+        try
+        {
+            results = string.IsNullOrWhiteSpace(query)
+                ? await GifClient.Shared.TrendingAsync(1, cancel.Token)
+                : await GifClient.Shared.SearchAsync(query.Trim(), 1, cancel.Token);
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+        {
+            return;
+        }
+        catch (Exception)
+        {
+            if (!cancel.IsCancellationRequested)
+            {
+                _gifsLoaded = false;
+                ShowGifStatus("Could not load GIFs. Check the connection and the KLIPY key.");
+            }
+
+            return;
+        }
+
+        if (cancel.IsCancellationRequested)
+        {
+            return;
+        }
+
+        ShowGifStatus(results.Count == 0 ? "Nothing found." : null);
+        var items = results.Select(result => (Item: new GifItem(result.Url), result.PreviewUrl)).ToList();
+        foreach (var (item, _) in items)
+        {
+            _gifs.Add(item);
+        }
+
+        foreach (var (item, previewUrl) in items)
+        {
+            var bytes = await GifClient.DownloadAsync(previewUrl, cancel.Token);
+            if (cancel.IsCancellationRequested)
+            {
+                return;
+            }
+
+            if (bytes is not null)
+            {
+                try
+                {
+                    using var stream = new MemoryStream(bytes);
+                    item.Preview = Bitmap.DecodeToWidth(stream, 160);
+                }
+                catch (Exception)
+                {
+                    // A preview that cannot be decoded just stays empty.
+                }
+            }
+        }
+    }
+
+    private void ShowGifStatus(string? text)
+    {
+        GifStatus.Text = text ?? string.Empty;
+        GifStatus.IsVisible = text is not null;
+    }
+
+    private async void OnGifClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Control { Tag: string url } && RichBody.IsAllowedGifUrl(url))
+        {
+            await SendAsync(RichBody.GifBody(url));
+        }
     }
 
     private void ShowStickers()

@@ -23,9 +23,9 @@ public readonly record struct RichBody(RichBodyKind Kind, string Value)
     /// <summary>
     /// Hosts a GIF may be loaded from, comma separated. Another client must not be able to make
     /// this one fetch an arbitrary address, so a GIF from any other host is shown as text.
-    /// Empty until the GIF provider is wired up.
+    /// These are KLIPY's media hosts from its network requirements page.
     /// </summary>
-    public const string GifHosts = "";
+    public const string GifHosts = "static.klipy.com,static1.klipy.com,static2.klipy.com";
 
     private const int MaxGifUrlLength = 2048;
 
