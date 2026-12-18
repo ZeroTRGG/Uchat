@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 
 namespace AeroChat.Services;
 
-public sealed class ChatConnection : IAsyncDisposable
+public sealed partial class ChatConnection : IAsyncDisposable
 {
     private const int VersionOverlap = 50;
 
@@ -68,7 +68,9 @@ public sealed class ChatConnection : IAsyncDisposable
 
         await _hub.StartAsync();
         await RegisterSipEndpointAsync();
-        return await GetMeAsync();
+        var me = await GetMeAsync();
+        _attachmentUser = me.Id;
+        return me;
     }
 
     // ---- Profile (see docs/PROFILE_BACKEND.md for the server side) ----
@@ -143,6 +145,7 @@ public sealed class ChatConnection : IAsyncDisposable
 
     public Task DisconnectAsync()
     {
+        _attachmentUser = 0;
         return _hub.StopAsync();
     }
 
@@ -216,9 +219,20 @@ public sealed class ChatConnection : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            // Voice registration must not prevent chat synchronization.
             SipCallService.Log($"SIP registration failed: {ex}");
         }
+    }
+
+    public Task SendWithAttachmentsAsync(
+        int chatId,
+        string? body,
+        IReadOnlyList<AttachmentDto> attachments)
+    {
+        return _hub.InvokeAsync(
+            "SendMessageWithAttachments",
+            chatId,
+            body,
+            attachments);
     }
 
     public Task<Dictionary<int, string>> GetSipDestinationsAsync(int chatId)
