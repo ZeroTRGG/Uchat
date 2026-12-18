@@ -40,7 +40,7 @@
                     <TextBlock Text="{Binding DisplayName}" Foreground="#2B587A" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
                     <TextBlock Text="Online" Foreground="#999999" IsVisible="{Binding IsOnline}" />
                   </StackPanel>
-                  <TextBlock Grid.Column="2" Text="{Binding PreviewText}" TextTrimming="CharacterEllipsis" Foreground="#666666" Margin="6,2,12,0" />
+                  <TextBlock Grid.Column="2" Text="{Binding PreviewText, Converter={x:Static converters:RichBodyConverters.Preview}}" TextTrimming="CharacterEllipsis" Foreground="#666666" Margin="6,2,12,0" />
                   <StackPanel Grid.Column="3" Spacing="6" HorizontalAlignment="Right">
                     <TextBlock Text="{Binding LastMessageTime}" Foreground="#999999" />
                     <TextBlock Text="{Binding UnreadCount}" Foreground="#2B587A" IsVisible="{Binding UnreadCount, Converter={StaticResource CountToBool}}" />
@@ -92,7 +92,7 @@
                           </DataTemplate>
                         </ItemsControl.ItemTemplate>
                       </ItemsControl>
-                      <TextBlock Text="{Binding Body}" TextWrapping="Wrap" IsVisible="{Binding ShowBody}" />
+                      <views:MessageBodyView Body="{Binding Body}" PlainText="True" IsVisible="{Binding ShowBody}" />
                       <StackPanel IsVisible="{Binding IsEditing}" Spacing="6">
                         <TextBox Text="{Binding Draft, Mode=TwoWay}" TextWrapping="Wrap" AcceptsReturn="True" MaxLength="4000" MaxHeight="120" />
                         <StackPanel Orientation="Horizontal" Spacing="8">
