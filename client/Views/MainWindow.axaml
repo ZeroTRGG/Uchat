@@ -157,6 +157,8 @@
                 Classes.outgoing="{Binding IsOutgoing}"
                 Classes.joinTop="{Binding JoinsPrevious}"
                 Classes.joinBottom="{Binding JoinsNext}"
+                Classes.searchMatch="{Binding IsSearchMatch}"
+                Classes.currentSearchMatch="{Binding IsCurrentSearchMatch}"
                 Padding="0">
           <Grid>
             <Border CornerRadius="{Binding $parent[Border].CornerRadius}" IsHitTestVisible="False" Opacity="{DynamicResource GlossOpacity}">
@@ -252,9 +254,10 @@
     </DataTemplate>
   </Window.Resources>
 
-  <!-- Esc closes the topmost popup: new chat, group editor, emoji picker, chat menu -->
+  <!-- Esc closes the topmost popup: new chat, group editor, emoji picker, chat menu, search -->
   <Window.KeyBindings>
     <KeyBinding Gesture="Escape" Command="{Binding DismissCommand}" />
+    <KeyBinding Gesture="Ctrl+F" Command="{Binding OpenMessageSearchCommand}" />
   </Window.KeyBindings>
 
   <Grid x:Name="RootLayout" Margin="14">
@@ -700,6 +703,18 @@
                             Width="32"
                             Height="32"
                             Padding="0"
+                            Command="{Binding ToggleMessageSearchCommand}"
+                            ToolTip.Tip="Search in conversation (Ctrl+F)">
+                      <PathIcon Data="{StaticResource IconSearch}"
+                                Width="15"
+                                Height="15"
+                                Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </Button>
+
+                    <Button Classes="jelly glass"
+                            Width="32"
+                            Height="32"
+                            Padding="0"
                             Command="{Binding OpenConversationMenuCommand}"
                             ToolTip.Tip="Conversation options">
                       <PathIcon Data="{StaticResource IconMore}"
@@ -713,14 +728,96 @@
 
               <!-- Message canvas -->
               <Panel Grid.Row="1">
-                <ScrollViewer x:Name="MessagesScrollViewer" IsVisible="{Binding IsServerOnline}"
-                              VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled">
-                  <StackPanel Classes="messageCanvas">
-                    <ItemsControl ItemsSource="{Binding SelectedChat.Messages}"
-                                  ItemTemplate="{StaticResource MessageTemplate}" />
-                  </StackPanel>
-                </ScrollViewer>
+                <DockPanel>
+                  <Border DockPanel.Dock="Top"
+                          IsVisible="{Binding IsMessageSearchOpen}"
+                          Background="{DynamicResource ChatHeaderBrush}"
+                          BorderBrush="{DynamicResource GlassBorderBrush}"
+                          BorderThickness="0,0,0,1"
+                          Padding="14,8">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <Border Classes="searchWrap" Padding="10,0">
+                        <Grid ColumnDefinitions="Auto,*">
+                          <PathIcon Data="{StaticResource IconSearch}"
+                                    Width="13"
+                                    Height="13"
+                                    Foreground="{DynamicResource TextSecondaryBrush}"
+                                    VerticalAlignment="Center"
+                                    Margin="0,0,8,0" />
+                          <TextBox x:Name="MessageSearchBox"
+                                   Grid.Column="1"
+                                   Classes="search"
+                                   Watermark="Search messages in this chat…"
+                                   Text="{Binding MessageSearchQuery, Mode=TwoWay}">
+                            <TextBox.KeyBindings>
+                              <KeyBinding Gesture="Enter" Command="{Binding PreviousMessageSearchMatchCommand}" />
+                              <KeyBinding Gesture="Shift+Enter" Command="{Binding NextMessageSearchMatchCommand}" />
+                            </TextBox.KeyBindings>
+                          </TextBox>
+                        </Grid>
+                      </Border>
+
+                      <StackPanel Grid.Column="1"
+                                  Orientation="Horizontal"
+                                  Spacing="6"
+                                  Margin="8,0,0,0"
+                                  VerticalAlignment="Center">
+                        <TextBlock Text="{Binding MessageSearchCountLabel}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="2,0"
+                                   IsVisible="{Binding MessageSearchCountLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+                        <Button Classes="jelly glass"
+                                Width="28"
+                                Height="28"
+                                Padding="0"
+                                Command="{Binding PreviousMessageSearchMatchCommand}"
+                                ToolTip.Tip="Previous match">
+                          <PathIcon Data="{StaticResource IconChevronUp}"
+                                    Width="14"
+                                    Height="14"
+                                    Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </Button>
+
+                        <Button Classes="jelly glass"
+                                Width="28"
+                                Height="28"
+                                Padding="0"
+                                Command="{Binding NextMessageSearchMatchCommand}"
+                                ToolTip.Tip="Next match">
+                          <PathIcon Data="{StaticResource IconChevronDown}"
+                                    Width="14"
+                                    Height="14"
+                                    Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </Button>
+
+                        <Button Classes="jelly glass"
+                                Width="28"
+                                Height="28"
+                                Padding="0"
+                                Command="{Binding CloseMessageSearchCommand}"
+                                ToolTip.Tip="Close search">
+                          <PathIcon Data="{StaticResource IconClose}"
+                                    Width="11"
+                                    Height="11"
+                                    Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </Button>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+
+                  <ScrollViewer x:Name="MessagesScrollViewer" IsVisible="{Binding IsServerOnline}"
+                                VerticalScrollBarVisibility="Auto"
+                                HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Classes="messageCanvas">
+                      <ItemsControl x:Name="MessagesItemsControl"
+                                    ItemsSource="{Binding SelectedChat.Messages}"
+                                    ItemTemplate="{StaticResource MessageTemplate}" />
+                    </StackPanel>
+                  </ScrollViewer>
+                </DockPanel>
 
                 <!-- "Scroll to newest" button with the number of messages that came in meanwhile -->
                 <Panel IsVisible="{Binding IsServerOnline}">
