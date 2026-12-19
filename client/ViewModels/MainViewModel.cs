@@ -56,7 +56,8 @@ public partial class MainViewModel : ObservableObject
             _authService,
             _chatConnection,
             navigateBackToChats: () => ActiveTab = NavigationTab.Chats,
-            showToast: ShowToast);
+            showToast: ShowToast,
+            onProfileUpdated: CacheUser);
 
         SyncSoundSettings();
         SettingsViewModel.Settings.PropertyChanged += OnAppSettingsPropertyChanged;
@@ -101,6 +102,7 @@ public partial class MainViewModel : ObservableObject
             IsIncomingCall = true;
             IsInCall = true;
             ActiveCallStatus = "Incoming call";
+            _soundService.StartLoop(SoundEffect.IncomingCall);
             _ = IdentifyIncomingCallAsync(_callVersion);
         });
         _sipCallService.CallEnded += () => Dispatcher.UIThread.Post(ResetCall);
@@ -1430,6 +1432,7 @@ public partial class MainViewModel : ObservableObject
     private async Task AcceptCall()
     {
         int version = _callVersion;
+        _soundService.StopLoop(SoundEffect.IncomingCall);
         IsIncomingCall = false;
         ActiveCallStatus = "Connecting…";
         try
@@ -1652,6 +1655,7 @@ public partial class MainViewModel : ObservableObject
 
     private void ResetCall()
     {
+        _soundService.StopAllLoops();
         if (_activeCallLogId is { } callId)
         {
             _activeCallLogId = null;
