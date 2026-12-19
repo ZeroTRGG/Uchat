@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 
 namespace AeroChat.Services;
 
-public sealed class ChatConnection : IAsyncDisposable
+public sealed partial class ChatConnection : IAsyncDisposable
 {
     private const int VersionOverlap = 50;
 
@@ -15,7 +15,7 @@ public sealed class ChatConnection : IAsyncDisposable
     private long? _syncFrom;
 
     public event Action<UserDto>? ProfileChanged;
-    public event Action<MessageDto>? MessageChanged;
+    public event Action<MessageDto, bool>? MessageChanged;
     public event Action<ChatDto>? ChatCreated;
     public event Action<ChatDto>? ChatUpdated;
     public event Action<int>? ChatRemoved;
@@ -36,7 +36,7 @@ public sealed class ChatConnection : IAsyncDisposable
         }).WithAutomaticReconnect(new RetryForever()).Build();
 
         _hub.On<UserDto>("ProfileChanged", profile => ProfileChanged?.Invoke(profile));
-        _hub.On<MessageDto>("MessageChanged", Apply);
+        _hub.On<MessageDto>("MessageChanged", message => Apply(message, isLive: true));
         _hub.On<ChatDto>("ChatCreated", chat => ChatCreated?.Invoke(chat));
         _hub.On<ChatDto>("ChatUpdated", chat => ChatUpdated?.Invoke(chat));
         _hub.On<int>("ChatRemoved", chatId => ChatRemoved?.Invoke(chatId));
@@ -68,7 +68,9 @@ public sealed class ChatConnection : IAsyncDisposable
 
         await _hub.StartAsync();
         await RegisterSipEndpointAsync();
-        return await GetMeAsync();
+        var me = await GetMeAsync();
+        _attachmentUser = me.Id;
+        return me;
     }
 
     // ---- Profile (see docs/PROFILE_BACKEND.md for the server side) ----
@@ -143,6 +145,7 @@ public sealed class ChatConnection : IAsyncDisposable
 
     public Task DisconnectAsync()
     {
+        _attachmentUser = 0;
         return _hub.StopAsync();
     }
 
@@ -216,9 +219,20 @@ public sealed class ChatConnection : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            // Voice registration must not prevent chat synchronization.
             SipCallService.Log($"SIP registration failed: {ex}");
         }
+    }
+
+    public Task SendWithAttachmentsAsync(
+        int chatId,
+        string? body,
+        IReadOnlyList<AttachmentDto> attachments)
+    {
+        return _hub.InvokeAsync(
+            "SendMessageWithAttachments",
+            chatId,
+            body,
+            attachments);
     }
 
     public Task<Dictionary<int, string>> GetSipDestinationsAsync(int chatId)
@@ -259,7 +273,7 @@ public sealed class ChatConnection : IAsyncDisposable
             changes = await _hub.InvokeAsync<List<MessageDto>>("GetChanges", after);
             foreach (var message in changes)
             {
-                Apply(message);
+                Apply(message, isLive: false);
                 after = message.Version;
             }
         }
@@ -268,10 +282,10 @@ public sealed class ChatConnection : IAsyncDisposable
         _syncFrom = null;
     }
 
-    private void Apply(MessageDto message)
+    private void Apply(MessageDto message, bool isLive)
     {
         RememberVersion(message.Version);
-        MessageChanged?.Invoke(message);
+        MessageChanged?.Invoke(message, isLive);
     }
 
     private void RememberVersion(long version)

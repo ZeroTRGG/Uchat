@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.ComponentModel;
 using AeroChat.Models;
 using AeroChat.Services;
 using Avalonia.Threading;
@@ -23,9 +24,11 @@ public partial class MainViewModel : ObservableObject
 
     private readonly IAuthService _authService;
     private readonly ChatConnection _chatConnection;
+    private readonly ISoundService _soundService;
     private readonly SipCallService _sipCallService;
     private readonly HashSet<string> _loadedChats = new();
     private readonly HashSet<int> _deletedMessages = new();
+    private readonly Dictionary<int, CachedSender> _senderCache = new();
     private int _currentUserId;
     private readonly SemaphoreSlim _chatRefreshLock = new(1, 1);
     private readonly DispatcherTimer _toastTimer;
@@ -35,8 +38,9 @@ public partial class MainViewModel : ObservableObject
     private int _callVersion;
     private int? _activeCallLogId;
     private readonly Dictionary<int, CallDto> _callLog = new();
+    public ObservableCollection<Attachment> PendingAttachments { get; } = new();
 
-    public MainViewModel(IAuthService authService, ChatConnection chatConnection, SipCallService sipCallService)
+    public MainViewModel(IAuthService authService, ChatConnection chatConnection, SipCallService sipCallService, ISoundService? soundService = null)
     {
         _authService = authService;
         Chats.CollectionChanged += (_, _) =>
@@ -45,6 +49,7 @@ public partial class MainViewModel : ObservableObject
             OnPropertyChanged(nameof(HasContacts));
         };
         _chatConnection = chatConnection;
+        _soundService = soundService ?? NullSoundService.Instance;
         _sipCallService = sipCallService;
         LoginViewModel = new LoginViewModel(_authService);
         SettingsViewModel = new SettingsViewModel(
@@ -53,11 +58,15 @@ public partial class MainViewModel : ObservableObject
             navigateBackToChats: () => ActiveTab = NavigationTab.Chats,
             showToast: ShowToast);
 
-        _chatConnection.MessageChanged += message => Dispatcher.UIThread.Post(() => ApplyMessage(message, isLive: true));
+        SyncSoundSettings();
+        SettingsViewModel.Settings.PropertyChanged += OnAppSettingsPropertyChanged;
+
+        _chatConnection.MessageChanged += (message, isLive) => Dispatcher.UIThread.Post(() => ApplyMessage(message, isLive));
         _chatConnection.ChatCreated += chat => Dispatcher.UIThread.Post(() => AddChat(chat, createdNow: true));
         _chatConnection.ChatUpdated += chat => Dispatcher.UIThread.Post(() => AddChat(chat));
         _chatConnection.ProfileChanged += profile => Dispatcher.UIThread.Post(() =>
         {
+            CacheUser(profile);
             if (profile.Id == _currentUserId)
                 _ = SettingsViewModel.SyncProfileAsync(profile);
             else
@@ -104,7 +113,6 @@ public partial class MainViewModel : ObservableObject
             _toastTimer.Stop();
         };
 
-        // "Today" / "Yesterday" labels have to move on when the date changes while the app is open.
         _dayTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
         _dayTimer.Tick += OnDayTimerTick;
         _dayTimer.Start();
@@ -115,13 +123,9 @@ public partial class MainViewModel : ObservableObject
         CurrentUser = _authService.CurrentUser;
     }
 
-    /// <summary>Raised whenever the message list should scroll to the newest message.</summary>
     public event EventHandler? ScrollToBottomRequested;
 
-    /// <summary>
-    /// Raised when someone else's message arrives in the open chat. The view scrolls to it only
-    /// if the reader is already at the bottom; otherwise it counts it on the "scroll down" button.
-    /// </summary>
+   
     public event EventHandler? IncomingMessageShown;
 
     public IAuthService AuthService => _authService;
@@ -129,7 +133,6 @@ public partial class MainViewModel : ObservableObject
     public LoginViewModel LoginViewModel { get; }
     public SettingsViewModel SettingsViewModel { get; }
 
-    /// <summary>Conversations currently visible after applying the search filter.</summary>
     public ObservableCollection<Chat> VisibleChats { get; } = new();
     public ObservableCollection<Chat> Chats { get; } = new();
     public ObservableCollection<CallHistoryItem> CallHistory { get; } = new();
@@ -238,8 +241,10 @@ public partial class MainViewModel : ObservableObject
     public bool IsSettingsTab => ActiveTab == NavigationTab.Settings;
 
     public bool HasSelectedChat => SelectedChat is not null;
-    public bool IsSelectedChatOnline => SelectedChat?.IsOnline == true;
-    public bool IsSelectedChatOffline => SelectedChat is not null && !SelectedChat.IsOnline;
+    public bool IsSelectedChatOnline => SelectedChat is { IsGroup: false, IsOnline: true };
+    public bool IsSelectedChatOffline => SelectedChat is { IsGroup: false, IsOnline: false };
+    public bool IsSelectedChatGroup => SelectedChat?.IsGroup == true;
+    public string SelectedChatMemberCountLabel => SelectedChat?.MemberCountLabel ?? string.Empty;
 
     public string MuteChatActionLabel => SelectedChat?.IsMuted == true
         ? "Unmute Notifications"
@@ -356,6 +361,7 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnSelectedChatChanged(Chat? value)
     {
+        PendingAttachments.Clear();
         ListSelection = value;
         CloseGroupEditor();
         if (value is not null)
@@ -374,6 +380,8 @@ public partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(HasSelectedChat));
         OnPropertyChanged(nameof(IsSelectedChatOnline));
         OnPropertyChanged(nameof(IsSelectedChatOffline));
+        OnPropertyChanged(nameof(IsSelectedChatGroup));
+        OnPropertyChanged(nameof(SelectedChatMemberCountLabel));
         OnPropertyChanged(nameof(MuteChatActionLabel));
         OnPropertyChanged(nameof(PinChatActionLabel));
         ScrollToBottomRequested?.Invoke(this, EventArgs.Empty);
@@ -381,6 +389,7 @@ public partial class MainViewModel : ObservableObject
         if (value is not null)
         {
             value.UnreadCount = 0;
+            LoadMedia(value);
             _ = LoadHistoryAsync(value);
         }
     }
@@ -615,7 +624,6 @@ public partial class MainViewModel : ObservableObject
 
     private void ClearGroupPhotoDraft()
     {
-        // Only the picked preview belongs to this dialog. Chat avatars are shared.
         var owned = _groupPhotoPath is null ? null : GroupPhotoPreview;
         GroupPhotoPreview = null;
         _groupPhotoPath = null;
@@ -661,6 +669,12 @@ public partial class MainViewModel : ObservableObject
         ClearGroupPhotoDraft();
         _removeGroupPhoto = SelectedChat?.Avatar is not null;
         GroupEditError = null;
+    }
+
+    [RelayCommand]
+    private void RemoveAttachment(Attachment attachment)
+    {
+        PendingAttachments.Remove(attachment);
     }
 
     [RelayCommand]
@@ -740,25 +754,48 @@ public partial class MainViewModel : ObservableObject
         ApplyFilter();
     }
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanSendMessage))]
     private async Task SendMessageAsync()
     {
         var chat = SelectedChat;
         var body = MessageText.Trim();
-        if (chat is null || body.Length == 0)
+        var files = PendingAttachments.ToArray();
+        if (chat is null || (body.Length == 0 && files.Length == 0))
         {
             return;
         }
 
-        MessageText = string.Empty;
         IsEmojiPickerOpen = false;
         try
         {
-            await _chatConnection.SendAsync(int.Parse(chat.Id), body);
+            if (files.Length == 0)
+            {
+                await _chatConnection.SendAsync(int.Parse(chat.Id), body);
+            }
+            else
+            {
+                var chatId = int.Parse(chat.Id);
+                foreach (var file in files)
+                {
+                    await _chatConnection.UploadAsync(chatId, file);
+                }
+
+                var attachments = files.Select(f => new AttachmentDto(
+                    0, 0, f.FileName, f.FileSize, f.MimeType, f.FileHash)).ToList();
+                await _chatConnection.SendWithAttachmentsAsync(chatId, body, attachments);
+            }
+
+            if (SelectedChat == chat && MessageText.Trim() == body)
+            {
+                MessageText = string.Empty;
+            }
+            foreach (var file in files)
+            {
+                PendingAttachments.Remove(file);
+            }
         }
         catch (Exception e) when (IsChatFailure(e))
         {
-            MessageText = body;
             ShowToast("The message was not sent. Check the connection.");
         }
     }
@@ -850,6 +887,7 @@ public partial class MainViewModel : ObservableObject
             }
 
             _currentUserId = me.Id;
+            CacheUser(me);
             IsServerOnline = true;
 
             _ = SettingsViewModel.LoadProfileAsync();
@@ -874,6 +912,7 @@ public partial class MainViewModel : ObservableObject
         if (IsInCall)
             EndCall();
         _loadedChats.Clear();
+        _senderCache.Clear();
         Chats.Clear();
         SelectedChat = null;
         ApplyFilter();
@@ -967,6 +1006,11 @@ public partial class MainViewModel : ObservableObject
             LastMessageAt = createdNow ? DateTimeOffset.Now : DateTimeOffset.MinValue
         };
         chat.IsGroup = dto.Title is not null || dto.Members.Count > 2;
+        chat.MemberCount = dto.Members.Count;
+        foreach (var member in dto.Members)
+        {
+            CacheUser(member);
+        }
         if (!chat.IsGroup && dto.Members.FirstOrDefault(m => m.Id != _currentUserId) is { } peer)
             UpdatePeer(chat, peer);
         else
@@ -978,6 +1022,13 @@ public partial class MainViewModel : ObservableObject
             chat.AvatarInitials = UserProfile.ComputeInitials(chat.DisplayName);
         }
         if (isNew) Chats.Add(chat);
+        if (chat == SelectedChat)
+        {
+            OnPropertyChanged(nameof(IsSelectedChatOnline));
+            OnPropertyChanged(nameof(IsSelectedChatOffline));
+            OnPropertyChanged(nameof(IsSelectedChatGroup));
+            OnPropertyChanged(nameof(SelectedChatMemberCountLabel));
+        }
         ApplyFilter();
         return chat;
     }
@@ -1013,6 +1064,107 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    private void CacheUser(UserDto user)
+    {
+        if (!_senderCache.TryGetValue(user.Id, out var cached))
+        {
+            cached = new CachedSender
+            {
+                Color = AvatarColors[Math.Abs(user.Id) % AvatarColors.Length]
+            };
+            _senderCache[user.Id] = cached;
+        }
+
+        var displayName = string.IsNullOrWhiteSpace(user.DisplayName) ? user.Username : user.DisplayName;
+        cached.DisplayName = displayName;
+        cached.Initials = UserProfile.ComputeInitials(displayName);
+
+        var avatarChanged = !string.Equals(cached.AvatarUrl, user.AvatarUrl, StringComparison.Ordinal);
+        if (avatarChanged)
+        {
+            cached.AvatarUrl = user.AvatarUrl;
+            var revision = ++cached.AvatarRevision;
+            if (user.AvatarUrl is null)
+            {
+                cached.Avatar = null;
+            }
+            else
+            {
+                _ = LoadSenderAvatarAsync(user.Id, user.AvatarUrl, revision);
+            }
+        }
+
+        ApplySenderToMessages(user.Id, cached);
+    }
+
+    private async Task LoadSenderAvatarAsync(int userId, string url, int revision)
+    {
+        try
+        {
+            var bytes = await _chatConnection.DownloadAvatarAsync(url);
+            if (!_senderCache.TryGetValue(userId, out var cached) || revision != cached.AvatarRevision || bytes is null)
+            {
+                return;
+            }
+
+            using var stream = new MemoryStream(bytes);
+            cached.Avatar = Avalonia.Media.Imaging.Bitmap.DecodeToWidth(stream, 64);
+            ApplySenderToMessages(userId, cached);
+        }
+        catch (Exception e) when (IsChatFailure(e) || e is IOException or ArgumentException)
+        {
+            System.Diagnostics.Debug.WriteLine($"Sender avatar unavailable: {e.Message}");
+        }
+    }
+
+    private void ApplySenderToMessages(int senderId, CachedSender cached)
+    {
+        foreach (var chat in Chats)
+        {
+            foreach (var msg in chat.Messages)
+            {
+                if (msg.SenderId == senderId)
+                {
+                    if (!string.IsNullOrWhiteSpace(cached.DisplayName))
+                    {
+                        msg.SenderName = cached.DisplayName;
+                    }
+                    msg.SenderAvatar = cached.Avatar;
+                    msg.SenderAvatarInitials = cached.Initials;
+                    msg.SenderAvatarColor = cached.Color;
+                }
+            }
+        }
+    }
+
+    private void PopulateSenderInfo(Message message, int senderId, string fallbackSenderName)
+    {
+        if (_senderCache.TryGetValue(senderId, out var cached))
+        {
+            if (!string.IsNullOrWhiteSpace(cached.DisplayName))
+            {
+                message.SenderName = cached.DisplayName;
+            }
+            message.SenderAvatar = cached.Avatar;
+            message.SenderAvatarInitials = cached.Initials;
+            message.SenderAvatarColor = cached.Color;
+        }
+        else
+        {
+            message.SenderAvatarInitials = UserProfile.ComputeInitials(fallbackSenderName);
+            message.SenderAvatarColor = AvatarColors[Math.Abs(senderId) % AvatarColors.Length];
+        }
+    }
+
+    private sealed class CachedSender
+    {
+        public string DisplayName { get; set; } = string.Empty;
+        public string Initials { get; set; } = string.Empty;
+        public string Color { get; set; } = AvatarColors[0];
+        public string? AvatarUrl { get; set; }
+        public Avalonia.Media.Imaging.Bitmap? Avatar { get; set; }
+        public int AvatarRevision { get; set; }
+    }
     private string MessageBody(MessageDto dto)
     {
         if (dto.CallId is null)
@@ -1056,6 +1208,11 @@ public partial class MainViewModel : ObservableObject
         var chat = Chats.FirstOrDefault(c => c.Id == dto.ChatId.ToString());
         if (chat is null)
         {
+            if (isLive && !dto.IsDeleted && _currentUserId > 0 && dto.SenderId != _currentUserId)
+            {
+                _soundService.Play(SoundEffect.MessageReceived);
+            }
+
             _ = RefreshChatsAsync();
             return;
         }
@@ -1077,6 +1234,7 @@ public partial class MainViewModel : ObservableObject
         }
         else if (existing is not null)
         {
+            ApplyAttachments(existing, dto, isLive || chat == SelectedChat);
             existing.Body = MessageBody(dto);
             existing.IsEdited = dto.EditedAt is not null;
             existing.Version = dto.Version;
@@ -1098,17 +1256,25 @@ public partial class MainViewModel : ObservableObject
                 IsCall = dto.CallId is not null
             };
             SyncReactions(message, dto.Reactions);
+            PopulateSenderInfo(message, dto.SenderId, dto.SenderName);
+
             var index = 0;
             while (index < chat.Messages.Count && int.Parse(chat.Messages[index].Id) < dto.Id)
             {
                 index++;
             }
+            ApplyAttachments(message, dto, isLive || chat == SelectedChat);
             chat.Messages.Insert(index, message);
             added = message;
 
             if (isLive && !message.IsOutgoing && chat != SelectedChat)
             {
                 chat.UnreadCount++;
+            }
+
+            if (isLive && !message.IsOutgoing && _currentUserId > 0 && !chat.IsMuted && chat.NotificationSoundEnabled)
+            {
+                _soundService.Play(SoundEffect.MessageReceived);
             }
         }
 
@@ -1151,7 +1317,9 @@ public partial class MainViewModel : ObservableObject
     private void UpdateChatSummary(Chat chat)
     {
         var last = chat.Messages.LastOrDefault();
-        chat.PreviewText = last?.Body ?? string.Empty;
+        chat.PreviewText = string.IsNullOrEmpty(last?.Body)
+            ? last?.Attachments.FirstOrDefault()?.FileName ?? string.Empty
+            : last.Body;
 
         // A chat without messages keeps its time, e.g. the moment it was created in this session.
         var lastAt = last?.SentAt ?? chat.LastMessageAt;
@@ -1540,6 +1708,20 @@ public partial class MainViewModel : ObservableObject
 
         _toastTimer.Stop();
         _toastTimer.Start();
+    }
+
+    private void SyncSoundSettings()
+    {
+        _soundService.IsEnabled = SettingsViewModel.Settings.PlaySoundOnMessage;
+        _soundService.Volume = SettingsViewModel.Settings.SoundVolume;
+    }
+
+    private void OnAppSettingsPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(AppSettings.PlaySoundOnMessage) or nameof(AppSettings.SoundVolume))
+        {
+            SyncSoundSettings();
+        }
     }
 }
 
