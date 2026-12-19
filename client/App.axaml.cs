@@ -28,9 +28,15 @@ public partial class App : Application
             var chatConnection = new ChatConnection(serverAddress, authService);
             var sipCallService = new SipCallService(0);
             sipCallService.Start();
-            var viewModel = new MainViewModel(authService, chatConnection, sipCallService);
+            var soundService = new SoundService();
+            var viewModel = new MainViewModel(authService, chatConnection, sipCallService, soundService);
 
-            desktop.Exit += (_, _) => chatConnection.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
+            desktop.Exit += (_, _) =>
+            {
+                viewModel.SettingsViewModel.FlushPendingSave();
+                soundService.Dispose();
+                chatConnection.DisposeAsync().AsTask().Wait(TimeSpan.FromSeconds(2));
+            };
 
             desktop.MainWindow = new MainWindow
             {
