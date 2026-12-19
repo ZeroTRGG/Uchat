@@ -13,30 +13,59 @@ public sealed class SoundService : ISoundService
 {
     private static readonly TimeSpan Cooldown = TimeSpan.FromMilliseconds(200);
     private static readonly TimeSpan MaxPlaybackLifetime = TimeSpan.FromSeconds(15);
+    private static readonly TimeSpan LoopPause = TimeSpan.FromMilliseconds(500);
 
     private static readonly IReadOnlyDictionary<SoundEffect, Uri> EffectAssets =
         new Dictionary<SoundEffect, Uri>
         {
-            [SoundEffect.MessageReceived] = new Uri("avares://AeroChat/Assets/Sound/messege_recieived.wav")
+            [SoundEffect.MessageReceived] = new Uri("avares://AeroChat/Assets/Sound/messege_recieived.wav"),
+            [SoundEffect.IncomingCall] = new Uri("avares://AeroChat/Assets/Sound/ringtone.wav")
         };
 
     private readonly object _sync = new();
     private readonly ConcurrentDictionary<SoundEffect, byte[]> _assetCache = new();
     private readonly Dictionary<SoundEffect, DateTime> _lastPlayedUtc = new();
     private readonly HashSet<ActivePlayback> _activePlaybacks = new();
+    private readonly Dictionary<SoundEffect, ActiveLoop> _activeLoops = new();
 
     private MiniAudioEngine? _engine;
     private AudioPlaybackDevice? _playbackDevice;
     private bool _isAudioUnavailable;
     private bool _disposed;
+    private bool _isEnabled = true;
     private double _volume = 80;
 
-    public bool IsEnabled { get; set; } = true;
+    public bool IsEnabled
+    {
+        get => _isEnabled;
+        set
+        {
+            _isEnabled = value;
+            if (!value)
+            {
+                StopAllLoops();
+            }
+        }
+    }
 
     public double Volume
     {
         get => _volume;
-        set => _volume = Math.Clamp(value, 0, 100);
+        set
+        {
+            _volume = Math.Clamp(value, 0, 100);
+            var gain = ComputeGain(_volume);
+            lock (_sync)
+            {
+                foreach (var loop in _activeLoops.Values)
+                {
+                    if (loop.CurrentPlayback is { } playback)
+                    {
+                        playback.Player.Volume = gain;
+                    }
+                }
+            }
+        }
     }
 
     public void Play(SoundEffect effect)
@@ -76,6 +105,237 @@ public sealed class SoundService : ISoundService
         var gain = ComputeGain(_volume);
 
         Task.Run(() => PlayInternal(audioBytes, gain));
+    }
+
+    public void StartLoop(SoundEffect effect)
+    {
+        if (_disposed || !IsEnabled || _volume <= 0)
+        {
+            return;
+        }
+
+        if (!EffectAssets.TryGetValue(effect, out var assetUri))
+        {
+            return;
+        }
+
+        var audioBytes = GetOrLoadAssetBytes(effect, assetUri);
+        if (audioBytes is null || audioBytes.Length == 0)
+        {
+            return;
+        }
+
+        ActiveLoop loop;
+        lock (_sync)
+        {
+            if (_disposed || _isAudioUnavailable || _activeLoops.ContainsKey(effect))
+            {
+                return;
+            }
+
+            loop = new ActiveLoop();
+            _activeLoops[effect] = loop;
+        }
+
+        Task.Run(() => RunLoopAsync(effect, loop, audioBytes));
+    }
+
+    public void StopLoop(SoundEffect effect)
+    {
+        ActiveLoop? loop;
+        ActivePlayback? playback = null;
+
+        lock (_sync)
+        {
+            if (!_activeLoops.Remove(effect, out loop))
+            {
+                return;
+            }
+
+            playback = DetachLoopPlaybackLocked(loop);
+        }
+
+        loop.Cancel();
+        playback?.Dispose();
+    }
+
+    public void StopAllLoops()
+    {
+        List<(ActiveLoop Loop, ActivePlayback? Playback)> toStop;
+
+        lock (_sync)
+        {
+            if (_activeLoops.Count == 0)
+            {
+                return;
+            }
+
+            toStop = new List<(ActiveLoop, ActivePlayback?)>(_activeLoops.Count);
+            foreach (var loop in _activeLoops.Values)
+            {
+                toStop.Add((loop, DetachLoopPlaybackLocked(loop)));
+            }
+
+            _activeLoops.Clear();
+        }
+
+        foreach (var (loop, playback) in toStop)
+        {
+            loop.Cancel();
+            playback?.Dispose();
+        }
+    }
+
+    private async Task RunLoopAsync(SoundEffect effect, ActiveLoop loop, byte[] audioBytes)
+    {
+        var token = loop.Token;
+
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                MemoryStream? stream = null;
+                StreamDataProvider? provider = null;
+                SoundPlayer? player = null;
+                ActivePlayback? playback = null;
+
+                try
+                {
+                    AudioPlaybackDevice? device;
+                    MiniAudioEngine? engine;
+                    float gain;
+
+                    lock (_sync)
+                    {
+                        if (_disposed || _isAudioUnavailable || token.IsCancellationRequested)
+                        {
+                            return;
+                        }
+
+                        if (!EnsureDeviceInitializedLocked())
+                        {
+                            return;
+                        }
+
+                        engine = _engine!;
+                        device = _playbackDevice!;
+                        gain = ComputeGain(_volume);
+                    }
+
+                    stream = new MemoryStream(audioBytes, writable: false);
+                    provider = new StreamDataProvider(engine, device.Format, stream);
+                    player = new SoundPlayer(engine, device.Format, provider)
+                    {
+                        Volume = gain
+                    };
+
+                    playback = new ActivePlayback(player, provider, stream);
+                    player = null;
+                    provider = null;
+                    stream = null;
+
+                    var endedTcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+                    playback.AttachEndedHandler((_, _) => endedTcs.TrySetResult());
+
+                    var attached = false;
+                    lock (_sync)
+                    {
+                        if (!_disposed && !token.IsCancellationRequested && _playbackDevice == device
+                            && _activeLoops.TryGetValue(effect, out var current) && ReferenceEquals(current, loop))
+                        {
+                            loop.CurrentPlayback = playback;
+                            device.MasterMixer.AddComponent(playback.Player);
+                            attached = true;
+                        }
+                    }
+
+                    if (!attached)
+                    {
+                        playback.Dispose();
+                        playback = null;
+                        return;
+                    }
+
+                    playback.Player.Play();
+                    await endedTcs.Task.WaitAsync(token);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+                finally
+                {
+                    ActivePlayback? toDispose = null;
+                    lock (_sync)
+                    {
+                        if (playback is not null && ReferenceEquals(loop.CurrentPlayback, playback))
+                        {
+                            toDispose = DetachLoopPlaybackLocked(loop);
+                        }
+                    }
+
+                    if (toDispose is not null)
+                    {
+                        toDispose.Dispose();
+                    }
+                    else if (playback is null)
+                    {
+                        player?.Dispose();
+                        provider?.Dispose();
+                        stream?.Dispose();
+                    }
+                }
+
+                if (!token.IsCancellationRequested)
+                {
+                    await Task.Delay(LoopPause, token);
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"SoundService loop playback failed: {ex.Message}");
+        }
+        finally
+        {
+            ActivePlayback? remaining = null;
+            lock (_sync)
+            {
+                if (_activeLoops.TryGetValue(effect, out var current) && ReferenceEquals(current, loop))
+                {
+                    _activeLoops.Remove(effect);
+                }
+
+                remaining = DetachLoopPlaybackLocked(loop);
+            }
+
+            remaining?.Dispose();
+            loop.Dispose();
+        }
+    }
+
+    private ActivePlayback? DetachLoopPlaybackLocked(ActiveLoop loop)
+    {
+        var playback = loop.CurrentPlayback;
+        if (playback is null)
+        {
+            return null;
+        }
+
+        loop.CurrentPlayback = null;
+        try
+        {
+            _playbackDevice?.MasterMixer.RemoveComponent(playback.Player);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"SoundService loop cleanup warning: {ex.Message}");
+        }
+
+        return playback;
     }
 
     private void PlayInternal(byte[] audioBytes, float gain)
@@ -283,6 +543,7 @@ public sealed class SoundService : ISoundService
     public void Dispose()
     {
         List<ActivePlayback> toDispose;
+        List<ActiveLoop> loopsToCancel;
         lock (_sync)
         {
             if (_disposed)
@@ -294,6 +555,9 @@ public sealed class SoundService : ISoundService
             toDispose = [.. _activePlaybacks];
             _activePlaybacks.Clear();
 
+            loopsToCancel = [.. _activeLoops.Values];
+            _activeLoops.Clear();
+
             foreach (var playback in toDispose)
             {
                 try
@@ -304,6 +568,19 @@ public sealed class SoundService : ISoundService
                 {
                 }
             }
+
+            foreach (var loop in loopsToCancel)
+            {
+                if (DetachLoopPlaybackLocked(loop) is { } loopPlayback)
+                {
+                    toDispose.Add(loopPlayback);
+                }
+            }
+        }
+
+        foreach (var loop in loopsToCancel)
+        {
+            loop.Cancel();
         }
 
         foreach (var playback in toDispose)
@@ -314,6 +591,57 @@ public sealed class SoundService : ISoundService
         lock (_sync)
         {
             DisposeEngineLocked();
+        }
+    }
+
+    private sealed class ActiveLoop : IDisposable
+    {
+        private readonly object _cancelLock = new();
+        private readonly CancellationTokenSource _cts = new();
+        private bool _disposed;
+
+        public CancellationToken Token => _cts.Token;
+        public ActivePlayback? CurrentPlayback { get; set; }
+
+        public void Cancel()
+        {
+            lock (_cancelLock)
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                try
+                {
+                    _cts.Cancel();
+                }
+                catch
+                {
+                }
+            }
+        }
+
+        public void Dispose()
+        {
+            lock (_cancelLock)
+            {
+                if (_disposed)
+                {
+                    return;
+                }
+
+                _disposed = true;
+                try
+                {
+                    _cts.Cancel();
+                }
+                catch
+                {
+                }
+
+                _cts.Dispose();
+            }
         }
     }
 

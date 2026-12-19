@@ -33,7 +33,7 @@ public static class MessageLayout
             message.ShowDateHeader = startsDay;
             message.DateHeaderText = startsDay ? FormatDay(day, today) : string.Empty;
             message.JoinsPrevious = joinsPrevious;
-            message.ShowSenderName = isGroupChat && !message.IsOutgoing && !joinsPrevious;
+            message.ShowSenderName = !message.IsOutgoing && !joinsPrevious;
 
             if (previous is not null)
             {
