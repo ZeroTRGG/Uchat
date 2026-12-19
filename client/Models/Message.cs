@@ -36,8 +36,19 @@ public partial class Message : ObservableObject
     [NotifyPropertyChangedFor(nameof(ShowReadReceipt))]
     private bool _isRead;
 
+
+
     [ObservableProperty]
     private string _senderName = string.Empty;
+
+    [ObservableProperty]
+    private Avalonia.Media.Imaging.Bitmap? _senderAvatar;
+
+    [ObservableProperty]
+    private string _senderAvatarInitials = string.Empty;
+
+    [ObservableProperty]
+    private string? _senderAvatarColor;
 
     [ObservableProperty]
     private bool _isEdited;

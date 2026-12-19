@@ -30,6 +30,7 @@ public partial class Chat : ObservableObject
     private string? _avatarColor;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowOnlineIndicator))]
     private bool _isOnline;
 
     [ObservableProperty]
@@ -54,7 +55,18 @@ public partial class Chat : ObservableObject
     private bool _isPinned;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowOnlineIndicator))]
     private bool _isGroup;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(MemberCountLabel))]
+    private int _memberCount;
+
+    public bool ShowOnlineIndicator => !IsGroup && IsOnline;
+
+    public string MemberCountLabel => MemberCount == 1
+        ? "1 member"
+        : $"{MemberCount} members";
 
     [ObservableProperty]
     private string? _customTheme;
