@@ -11,7 +11,10 @@ public sealed class ChatException(string message) : Exception(message);
 
 public sealed class ChatService(ApplicationDbContext db)
 {
-    private const int MaxEmojiLength = 16;
+    private static readonly HashSet<string> AllowedReactions =
+    [
+        "👍", "❤️", "😂", "🔥", "😮", "😢"
+    ];
     private const int MaxBodyLength = 4000;
     private const int MaxPageSize = 100;
     private const int MaxGroupTitleLength = 50;
@@ -26,7 +29,7 @@ public sealed class ChatService(ApplicationDbContext db)
     public async Task<MessageDto> ToggleReactionAsync(int userId, int messageId, string? emoji)
     {
         var value = emoji?.Trim() ?? string.Empty;
-        if (value.Length is 0 or > MaxEmojiLength)
+        if (!AllowedReactions.Contains(value))
             throw new ChatException("Invalid reaction.");
 
         var message = await db.messages
