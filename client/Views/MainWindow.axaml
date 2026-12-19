@@ -5,7 +5,7 @@
         xmlns:views="using:AeroChat.Views"
         xmlns:vm="using:AeroChat.ViewModels"
         x:Class="AeroChat.Views.MainWindow"
-        Title="AeroChat — People closer"
+        Title="AeroChat"
         Width="1280"
         Height="840"
         MinWidth="900"
@@ -19,6 +19,7 @@
 
   <Window.Resources>
     <converters:CountToBoolConverter x:Key="CountToBool" />
+    <converters:HexToBrushConverter x:Key="HexToBrush" />
 
     <!-- ============================ Chat list row ============================ -->
     <DataTemplate x:Key="ChatItemTemplate" DataType="models:Chat">
@@ -58,7 +59,7 @@
                   BorderThickness="2"
                   HorizontalAlignment="Right"
                   VerticalAlignment="Bottom"
-                  IsVisible="{Binding IsOnline}"
+                  IsVisible="{Binding ShowOnlineIndicator}"
                   BoxShadow="{DynamicResource PresenceGlow}" />
         </Grid>
 
@@ -126,7 +127,32 @@
                      FontWeight="SemiBold"
                      Foreground="{DynamicResource TextSecondaryBrush}" />
         </Border>
-        <Border Classes="bubble"
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Border Grid.Column="0"
+                  IsVisible="{Binding !IsOutgoing}"
+                  Width="32"
+                  Height="32"
+                  CornerRadius="{DynamicResource Radius16}"
+                  Margin="0,0,8,0"
+                  VerticalAlignment="Bottom"
+                  ClipToBounds="True"
+                  Background="{Binding SenderAvatarColor, Converter={StaticResource HexToBrush}}"
+                  BorderBrush="#99FFFFFF"
+                  BorderThickness="1"
+                  BoxShadow="{DynamicResource AvatarShadow}">
+            <Grid>
+              <TextBlock IsVisible="{Binding SenderAvatar, Converter={x:Static ObjectConverters.IsNull}}"
+                         Text="{Binding SenderAvatarInitials}"
+                         FontSize="12"
+                         FontWeight="Bold"
+                         Classes="avatarInitials"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center" />
+              <Image Source="{Binding SenderAvatar}" Stretch="UniformToFill" />
+            </Grid>
+          </Border>
+          <Border Grid.Column="1"
+                  Classes="bubble"
                 ContextRequested="OnMessageContextRequested"
                 Classes.outgoing="{Binding IsOutgoing}"
                 Classes.joinTop="{Binding JoinsPrevious}"
@@ -198,6 +224,30 @@
             </StackPanel>
           </Grid>
         </Border>
+        <Border Grid.Column="2"
+                IsVisible="{Binding IsOutgoing}"
+                Width="32"
+                Height="32"
+                CornerRadius="{DynamicResource Radius16}"
+                Margin="8,0,0,0"
+                VerticalAlignment="Bottom"
+                ClipToBounds="True"
+                Background="{Binding SenderAvatarColor, Converter={StaticResource HexToBrush}}"
+                BorderBrush="#99FFFFFF"
+                BorderThickness="1"
+                BoxShadow="{DynamicResource AvatarShadow}">
+          <Grid>
+            <TextBlock IsVisible="{Binding SenderAvatar, Converter={x:Static ObjectConverters.IsNull}}"
+                       Text="{Binding SenderAvatarInitials}"
+                       FontSize="12"
+                       FontWeight="Bold"
+                       Classes="avatarInitials"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+            <Image Source="{Binding SenderAvatar}" Stretch="UniformToFill" />
+          </Grid>
+        </Border>
+      </Grid>
       </StackPanel>
     </DataTemplate>
   </Window.Resources>
@@ -262,12 +312,9 @@
                 <Border Width="1"
                         Height="12"
                         Background="#59FFFFFF"
-                        Margin="3,0" />
+                        Margin="3,0"
+                        IsVisible="{Binding !IsAuthenticated}" />
 
-                <TextBlock Classes="titleSub"
-                           Text="People closer"
-                           IsVisible="{Binding IsAuthenticated}"
-                           VerticalAlignment="Center" />
                 <TextBlock Classes="titleSub"
                            Text="Welcome"
                            IsVisible="{Binding !IsAuthenticated}"
@@ -618,6 +665,10 @@
                                  Text="Offline"
                                  VerticalAlignment="Center"
                                  IsVisible="{Binding IsSelectedChatOffline}" />
+                      <TextBlock Classes="offline"
+                                 Text="{Binding SelectedChatMemberCountLabel}"
+                                 VerticalAlignment="Center"
+                                 IsVisible="{Binding IsSelectedChatGroup}" />
                     </StackPanel>
                   </StackPanel>
 

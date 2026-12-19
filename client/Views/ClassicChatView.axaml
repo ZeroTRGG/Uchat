@@ -38,7 +38,8 @@
                   </Border>
                   <StackPanel Grid.Column="1" Margin="8,2,10,0" Spacing="5">
                     <TextBlock Text="{Binding DisplayName}" Foreground="#2B587A" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="Online" Foreground="#999999" IsVisible="{Binding IsOnline}" />
+                    <TextBlock Text="Online" Foreground="#999999" IsVisible="{Binding ShowOnlineIndicator}" />
+                    <TextBlock Text="{Binding MemberCountLabel}" Foreground="#999999" IsVisible="{Binding IsGroup}" />
                   </StackPanel>
                   <TextBlock Grid.Column="2" Text="{Binding PreviewText, Converter={x:Static converters:RichBodyConverters.Preview}}" TextTrimming="CharacterEllipsis" Foreground="#666666" Margin="6,2,12,0" />
                   <StackPanel Grid.Column="3" Spacing="6" HorizontalAlignment="Right">
@@ -62,6 +63,7 @@
                    IsVisible="{Binding SelectedChat.Avatar, Converter={x:Static ObjectConverters.IsNotNull}}" />
             <TextBlock Grid.Column="1" Text="{Binding SelectedChat.DisplayName}" FontWeight="Bold" Foreground="#2B587A" TextTrimming="CharacterEllipsis" />
             <TextBlock Grid.Column="2" Text="Online" Foreground="#999999" Margin="8,0,0,0" IsVisible="{Binding IsSelectedChatOnline}" />
+            <TextBlock Grid.Column="2" Text="{Binding SelectedChatMemberCountLabel}" Foreground="#999999" Margin="8,0,0,0" IsVisible="{Binding IsSelectedChatGroup}" />
           </Grid>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
             <Button x:Name="ClassicCallButton" Classes="jelly glass" Content="Call" Command="{Binding StartCallCommand}" IsVisible="{Binding !SelectedChat.IsGroup, FallbackValue=False}" />
@@ -79,8 +81,22 @@
             <ItemsControl.ItemTemplate>
               <DataTemplate DataType="models:Message">
                 <Border Classes="classicMessage" Classes.outgoing="{Binding IsOutgoing}" Padding="8,10" BorderBrush="#EEEEEE" BorderThickness="0,0,0,1" ContextRequested="OnMessageContextRequested">
-                  <Grid ColumnDefinitions="125,*,45">
-                    <TextBlock Text="{Binding SenderName}" Foreground="#2B587A" FontWeight="Bold" TextWrapping="Wrap" Margin="0,0,12,0" />
+                  <Grid ColumnDefinitions="155,*,45">
+                    <Grid ColumnDefinitions="28,*" Margin="0,0,12,0" VerticalAlignment="Top">
+                      <Border Grid.Column="0" Width="26" Height="26" Background="#DCE3E9" ClipToBounds="True" VerticalAlignment="Top">
+                        <Grid>
+                          <TextBlock IsVisible="{Binding SenderAvatar, Converter={x:Static ObjectConverters.IsNull}}"
+                                     Text="{Binding SenderAvatarInitials}"
+                                     Foreground="#6C8298"
+                                     FontSize="11"
+                                     FontWeight="Bold"
+                                     HorizontalAlignment="Center"
+                                     VerticalAlignment="Center" />
+                          <Image Source="{Binding SenderAvatar}" Stretch="UniformToFill" />
+                        </Grid>
+                      </Border>
+                      <TextBlock Grid.Column="1" Text="{Binding SenderName}" Foreground="#2B587A" FontWeight="Bold" TextWrapping="Wrap" Margin="6,2,0,0" />
+                    </Grid>
                     <StackPanel Grid.Column="1" Spacing="4" Margin="0,0,12,0">
                       <ItemsControl ItemsSource="{Binding Attachments}" IsVisible="{Binding Attachments.Count, Converter={StaticResource CountToBool}}">
                         <ItemsControl.ItemTemplate>
