@@ -4,7 +4,9 @@ public record UserDto(
     int Id, string Username, string Email,
     string? DisplayName = null,
     string? Bio = null,
-    string? AvatarUrl = null);
+    string? AvatarUrl = null, PresenceDto? Presence = null);
+
+public record PresenceDto(int UserId, bool Online, long Revision);
 
 public record UpdateProfileRequest(string? DisplayName, string Username, string? Bio);
 
