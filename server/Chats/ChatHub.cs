@@ -10,6 +10,30 @@ public sealed partial class ChatHub(ChatService chats, CallService calls, SipEnd
 {
     private int UserId => int.Parse(Context.UserIdentifier!);
 
+    public override async Task OnConnectedAsync()
+    {
+        await base.OnConnectedAsync();
+        var change = sipEndpoints.Connect(UserId, Context.ConnectionId);
+        try
+        {
+            if (change != null)
+                await Clients.Users(await chats.DirectPeersAsync(UserId)).PresenceChanged(change);
+        }
+        catch
+        {
+            sipEndpoints.Disconnect(UserId, Context.ConnectionId);
+            throw;
+        }
+    }
+
+    public override async Task OnDisconnectedAsync(Exception? exception)
+    {
+        var change = sipEndpoints.Disconnect(UserId, Context.ConnectionId);
+        if (change != null)
+            await Clients.Users(await chats.DirectPeersAsync(UserId)).PresenceChanged(change);
+        await base.OnDisconnectedAsync(exception);
+    }
+
     public Task SendMessage(int chatId, string body) =>
         PublishAsync(() => chats.SendAsync(UserId, chatId, body));
 
@@ -54,7 +78,7 @@ public sealed partial class ChatHub(ChatService chats, CallService calls, SipEnd
 
 
         string sipAddress = $"sip:{UserId}@{address}:{port}";
-        sipEndpoints.Register(UserId, sipAddress);
+        sipEndpoints.Register(UserId, Context.ConnectionId, sipAddress);
     }
 
     public async Task<Dictionary<int, string>> GetSipDestinations(int chatId)
@@ -76,7 +100,7 @@ public sealed partial class ChatHub(ChatService chats, CallService calls, SipEnd
             if (member.Id == UserId)
                 continue;
 
-            var address = sipEndpoints.getAdress(member.Id);
+            var address = sipEndpoints.GetAddress(member.Id);
 
             if (address != null)
                 addresses[member.Id] = address;

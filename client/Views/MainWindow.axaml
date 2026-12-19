@@ -128,7 +128,7 @@
                      Foreground="{DynamicResource TextSecondaryBrush}" />
         </Border>
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <Border Grid.Column="0"
+          <Border Tapped="OnProfileTapped" Cursor="Hand" Grid.Column="0"
                   IsVisible="{Binding !IsOutgoing}"
                   Width="32"
                   Height="32"
@@ -183,7 +183,7 @@
                   <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
                 </Style>
               </StackPanel.Styles>
-              <TextBlock Classes="bubbleTime messageSender" FontWeight="SemiBold" Text="{Binding SenderName}" TextWrapping="Wrap"
+              <TextBlock Tapped="OnProfileTapped" Cursor="Hand" Classes="bubbleTime messageSender" FontWeight="SemiBold" Text="{Binding SenderName}" TextWrapping="Wrap"
                          IsVisible="{Binding ShowSenderName}" />
               <ItemsControl ItemsSource="{Binding Attachments}" IsVisible="{Binding Attachments.Count, Converter={StaticResource CountToBool}}">
                 <ItemsControl.ItemTemplate>
@@ -224,7 +224,7 @@
             </StackPanel>
           </Grid>
         </Border>
-        <Border Grid.Column="2"
+        <Border Tapped="OnProfileTapped" Cursor="Hand" Grid.Column="2"
                 IsVisible="{Binding IsOutgoing}"
                 Width="32"
                 Height="32"
@@ -601,7 +601,7 @@
                       BorderThickness="0,0,0,1">
                 <Grid Classes="conversationHeading" ColumnDefinitions="Auto,*,Auto">
 
-                  <Grid Classes="headingAvatar" Width="42" Height="42" VerticalAlignment="Center">
+                  <Grid Tapped="OnProfileTapped" Cursor="Hand" Classes="headingAvatar" Width="42" Height="42" VerticalAlignment="Center">
                     <Border CornerRadius="{DynamicResource Radius21}"
                             ClipToBounds="True" Classes="selectedAvatar"
                             BorderBrush="#99FFFFFF"
@@ -641,7 +641,7 @@
                   <StackPanel Classes="headingDetails" Grid.Column="1"
                               Margin="12,0,12,0"
                               Spacing="1">
-                    <TextBlock Classes="headerName"
+                    <TextBlock Tapped="OnProfileTapped" Cursor="Hand" Classes="headerName"
                                Text="{Binding SelectedChat.DisplayName}"
                                TextTrimming="CharacterEllipsis" />
                     <StackPanel Orientation="Horizontal" Spacing="5">
@@ -1176,7 +1176,7 @@
                                  FontWeight="SemiBold"
                                  HorizontalAlignment="Center" />
                       <!-- Fixed width: Avalonia shifts and cuts centred text in a block sized to its content -->
-                      <TextBlock Text="Start a voice or video call from any conversation."
+                      <TextBlock Text="{DynamicResource CallHistoryHint}"
                                  Width="300"
                                  HorizontalAlignment="Center"
                                  FontSize="12"
@@ -1504,5 +1504,25 @@
             Background="Transparent"
             Cursor="BottomRightCorner"
             PointerPressed="OnResizeHandlePressed" />
+    <Popup x:Name="MiniProfile" Placement="Bottom" VerticalOffset="6" IsLightDismissEnabled="True">
+      <Border Background="{DynamicResource FloatingSurface}" BorderBrush="{DynamicResource GlassBorderBrush}"
+              BorderThickness="1" CornerRadius="{DynamicResource Radius12}" Classes="miniProfile">
+        <Grid RowDefinitions="Auto,Auto" Classes="miniIdentity">
+          <Border Classes="miniAvatar" HorizontalAlignment="Center" CornerRadius="{DynamicResource Radius16}" ClipToBounds="True">
+            <Grid>
+              <TextBlock Text="{Binding Initials}" Classes="miniInitials"
+                         FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                         IsVisible="{Binding Avatar, Converter={x:Static ObjectConverters.IsNull}}" />
+              <Image Source="{Binding Avatar}" Stretch="UniformToFill" />
+            </Grid>
+          </Border>
+          <StackPanel Grid.Row="1" Classes="miniDetails" HorizontalAlignment="Stretch" Spacing="3">
+            <TextBlock Text="{Binding Name}" Classes="miniName" HorizontalAlignment="Stretch" TextAlignment="Center" TextWrapping="Wrap" />
+            <SelectableTextBlock Text="{Binding Handle}" Classes="miniHandle" HorizontalAlignment="Stretch" TextAlignment="Center"
+                                 TextWrapping="Wrap" IsVisible="{Binding Handle, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Popup>
   </Grid>
 </Window>
