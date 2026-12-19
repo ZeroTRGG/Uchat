@@ -5,7 +5,7 @@
         xmlns:views="using:AeroChat.Views"
         xmlns:vm="using:AeroChat.ViewModels"
         x:Class="AeroChat.Views.MainWindow"
-        Title="AeroChat — People closer"
+        Title="AeroChat"
         Width="1280"
         Height="840"
         MinWidth="900"
@@ -19,6 +19,7 @@
 
   <Window.Resources>
     <converters:CountToBoolConverter x:Key="CountToBool" />
+    <converters:HexToBrushConverter x:Key="HexToBrush" />
 
     <!-- ============================ Chat list row ============================ -->
     <DataTemplate x:Key="ChatItemTemplate" DataType="models:Chat">
@@ -58,7 +59,7 @@
                   BorderThickness="2"
                   HorizontalAlignment="Right"
                   VerticalAlignment="Bottom"
-                  IsVisible="{Binding IsOnline}"
+                  IsVisible="{Binding ShowOnlineIndicator}"
                   BoxShadow="{DynamicResource PresenceGlow}" />
         </Grid>
 
@@ -87,7 +88,7 @@
         <TextBlock Grid.Row="1"
                    Grid.Column="1"
                    Classes="preview"
-                   IsVisible="{Binding $parent[Window].DataContext.IsServerOnline}" Text="{Binding PreviewText}"
+                   IsVisible="{Binding $parent[Window].DataContext.IsServerOnline}" Text="{Binding PreviewText, Converter={x:Static converters:RichBodyConverters.Preview}}"
                    Margin="10,1,8,0"
                    VerticalAlignment="Center" />
 
@@ -127,7 +128,32 @@
                      FontWeight="SemiBold"
                      Foreground="{DynamicResource TextSecondaryBrush}" />
         </Border>
-        <Border Classes="bubble"
+        <Grid ColumnDefinitions="Auto,*,Auto">
+          <Border Grid.Column="0"
+                  IsVisible="{Binding !IsOutgoing}"
+                  Width="32"
+                  Height="32"
+                  CornerRadius="{DynamicResource Radius16}"
+                  Margin="0,0,8,0"
+                  VerticalAlignment="Bottom"
+                  ClipToBounds="True"
+                  Background="{Binding SenderAvatarColor, Converter={StaticResource HexToBrush}}"
+                  BorderBrush="#99FFFFFF"
+                  BorderThickness="1"
+                  BoxShadow="{DynamicResource AvatarShadow}">
+            <Grid>
+              <TextBlock IsVisible="{Binding SenderAvatar, Converter={x:Static ObjectConverters.IsNull}}"
+                         Text="{Binding SenderAvatarInitials}"
+                         FontSize="12"
+                         FontWeight="Bold"
+                         Classes="avatarInitials"
+                         HorizontalAlignment="Center"
+                         VerticalAlignment="Center" />
+              <Image Source="{Binding SenderAvatar}" Stretch="UniformToFill" />
+            </Grid>
+          </Border>
+          <Border Grid.Column="1"
+                  Classes="bubble"
                 ContextRequested="OnMessageContextRequested"
                 Classes.outgoing="{Binding IsOutgoing}"
                 Classes.joinTop="{Binding JoinsPrevious}"
@@ -173,8 +199,13 @@
               </StackPanel.Styles>
               <TextBlock Classes="bubbleTime messageSender" FontWeight="SemiBold" Text="{Binding SenderName}" TextWrapping="Wrap"
                          IsVisible="{Binding ShowSenderName}" />
-              <TextBlock Classes="bubbleText" Text="{Binding Body}" IsVisible="{Binding !IsEditing}" />
-              <StackPanel IsVisible="{Binding IsOutgoing}" IsEnabled="{Binding !IsSaving}">
+              <ItemsControl ItemsSource="{Binding Attachments}" IsVisible="{Binding Attachments.Count, Converter={StaticResource CountToBool}}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate><views:AttachmentTile /></DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <views:MessageBodyView Body="{Binding Body}" IsVisible="{Binding ShowBody}" />
+              <StackPanel IsVisible="{Binding ShowActions}" IsEnabled="{Binding !IsSaving}">
                 <StackPanel IsVisible="{Binding IsEditing}" Spacing="4">
                   <TextBox Text="{Binding Draft, Mode=TwoWay}" AcceptsReturn="True"
                            TextWrapping="Wrap" MinWidth="220" MaxHeight="160" MaxLength="4000" />
@@ -225,6 +256,30 @@
             </StackPanel>
           </Grid>
         </Border>
+        <Border Grid.Column="2"
+                IsVisible="{Binding IsOutgoing}"
+                Width="32"
+                Height="32"
+                CornerRadius="{DynamicResource Radius16}"
+                Margin="8,0,0,0"
+                VerticalAlignment="Bottom"
+                ClipToBounds="True"
+                Background="{Binding SenderAvatarColor, Converter={StaticResource HexToBrush}}"
+                BorderBrush="#99FFFFFF"
+                BorderThickness="1"
+                BoxShadow="{DynamicResource AvatarShadow}">
+          <Grid>
+            <TextBlock IsVisible="{Binding SenderAvatar, Converter={x:Static ObjectConverters.IsNull}}"
+                       Text="{Binding SenderAvatarInitials}"
+                       FontSize="12"
+                       FontWeight="Bold"
+                       Classes="avatarInitials"
+                       HorizontalAlignment="Center"
+                       VerticalAlignment="Center" />
+            <Image Source="{Binding SenderAvatar}" Stretch="UniformToFill" />
+          </Grid>
+        </Border>
+      </Grid>
       </StackPanel>
     </DataTemplate>
   </Window.Resources>
@@ -289,12 +344,9 @@
                 <Border Width="1"
                         Height="12"
                         Background="#59FFFFFF"
-                        Margin="3,0" />
+                        Margin="3,0"
+                        IsVisible="{Binding !IsAuthenticated}" />
 
-                <TextBlock Classes="titleSub"
-                           Text="People closer"
-                           IsVisible="{Binding IsAuthenticated}"
-                           VerticalAlignment="Center" />
                 <TextBlock Classes="titleSub"
                            Text="Welcome"
                            IsVisible="{Binding !IsAuthenticated}"
@@ -572,7 +624,7 @@
               </Border>
 
               <Grid IsVisible="{Binding HasSelectedChat}"
-                    x:Name="ConversationBody" Classes="conversationBody" RowDefinitions="65,*,65">
+                    x:Name="ConversationBody" Classes="conversationBody" RowDefinitions="65,*,Auto">
 
               <!-- Chat header -->
               <Border Grid.Row="0"
@@ -645,6 +697,10 @@
                                  Text="Offline"
                                  VerticalAlignment="Center"
                                  IsVisible="{Binding IsSelectedChatOffline}" />
+                      <TextBlock Classes="offline"
+                                 Text="{Binding SelectedChatMemberCountLabel}"
+                                 VerticalAlignment="Center"
+                                 IsVisible="{Binding IsSelectedChatGroup}" />
                     </StackPanel>
                   </StackPanel>
 
@@ -796,6 +852,14 @@
                   </ItemsControl>
                 </Border>
 
+                <views:StickerPickerView x:Name="StickerPicker"
+                                         HorizontalAlignment="Right"
+                                         VerticalAlignment="Bottom"
+                                         Margin="0,0,16,10"
+                                         Width="320"
+                                         Height="300"
+                                         IsVisible="False" />
+
                 <!-- Conversation Settings Popup / Flyout -->
                 <Border HorizontalAlignment="Right"
                         VerticalAlignment="Top"
@@ -890,7 +954,9 @@
                       IsEnabled="{Binding IsServerOnline}" Background="{DynamicResource InputBarBrush}"
                       BorderBrush="{DynamicResource GlassBorderBrush}"
                       BorderThickness="0,1,0,0">
-                <Grid ColumnDefinitions="*,Auto,Auto"
+                <StackPanel>
+                  <views:AttachmentComposer Margin="14,0" />
+                  <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" MinHeight="64"
                       Margin="14,0"
                       VerticalAlignment="Center">
 
@@ -906,7 +972,11 @@
                     </TextBox.KeyBindings>
                   </TextBox>
 
-                  <Button Grid.Column="1"
+                  <Button Grid.Column="1" Margin="8,0,0,0" x:Name="AttachButton" Classes="jelly glass" ToolTip.Tip="Attach files" Padding="0" Width="38" Height="38">
+                    <PathIcon Width="18" Height="18" Foreground="{DynamicResource EmojiIcon}"
+                              Data="M16.5 6.5V17a4.5 4.5 0 0 1-9 0V5a3 3 0 0 1 6 0v11.5a1.5 1.5 0 0 1-3 0V6H9v10.5a3 3 0 0 0 6 0V5a4.5 4.5 0 0 0-9 0v12a6 6 0 0 0 12 0V6.5z" />
+                  </Button>
+                  <Button Grid.Column="2"
                           Classes="jelly glass"
                           Width="38"
                           Height="38"
@@ -920,7 +990,22 @@
                               Foreground="{DynamicResource EmojiIcon}" />
                   </Button>
 
-                  <Button Grid.Column="2"
+                  <Button x:Name="StickerButton"
+                          Grid.Column="3"
+                          Classes="jelly glass"
+                          Width="38"
+                          Height="38"
+                          Padding="0"
+                          Margin="10,0,0,0"
+                          Click="OnStickerButtonClick"
+                          ToolTip.Tip="Stickers">
+                    <PathIcon Data="F1 M5 3h10l6 6v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14 4.5V9a1 1 0 0 0 1 1h4.5zM8.5 13.5a3.5 3.5 0 0 0 7 0h-1.6a1.9 1.9 0 0 1-3.8 0z"
+                              Width="18"
+                              Height="18"
+                              Foreground="{DynamicResource EmojiIcon}" />
+                  </Button>
+
+                  <Button Grid.Column="4"
                           Classes="jelly green"
                           Width="98"
                           Height="38"
@@ -942,6 +1027,7 @@
                     </StackPanel>
                   </Button>
                 </Grid>
+                </StackPanel>
               </Border>
               </Grid>
             </Grid>

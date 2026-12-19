@@ -1,15 +1,24 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using server.Datainfo;
+
 
 namespace server.Chats;
 
 [Authorize]
-public sealed class ChatHub(ChatService chats, CallService calls, SipEndpointRegistry sipEndpoints) : Hub<IChatClient>
+public sealed partial class ChatHub(ChatService chats, CallService calls, SipEndpointRegistry sipEndpoints) : Hub<IChatClient>
 {
     private int UserId => int.Parse(Context.UserIdentifier!);
 
     public Task SendMessage(int chatId, string body) =>
         PublishAsync(() => chats.SendAsync(UserId, chatId, body));
+
+    public Task SendMessageWithAttachments(int chatId,string? body,
+        IReadOnlyList<AttachmentDto> attachments)
+        {
+            return PublishAsync(() =>
+                chats.SendAsync(UserId, chatId, body, attachments));
+        }
 
     public Task EditMessage(int messageId, string body) =>
         PublishAsync(() => chats.EditAsync(UserId, messageId, body));

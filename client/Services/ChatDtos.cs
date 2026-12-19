@@ -15,7 +15,7 @@ public record ChatDto(int Id, string? Title, IReadOnlyList<UserDto> Members, str
 
 public record MessageDto(
     int Id, int ChatId, int SenderId, string SenderName, string Body,
-    DateTimeOffset SentAt, DateTimeOffset? EditedAt, bool IsDeleted, long Version, int? CallId = null,
+    DateTimeOffset SentAt, DateTimeOffset? EditedAt, bool IsDeleted, long Version, int? CallId = null, IReadOnlyList<AttachmentDto>? Attachments = null),
     List<ReactionDto>? Reactions = null);
 
 public record CreateChatRequest(string? Title, List<string> Usernames);
@@ -25,3 +25,13 @@ public record AddMembersRequest(List<string> Usernames);
 public record CallDto(
     int Id, int ChatId, int CallerId, string CallerName, int CalleeId, string CalleeName,
     DateTimeOffset StartedAt, DateTimeOffset? AnsweredAt, DateTimeOffset? EndedAt, string Status);
+
+    
+public record AttachmentDto(
+    int Id,
+    int message_id,
+    string file_name,
+    long file_size,
+    string mime_type,
+    string file_hash
+);
