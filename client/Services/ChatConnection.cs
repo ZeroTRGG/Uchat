@@ -1,6 +1,9 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using Microsoft.AspNetCore.SignalR.Client;
+using System.Security.Cryptography;
+using AeroChat.Shared.Crypto;
+using AeroChat.Crypto;
 
 namespace AeroChat.Services;
 
@@ -23,6 +26,15 @@ public sealed class ChatConnection : IAsyncDisposable
     public event Func<Task>? ChatsRefreshRequested;
     public event Action<CallDto>? CallChanged;
 
+    private readonly IAuthService _authService;
+    private readonly MlsKeyPackageClient _keyPackageClient;
+    private readonly DeviceKeyStore _deviceKeyStore = new();
+    private readonly MlsDeviceClient _deviceClient;
+    private MlsGroupService? _mlsGroupService;
+    private MlsMessageService? _mlsMessageService;
+
+    private readonly SemaphoreSlim _mlsInitializationLock = new(1, 1);
+
     public ChatConnection(Uri serverAddress, IAuthService authService)
     {
         _http = new HttpClient(new ChatAuthHandler(authService, serverAddress))
@@ -30,13 +42,17 @@ public sealed class ChatConnection : IAsyncDisposable
             BaseAddress = serverAddress
         };
 
+        _authService = authService;
+        _keyPackageClient = new MlsKeyPackageClient(_http, _deviceKeyStore);
+        _deviceClient = new MlsDeviceClient(_http, _deviceKeyStore);
+
         _hub = new HubConnectionBuilder().WithUrl(new Uri(serverAddress, "hubs/chat"), options =>
         {
             options.AccessTokenProvider = () => authService.GetAccessTokenAsync();
         }).WithAutomaticReconnect(new RetryForever()).Build();
 
         _hub.On<UserDto>("ProfileChanged", profile => ProfileChanged?.Invoke(profile));
-        _hub.On<MessageDto>("MessageChanged", Apply);
+        _hub.On<MessageDto>("MessageChanged", ApplyAsync);
         _hub.On<ChatDto>("ChatCreated", chat => ChatCreated?.Invoke(chat));
         _hub.On<ChatDto>("ChatUpdated", chat => ChatUpdated?.Invoke(chat));
         _hub.On<int>("ChatRemoved", chatId => ChatRemoved?.Invoke(chatId));
@@ -143,6 +159,9 @@ public sealed class ChatConnection : IAsyncDisposable
 
     public Task DisconnectAsync()
     {
+        _mlsMessageService = null;
+        _mlsGroupService = null;
+
         return _hub.StopAsync();
     }
 
@@ -197,15 +216,40 @@ public sealed class ChatConnection : IAsyncDisposable
     public async Task<List<MessageDto>> GetHistoryAsync(int chatId, int? before = null)
     {
         var url = $"chats/{chatId}/messages?limit=50" + (before is null ? "" : $"&before={before}");
+
         var page = await _http.GetFromJsonAsync<List<MessageDto>>(url) ?? [];
+
+        if (page.Count == 0)
+        {
+            return [];
+        }
+
+        var chat = await GetMlsChatAsync(chatId, CancellationToken.None);
+
+        var result = new List<MessageDto>(page.Count);
+
         foreach (var message in page)
         {
-            RememberVersion(message.Version);
+            if (message.ChatId != chatId)
+            {
+                throw new InvalidDataException("Unexpected chat identifier.");
+            }
+
+            var decrypted = await DecryptMessageAsync(message, chat);
+
+            RememberVersion(decrypted.Version);
+
+            result.Add(decrypted);
         }
-        return page;
+
+        return result;
     }
 
-    public Task SendAsync(int chatId, string body) => _hub.InvokeAsync("SendMessage", chatId, body);
+    public Task SendAsync(int chatId, string body, CancellationToken cancellationToken = default)
+    {
+        return WriteMessageAsync(chatId, body, null, null, cancellationToken);
+    }
+
 
     private async Task RegisterSipEndpointAsync()
     {
@@ -238,7 +282,10 @@ public sealed class ChatConnection : IAsyncDisposable
 
     public Task<CallDto?> GetIncomingCallAsync() => _hub.InvokeAsync<CallDto?>("GetIncomingCall");
 
-    public Task EditAsync(int messageId, string body) => _hub.InvokeAsync("EditMessage", messageId, body);
+    public Task EditAsync(int chatId, int messageId, long expectedVersion, string body, CancellationToken cancellationToken = default)
+    {
+        return WriteMessageAsync(chatId, body, messageId, expectedVersion, cancellationToken);
+    }
 
     public Task DeleteAsync(int messageId) => _hub.InvokeAsync("DeleteMessage", messageId);
 
@@ -257,7 +304,8 @@ public sealed class ChatConnection : IAsyncDisposable
             changes = await _hub.InvokeAsync<List<MessageDto>>("GetChanges", after);
             foreach (var message in changes)
             {
-                Apply(message);
+                await ApplyAsync(message);
+
                 after = message.Version;
             }
         }
@@ -266,10 +314,13 @@ public sealed class ChatConnection : IAsyncDisposable
         _syncFrom = null;
     }
 
-    private void Apply(MessageDto message)
+    private async Task ApplyAsync(MessageDto message)
     {
-        RememberVersion(message.Version);
-        MessageChanged?.Invoke(message);
+        var decrypted = await DecryptMessageAsync(message);
+
+        RememberVersion(decrypted.Version);
+
+        MessageChanged?.Invoke(decrypted);
     }
 
     private void RememberVersion(long version)
@@ -287,5 +338,202 @@ public sealed class ChatConnection : IAsyncDisposable
     {
         public TimeSpan? NextRetryDelay(RetryContext retryContext) =>
             TimeSpan.FromSeconds(Math.Min(retryContext.PreviousRetryCount, 5));
+    }
+
+    public async Task InitializeMlsAsync(int userId, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(userId);
+
+        var user = _authService.CurrentUser;
+        var deviceId = _authService.DeviceId;
+        var serverAddress = _authService.ServerAddress;
+
+        if (user is null || deviceId == Guid.Empty)
+        {
+            throw new InvalidOperationException("Device is not authenticated.");
+        }
+
+        await _mlsInitializationLock.WaitAsync(cancellationToken);
+
+        try
+        {
+            if (!ReferenceEquals(_authService.CurrentUser, user))
+            {
+                throw new OperationCanceledException("Account changed.");
+            }
+
+            await _deviceClient.RegisterAsync(serverAddress, userId, deviceId, cancellationToken);
+
+            if (!ReferenceEquals(_authService.CurrentUser, user))
+            {
+                throw new OperationCanceledException("Account changed.");
+            }
+
+            var store = new MlsKeyPackageStore(serverAddress, deviceId, TimeProvider.System);
+
+            await _keyPackageClient.EnsureAvailableAsync(serverAddress, userId, deviceId, store, cancellationToken);
+
+            if (!ReferenceEquals(_authService.CurrentUser, user))
+            {
+                throw new OperationCanceledException("Account changed.");
+            }
+
+            var deviceTrustStore = new DeviceTrustStore(serverAddress, deviceId);
+            var mlsGroupStore = new MlsGroupStore(serverAddress, deviceId);
+            var mlsGroupClient = new MlsGroupClient(_http);
+
+            _mlsGroupService = new MlsGroupService(serverAddress, userId, deviceId, _deviceClient, _keyPackageClient, _deviceKeyStore,
+                    deviceTrustStore, mlsGroupStore, mlsGroupClient, store);
+            _mlsMessageService = new MlsMessageService(mlsGroupStore, deviceId, TimeProvider.System);
+        }
+        finally
+        {
+            _mlsInitializationLock.Release();
+        }
+    }
+
+    public Task<bool> EnsureMlsGroupAsync(ChatDto chat, CancellationToken cancellationToken = default)
+    {
+        var service = _mlsGroupService ?? throw new InvalidOperationException("MLS is not initialized.");
+
+        return service.EnsureGroupAsync(chat, cancellationToken);
+    }
+
+    private async Task<ChatDto> GetMlsChatAsync(int chatId, CancellationToken cancellationToken)
+    {
+        var chats = await _http.GetFromJsonAsync<List<ChatDto>>("chats", cancellationToken);
+
+        return chats?.SingleOrDefault(chat => chat.Id == chatId)
+            ?? throw new InvalidOperationException("Chat is unavailable.");
+    }
+
+    private async Task SendEncryptedAsync(
+        int chatId,
+        Guid messageId,
+        string encryptedBody,
+        MlsMessageService messageService,
+        CancellationToken cancellationToken,
+        int? editMessageId = null,
+        long? expectedVersion = null
+    )
+    {
+        var request = new SendEncryptedMessageRequest(chatId, messageId, encryptedBody, editMessageId, expectedVersion);
+
+        var ack = await _hub.InvokeAsync<MessageAcknowledgement>("SendMessage", request, cancellationToken);
+
+        if (ack.ClientMessageId != messageId || ack.MessageId <= 0 || editMessageId.HasValue && ack.MessageId != editMessageId.Value)
+        {
+            throw new InvalidDataException("Invalid message acknowledgement.");
+        }
+
+        await messageService.MarkAsSentAsync(chatId, messageId, cancellationToken);
+    }
+
+    private async Task WriteMessageAsync(
+        int chatId,
+        string body,
+        int? editMessageId,
+        long? expectedVersion,
+        CancellationToken cancellationToken
+    )
+    {
+        var groups = _mlsGroupService ?? throw new InvalidOperationException("MLS is not initialized.");
+
+        var messages = _mlsMessageService ?? throw new InvalidOperationException("MLS is not initialized.");
+
+        var chat = await GetMlsChatAsync(chatId, cancellationToken);
+
+        if (!await groups.EnsureGroupAsync(chat, cancellationToken))
+        {
+            throw new InvalidOperationException("MLS group is not ready.");
+        }
+
+        await groups.ValidateCurrentMembersAsync(chat, cancellationToken);
+
+        var messageId = Guid.NewGuid();
+
+        var encrypted = await messages.EncryptAsync(chatId, messageId, body, cancellationToken, editMessageId, expectedVersion);
+
+        if (!ReferenceEquals(messages, _mlsMessageService))
+        {
+            throw new OperationCanceledException("Account changed.");
+        }
+
+        await SendEncryptedAsync(chatId, messageId, encrypted, messages, cancellationToken, editMessageId, expectedVersion);
+    }
+
+    private async Task<MessageDto> DecryptMessageAsync(MessageDto message, ChatDto? chat = null, CancellationToken cancellationToken = default)
+    {
+        if (message.IsDeleted)
+        {
+            return message with { Body = string.Empty };
+        }
+
+        if (message.CallId is not null)
+        {
+            return message;
+        }
+
+        if (message.ClientMessageId is not Guid clientMessageId || message.SenderDeviceId is not Guid senderDeviceId)
+        {
+            return message with
+            {
+                Body = "[Legacy message — not encrypted]"
+            };
+        }
+
+        var groups = _mlsGroupService ?? throw new InvalidOperationException("MLS is not initialized.");
+
+        var messages = _mlsMessageService ?? throw new InvalidOperationException("MLS is not initialized.");
+
+        chat ??= await GetMlsChatAsync(message.ChatId, cancellationToken);
+
+        if (!await groups.EnsureGroupAsync(chat, cancellationToken))
+        {
+            throw new InvalidOperationException("MLS group is not ready.");
+        }
+
+        var owners = await groups.GetGroupOwnersAsync(message.ChatId, cancellationToken);
+
+        if (!owners.TryGetValue(senderDeviceId, out var ownerId) || ownerId != message.SenderId)
+        {
+            throw new CryptographicException("Invalid sender identity.");
+        }
+
+        var decrypted = await messages.DecryptAsync(message.ChatId, message.Body, cancellationToken);
+
+        if (decrypted.MessageId != clientMessageId || decrypted.SenderDeviceId != senderDeviceId)
+        {
+            throw new CryptographicException("Message identity mismatch.");
+        }
+
+        if (decrypted.EditMessageId.HasValue)
+        {
+            if (decrypted.EditMessageId.Value != message.Id ||
+                message.EditedAt is null ||
+                decrypted.ExpectedVersion is null ||
+                decrypted.ExpectedVersion.Value >= message.Version
+            )
+            {
+                throw new CryptographicException("Invalid encrypted edit.");
+            }
+        }
+        else if (message.EditedAt is not null)
+        {
+            throw new CryptographicException("Unexpected edit metadata.");
+        }
+
+        if (!ReferenceEquals(messages, _mlsMessageService))
+        {
+            throw new OperationCanceledException("Account changed.");
+        }
+
+        var sender = chat.Members.SingleOrDefault(member => member.Id == ownerId);
+
+        return message with
+        {
+            Body = decrypted.Body,
+            SenderName = sender?.Username ?? "Unknown"
+        };
     }
 }

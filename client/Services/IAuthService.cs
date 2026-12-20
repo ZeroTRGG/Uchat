@@ -23,6 +23,8 @@ public interface IAuthService
     UserProfile? CurrentUser { get; }
     bool IsAuthenticated { get; }
     event EventHandler<UserProfile?>? AuthStateChanged;
+    string ServerAddress { get; }
+    Guid DeviceId { get; }
 
     Task<AuthOperationResult> LoginAsync(string email, string password, bool rememberMe = false, CancellationToken cancellationToken = default);
 
