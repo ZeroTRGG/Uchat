@@ -1,66 +1,76 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using System.Collections.ObjectModel;
 
 namespace AeroChat.Models;
 
 /// <summary>
-/// A single chat message. Attachments are intentionally out of scope for the sample.
+/// A chat message with optional attachments.
 /// </summary>
 public partial class Message : ObservableObject
 {
+
+    
     [ObservableProperty]
     private string _id = Guid.NewGuid().ToString("N");
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowBody))]
     private string _body = string.Empty;
 
-    /// <summary>Display time, e.g. "09:18".</summary>
+    public bool ShowBody => !IsEditing && !string.IsNullOrWhiteSpace(Body);
+    public bool ShowActions => IsOutgoing && (IsEditing || IsConfirmingDelete);
+
+    public ObservableCollection<Attachment> Attachments { get; } = new();
+
+
     [ObservableProperty]
     private string _timestamp = string.Empty;
 
-    /// <summary>True for messages written by the local user (right aligned).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowReadReceipt))]
+    [NotifyPropertyChangedFor(nameof(ShowActions))]
     private bool _isOutgoing;
 
-    /// <summary>Read state, meaningful for outgoing messages.</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(ShowReadReceipt))]
     private bool _isRead;
 
+
+
     [ObservableProperty]
     private string _senderName = string.Empty;
+
+    [ObservableProperty]
+    private Avalonia.Media.Imaging.Bitmap? _senderAvatar;
+
+    [ObservableProperty]
+    private string _senderAvatarInitials = string.Empty;
+
+    [ObservableProperty]
+    private string? _senderAvatarColor;
 
     [ObservableProperty]
     private bool _isEdited;
 
     public long Version { get; set; }
 
-    /// <summary>Server id of the author; used to group consecutive messages.</summary>
     public int SenderId { get; init; }
 
-    /// <summary>When the server accepted the message; drives day separators and grouping.</summary>
     public DateTimeOffset SentAt { get; init; }
 
-    // ---- Layout, filled in by MessageLayout whenever the chat's message list changes ----
-
-    /// <summary>True for the first message of a calendar day: a date separator is drawn above it.</summary>
     [ObservableProperty]
     private bool _showDateHeader;
 
-    /// <summary>"Today", "Yesterday" or a date; empty when <see cref="ShowDateHeader"/> is false.</summary>
     [ObservableProperty]
     private string _dateHeaderText = string.Empty;
 
-    /// <summary>Continues the previous message of the same author: tighter spacing, joined corners.</summary>
     [ObservableProperty]
     private bool _joinsPrevious;
 
-    /// <summary>The next message continues this one.</summary>
     [ObservableProperty]
     private bool _joinsNext;
 
-    /// <summary>The author's name is shown on the first incoming message of a group in group chats.</summary>
     [ObservableProperty]
     private bool _showSenderName;
 
@@ -70,9 +80,12 @@ public partial class Message : ObservableObject
     private string _draft = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowActions))]
+    [NotifyPropertyChangedFor(nameof(ShowBody))]
     private bool _isEditing;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ShowActions))]
     private bool _isConfirmingDelete;
 
     [ObservableProperty]

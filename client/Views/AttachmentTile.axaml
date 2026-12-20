@@ -1,0 +1,37 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AeroChat.Views.AttachmentTile">
+  <UserControl.Styles>
+    <Style Selector="Border.fileCard">
+      <Setter Property="CornerRadius" Value="6"/>
+    </Style>
+    <Style Selector="Border.classicMessage Border.fileCard">
+      <Setter Property="CornerRadius" Value="0"/>
+    </Style>
+  </UserControl.Styles>
+  <Button Background="Transparent" Padding="0" BorderThickness="0" Click="Open"
+          IsEnabled="{Binding !IsDownloading}" ToolTip.Tip="{Binding FileName}" Margin="0,1">
+    <StackPanel Spacing="3">
+      <Panel x:Name="Preview" IsVisible="False" MaxWidth="360" MaxHeight="300" ClipToBounds="True">
+        <Image x:Name="Picture" Stretch="Uniform" />
+        <Border IsVisible="{Binding IsVideo}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                Width="48" Height="48" Background="#A0000000" CornerRadius="24">
+          <PathIcon Data="M0 0 L16 10 L0 20 Z" Width="16" Height="20" Foreground="White" Margin="3,0,0,0"/>
+        </Border>
+      </Panel>
+      <Border x:Name="Card" Classes="fileCard" Background="#20749BCD" Padding="10,7">
+        <StackPanel Orientation="Horizontal" Spacing="10">
+          <Border Background="#3677A9" CornerRadius="17" Width="34" Height="34">
+            <PathIcon x:Name="Symbol" Foreground="White" Width="16" Height="18"
+                      Data="M9 0H11V12L16 7L18 9L10 17L2 9L4 7L9 12ZM1 19H19V21H1Z" />
+          </Border>
+          <StackPanel VerticalAlignment="Center">
+            <TextBlock Text="{Binding FileName}" FontWeight="SemiBold" MaxWidth="210" TextTrimming="CharacterEllipsis" />
+            <TextBlock x:Name="Details" Opacity="0.8" FontSize="11" />
+          </StackPanel>
+        </StackPanel>
+      </Border>
+      <ProgressBar IsVisible="{Binding IsDownloading}" Value="{Binding Progress}" Height="4" />
+    </StackPanel>
+  </Button>
+</UserControl>

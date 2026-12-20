@@ -1,11 +1,13 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
 using AeroChat.Shared.Crypto;
+using server.Datainfo;
+
 
 namespace server.Chats;
 
 [Authorize]
-public sealed class ChatHub(ChatService chats, CallService calls, SipEndpointRegistry sipEndpoints) : Hub<IChatClient>
+public sealed partial class ChatHub(ChatService chats, CallService calls, SipEndpointRegistry sipEndpoints) : Hub<IChatClient>
 {
     private int UserId => int.Parse(Context.UserIdentifier!);
     private Guid DeviceId
@@ -42,6 +44,16 @@ public sealed class ChatHub(ChatService chats, CallService calls, SipEndpointReg
         {
             throw new HubException(exception.Message);
         }
+    }
+
+    public Task SendMessageWithAttachments(int chatId, string? body, IReadOnlyList<AttachmentDto> attachments)
+    {
+        return PublishAsync(() =>
+            chats.SendWithAttachmentsAsync(
+                UserId,
+                chatId,
+                body,
+                attachments));
     }
 
     public Task DeleteMessage(int messageId) =>
