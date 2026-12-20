@@ -13,17 +13,17 @@ namespace AeroChat.Views;
 public partial class MainWindow : Window
 {
     private MainViewModel? _viewModel;
-    private readonly ResourceInclude _classicBlue = new(new Uri("avares://AeroChat/"))
+    private readonly ResourceInclude _classicBlue = new(new Uri("avares://Uchat/"))
     {
-        Source = new Uri("avares://AeroChat/Styles/ClassicBlue.axaml")
+        Source = new Uri("avares://Uchat/Styles/ClassicBlue.axaml")
     };
-    private readonly ResourceInclude _midnight = new(new Uri("avares://AeroChat/"))
+    private readonly ResourceInclude _midnight = new(new Uri("avares://Uchat/"))
     {
-        Source = new Uri("avares://AeroChat/Styles/Midnight.axaml")
+        Source = new Uri("avares://Uchat/Styles/Midnight.axaml")
     };
-    private readonly ResourceInclude _teaGarden = new(new Uri("avares://AeroChat/"))
+    private readonly ResourceInclude _teaGarden = new(new Uri("avares://Uchat/"))
     {
-        Source = new Uri("avares://AeroChat/Styles/TeaGarden.axaml")
+        Source = new Uri("avares://Uchat/Styles/TeaGarden.axaml")
     };
     private GridLength _directoryWidth = new(280);
     private ResourceInclude? _activePalette;
@@ -281,6 +281,34 @@ public partial class MainWindow : Window
         }
 
         UpdateScrollDownButton();
+    }
+
+    private sealed record ProfileCard(string Name, string? Username, string Initials, Avalonia.Media.IImage? Avatar)
+    {
+        public string? Handle => string.IsNullOrWhiteSpace(Username) ? null : "@" + Username;
+    }
+
+    internal void OnProfileTapped(object? sender, TappedEventArgs e)
+    {
+        if (sender is not Control target || DataContext is not MainViewModel vm) return;
+
+        var settings = vm.SettingsViewModel;
+        ProfileCard? card = target.DataContext switch
+        {
+            Models.Message m => new(m.SenderName, m.SenderUsername,
+                m.SenderAvatarInitials, m.SenderAvatar),
+            MainViewModel when target.Tag is SettingsViewModel => new(settings.ProfileTitle, settings.Profile?.Username,
+                settings.AvatarInitials, target.FindDescendantOfType<Image>()?.Source),
+            MainViewModel when vm.SelectedChat is { IsGroup: false } chat =>
+                new(chat.DisplayName, chat.PeerUsername, chat.AvatarInitials, chat.Avatar),
+            _ => null
+        };
+        if (card is null) return;
+
+        MiniProfile.DataContext = card;
+        MiniProfile.PlacementTarget = target;
+        MiniProfile.IsOpen = true;
+        e.Handled = true;
     }
 
     private void OnScrollDownTapped(object? sender, TappedEventArgs e)
