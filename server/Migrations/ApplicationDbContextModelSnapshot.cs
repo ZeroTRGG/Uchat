@@ -254,6 +254,42 @@ namespace AeroChat.Migrations
                     b.ToTable("MlsGroups");
                 });
 
+            modelBuilder.Entity("server.Datainfo.MlsGroupUpdate", b =>
+                {
+                    b.Property<int>("ChatId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long>("Epoch")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("AuthorDeviceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("AuthorUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Payload")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<byte[]>("Signature")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.HasKey("ChatId", "Epoch");
+
+                    b.HasIndex("OperationId")
+                        .IsUnique();
+
+                    b.ToTable("MlsGroupUpdates");
+                });
+
             modelBuilder.Entity("server.Datainfo.MlsKeyPackage", b =>
                 {
                     b.Property<long>("Id")
@@ -405,7 +441,7 @@ namespace AeroChat.Migrations
             modelBuilder.Entity("server.Datainfo.Attachment", b =>
                 {
                     b.HasOne("server.Datainfo.Message", "Message")
-                        .WithMany()
+                        .WithMany("Attachments")
                         .HasForeignKey("MessageId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
@@ -507,6 +543,15 @@ namespace AeroChat.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("server.Datainfo.MlsGroupUpdate", b =>
+                {
+                    b.HasOne("server.Datainfo.MlsGroupRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ChatId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("server.Datainfo.MlsKeyPackage", b =>
                 {
                     b.HasOne("server.Datainfo.user", null)
@@ -533,6 +578,11 @@ namespace AeroChat.Migrations
             modelBuilder.Entity("server.Datainfo.Chat", b =>
                 {
                     b.Navigation("Members");
+                });
+
+            modelBuilder.Entity("server.Datainfo.Message", b =>
+                {
+                    b.Navigation("Attachments");
                 });
 #pragma warning restore 612, 618
         }

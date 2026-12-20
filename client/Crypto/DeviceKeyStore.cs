@@ -208,4 +208,24 @@ internal sealed class DeviceKeyStore
                 cancellationToken),
             cancellationToken);
     }
+
+    public Task<byte[]> SignGroupUpdateAsync(string serverAddress, Guid deviceId, byte[] update, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(serverAddress);
+
+        var payload = MlsGroupUpdateProof.CreatePayload(update);
+
+        return Task.Run(
+            () => WithIdentityKey(serverAddress, deviceId, (privateKey, _) =>
+                {
+                    var signature = new byte[Ed25519.SignatureSize];
+
+                    Ed25519.Sign(privateKey, 0, payload, 0, payload.Length, signature, 0);
+
+                    return signature;
+                },
+                cancellationToken),
+            cancellationToken
+        );
+    }
 }

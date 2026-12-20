@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.SignalR;
 using AeroChat.Shared.Crypto;
 using server.Datainfo;
 
-
 namespace server.Chats;
 
 [Authorize]
@@ -40,20 +39,17 @@ public sealed partial class ChatHub(ChatService chats, CallService calls, SipEnd
 
             return new MessageAcknowledgement(message.Id, request.ClientMessageId, message.Version);
         }
+        catch (ChatException exception) when (exception.Message is "MLS_EPOCH_OUTDATED" or "MLS_MEMBERSHIP_OUTDATED")
+        {
+            return new MessageAcknowledgement(0, request.ClientMessageId, 0)
+            {
+                RequiresMlsSync = true
+            };
+        }
         catch (ChatException exception)
         {
             throw new HubException(exception.Message);
         }
-    }
-
-    public Task SendMessageWithAttachments(int chatId, string? body, IReadOnlyList<AttachmentDto> attachments)
-    {
-        return PublishAsync(() =>
-            chats.SendWithAttachmentsAsync(
-                UserId,
-                chatId,
-                body,
-                attachments));
     }
 
     public Task DeleteMessage(int messageId) =>

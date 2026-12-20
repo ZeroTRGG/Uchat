@@ -13,8 +13,9 @@ using DotnetMls.Types;
 
 namespace AeroChat.Crypto;
 
+internal sealed class MlsRosterChangedException() : InvalidOperationException("MLS membership has changed.");
 
-internal sealed class MlsGroupService(
+internal sealed partial class MlsGroupService(
     string serverAddress,
     int userId,
     Guid deviceId,
@@ -24,8 +25,8 @@ internal sealed class MlsGroupService(
     DeviceTrustStore trustStore,
     MlsGroupStore groupStore,
     MlsGroupClient groupClient,
-    MlsKeyPackageStore keyPackageStore
-)
+    MlsKeyPackageStore keyPackageStore,
+    Func<int, CancellationToken, Task<ChatDto>> reloadChat)
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
 
@@ -43,11 +44,9 @@ internal sealed class MlsGroupService(
 
         var memberIds = chat.Members.Select(member => member.Id).ToHashSet();
 
-        var deviceOwnerIds = devices.Select(device => device.UserId).ToHashSet();
-
-        if (!memberIds.SetEquals(deviceOwnerIds))
+        if (!memberIds.SetEquals(devices.Select(device => device.UserId)))
         {
-            throw new InvalidDataException("Chat members and MLS devices do not match.");
+            throw new CryptographicException("Chat membership mismatch.");
         }
 
         if (devices.Select(device => device.DeviceId).Distinct().Count() != devices.Count)
@@ -208,7 +207,7 @@ internal sealed class MlsGroupService(
                     }
                     finally
                     {
-                        CryptographicOperations.ZeroMemory(state.GroupState);
+                        ClearGroupSecrets(state);
                     }
                 },
             cancellationToken
@@ -339,9 +338,20 @@ internal sealed class MlsGroupService(
             throw new CryptographicException("MLS group state mismatch.");
         }
 
-        await ValidateGroupMembersAsync(chat, group, invitation, creator, devices, cancellationToken);
+        var initialDeviceIds = invitation.Recipients.Select(recipient => recipient.DeviceId).ToHashSet();
 
-        await SaveJoinedGroupAsync(chat.Id, group, devices, cancellationToken);
+        initialDeviceIds.Add(creator.DeviceId);
+
+        var initialDevices = devices.Where(device => initialDeviceIds.Contains(device.DeviceId)).ToList();
+
+        if (initialDevices.Count != initialDeviceIds.Count)
+        {
+            throw new CryptographicException("Missing initial MLS participant identity.");
+        }
+
+        await ValidateGroupMembersAsync(chat, group, invitation, creator, initialDevices, cancellationToken);
+
+        await SaveJoinedGroupAsync(chat.Id, group, initialDevices, cancellationToken);
 
         await keyPackageStore.DeleteAsync(recipient.Reference, cancellationToken);
     }
@@ -356,7 +366,7 @@ internal sealed class MlsGroupService(
     {
         var memberIds = chat.Members.Select(member => member.Id).ToHashSet();
 
-        if (!memberIds.SetEquals(devices.Select(device => device.UserId)))
+        if (devices.Any(device => !memberIds.Contains(device.UserId)))
         {
             throw new CryptographicException("Chat membership mismatch.");
         }
@@ -523,7 +533,7 @@ internal sealed class MlsGroupService(
 
             if (response is null)
             {
-                return false;
+                return await TryJoinFromUpdatesAsync(chat.Id, cancellationToken);
             }
 
             await ProcessWelcomeAsync(chat, response, reservation, cancellationToken);
@@ -559,7 +569,7 @@ internal sealed class MlsGroupService(
                 }
                 finally
                 {
-                    CryptographicOperations.ZeroMemory(state.GroupState);
+                    ClearGroupSecrets(state);
                 }
             },
             cancellationToken);
@@ -579,7 +589,7 @@ internal sealed class MlsGroupService(
             !current.SetEquals(expected) ||
             !chat.Members.Select(member => member.Id).ToHashSet().SetEquals(owners.Values))
         {
-            throw new CryptographicException("MLS group membership must be updated.");
+            throw new MlsRosterChangedException();
         }
     }
 }
