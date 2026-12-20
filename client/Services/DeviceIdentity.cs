@@ -1,6 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
-
 namespace AeroChat.Services;
 
 internal static class DeviceIdentity
@@ -18,11 +15,8 @@ internal static class DeviceIdentity
     {
         Directory.CreateDirectory(s_storageDirectory);
 
-        var normalizedEmail = email.Trim().ToLowerInvariant();
 
-        var identity = $"{serverAddress}\n{normalizedEmail}";
-
-        var fileName = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
+        var fileName = LocalStorageKey.ForAccount(serverAddress, email);
 
         var filePath = Path.Combine(s_storageDirectory, $"{fileName}.id");
 

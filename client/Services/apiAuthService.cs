@@ -46,6 +46,10 @@ public class ApiAuthService : IAuthService
 
     public bool IsAuthenticated => CurrentUser is not null;
 
+    public string ServerAddress => _baseUrl;
+
+    public Guid DeviceId => _deviceId;
+
     public event EventHandler<UserProfile?>? AuthStateChanged;
 
     public async Task<AuthOperationResult> RegisterAsync(

@@ -8,8 +8,18 @@ public record UpdateProfileRequest(string Username, string? DisplayName);
 public record ChatDto(int Id, string? Title, IReadOnlyList<UserDto> Members, string? AvatarUrl = null);
 
 public record MessageDto(
-    int Id, int ChatId, int SenderId, string SenderName, string Body,
-    DateTimeOffset SentAt, DateTimeOffset? EditedAt, bool IsDeleted, long Version, int? CallId
+    int Id,
+    int ChatId,
+    int SenderId,
+    string SenderName,
+    string Body,
+    DateTimeOffset SentAt,
+    DateTimeOffset? EditedAt,
+    bool IsDeleted,
+    long Version,
+    int? CallId = null,
+    Guid? ClientMessageId = null,
+    Guid? SenderDeviceId = null
 );
 
 public record CreateChatRequest(string? Title, List<string> Usernames);

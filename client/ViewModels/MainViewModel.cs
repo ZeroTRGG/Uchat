@@ -35,6 +35,7 @@ public partial class MainViewModel : ObservableObject
     private int _callVersion;
     private int? _activeCallLogId;
     private readonly Dictionary<int, CallDto> _callLog = new();
+    private CancellationTokenSource? _mlsInitializationCts;
 
     public MainViewModel(IAuthService authService, ChatConnection chatConnection, SipCallService sipCallService)
     {
@@ -288,6 +289,9 @@ public partial class MainViewModel : ObservableObject
     {
         void Update()
         {
+            _mlsInitializationCts?.Cancel();
+            _mlsInitializationCts = null;
+
             CurrentUser = user;
             IsAuthenticated = user is not null;
 
@@ -793,7 +797,7 @@ public partial class MainViewModel : ObservableObject
             if (deleting)
                 await _chatConnection.DeleteAsync(id);
             else
-                await _chatConnection.EditAsync(id, body);
+                await _chatConnection.EditAsync(int.Parse(SelectedChat!.Id), id, message.Version, body);
             message.CancelAction();
         }
         catch (Exception e) when (IsChatFailure(e))
@@ -806,10 +810,21 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    private static bool IsChatFailure(Exception e) => e is HttpRequestException or IOException
-        or InvalidOperationException or OperationCanceledException or TimeoutException or HubException
-        or System.Text.Json.JsonException or System.Net.WebSockets.WebSocketException
-        || e is AggregateException aggregate && aggregate.InnerExceptions.All(IsChatFailure);
+    private static bool IsChatFailure(Exception e) => e is
+    HttpRequestException
+    or IOException
+    or InvalidOperationException
+    or OperationCanceledException
+    or TimeoutException
+    or HubException
+    or InvalidDataException
+    or FormatException
+    or System.Security.Cryptography.CryptographicException
+    or Latchkey.LatchkeyException
+    or System.Text.Json.JsonException
+    or System.Net.WebSockets.WebSocketException
+    || e is AggregateException aggregate &&
+        aggregate.InnerExceptions.All(IsChatFailure);
 
     [ObservableProperty]
     private bool _isServerOnline = true;
@@ -837,8 +852,51 @@ public partial class MainViewModel : ObservableObject
 
             _ = SettingsViewModel.LoadProfileAsync();
 
-            await RefreshChatsAsync();
-            await LoadCallHistoryAsync();
+
+            if (!ReferenceEquals(_authService.CurrentUser, user))
+            {
+                return;
+            }
+
+            using var initializationCts = new CancellationTokenSource();
+
+            _mlsInitializationCts = initializationCts;
+
+            try
+            {
+                await _chatConnection.InitializeMlsAsync(me.Id, initializationCts.Token);
+
+                if (!ReferenceEquals(_authService.CurrentUser, user))
+                {
+                    return;
+                }
+
+                await RefreshChatsAsync();
+
+                await LoadCallHistoryAsync();
+            }
+            catch (OperationCanceledException) when (initializationCts.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception exception) when (IsChatFailure(exception) ||
+                exception is Latchkey.LatchkeyException
+                or System.Security.Cryptography.CryptographicException
+                or InvalidDataException
+                or UnauthorizedAccessException)
+            {
+                if (ReferenceEquals(_authService.CurrentUser, user))
+                {
+                    ShowToast("Failed to initialize encryption keys.");
+                }
+            }
+            finally
+            {
+                if (ReferenceEquals(_mlsInitializationCts, initializationCts))
+                {
+                    _mlsInitializationCts = null;
+                }
+            }
         }
         catch (Exception exception) when (IsChatFailure(exception))
         {

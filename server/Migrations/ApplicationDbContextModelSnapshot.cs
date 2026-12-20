@@ -99,11 +99,17 @@ namespace AeroChat.Migrations
                     b.Property<int>("ChatId")
                         .HasColumnType("INTEGER");
 
+                    b.Property<Guid?>("ClientMessageId")
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTimeOffset?>("EditedAt")
                         .HasColumnType("TEXT");
 
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("SenderDeviceId")
+                        .HasColumnType("TEXT");
 
                     b.Property<int>("SenderId")
                         .HasColumnType("INTEGER");
@@ -112,18 +118,168 @@ namespace AeroChat.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<long>("Version")
+                        .IsConcurrencyToken()
                         .HasColumnType("INTEGER");
 
                     b.HasKey("Id");
-
-                    b.HasIndex("SenderId");
 
                     b.HasIndex("Version")
                         .IsUnique();
 
                     b.HasIndex("ChatId", "Id");
 
+                    b.HasIndex("SenderId", "SenderDeviceId", "ClientMessageId")
+                        .IsUnique()
+                        .HasFilter("SenderDeviceId IS NOT NULL AND ClientMessageId IS NOT NULL");
+
                     b.ToTable("messages");
+                });
+
+            modelBuilder.Entity("server.Datainfo.MessageOperation", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ChatId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("MessageId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<byte[]>("RequestHash")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.HasKey("UserId", "DeviceId", "OperationId");
+
+                    b.HasIndex("MessageId");
+
+                    b.ToTable("MessageOperations");
+                });
+
+            modelBuilder.Entity("server.Datainfo.MlsDevice", b =>
+                {
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("IdentityPublicKey")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<DateTime>("RegisteredAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("RevokedAt")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("UserId", "DeviceId");
+
+                    b.HasIndex("IdentityPublicKey")
+                        .IsUnique();
+
+                    b.ToTable("MlsDevices");
+                });
+
+            modelBuilder.Entity("server.Datainfo.MlsGroupRecord", b =>
+                {
+                    b.Property<int>("ChatId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("CreatorDeviceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CreatorUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("OperationId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Payload")
+                        .HasColumnType("BLOB");
+
+                    b.Property<DateTime?>("PublishedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("Signature")
+                        .HasColumnType("BLOB");
+
+                    b.HasKey("ChatId");
+
+                    b.HasIndex("OperationId")
+                        .IsUnique();
+
+                    b.ToTable("MlsGroups");
+                });
+
+            modelBuilder.Entity("server.Datainfo.MlsKeyPackage", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid?>("ClaimRequestId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime?>("ClaimedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid?>("ClaimedByDeviceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("ClaimedByUserId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("TEXT");
+
+                    b.Property<byte[]>("IdentitySignature")
+                        .HasColumnType("BLOB");
+
+                    b.Property<byte[]>("PublicPackage")
+                        .IsRequired()
+                        .HasColumnType("BLOB");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Reference")
+                        .IsUnique();
+
+                    b.HasIndex("ClaimedByUserId", "ClaimedByDeviceId", "ClaimRequestId")
+                        .IsUnique()
+                        .HasFilter("ClaimRequestId IS NOT NULL");
+
+                    b.HasIndex("UserId", "DeviceId", "ExpiresAt")
+                        .HasFilter("ClaimedAt IS NULL");
+
+                    b.ToTable("MlsKeyPackages", t =>
+                        {
+                            t.HasCheckConstraint("CK_MlsKeyPackage_IdentitySignature", "IdentitySignature IS NULL OR length(IdentitySignature) = 64");
+                        });
                 });
 
             modelBuilder.Entity("server.Datainfo.RefreshToken", b =>
@@ -278,6 +434,49 @@ namespace AeroChat.Migrations
                     b.Navigation("Chat");
 
                     b.Navigation("Sender");
+                });
+
+            modelBuilder.Entity("server.Datainfo.MessageOperation", b =>
+                {
+                    b.HasOne("server.Datainfo.Message", "Message")
+                        .WithMany()
+                        .HasForeignKey("MessageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Message");
+                });
+
+            modelBuilder.Entity("server.Datainfo.MlsDevice", b =>
+                {
+                    b.HasOne("server.Datainfo.user", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("server.Datainfo.MlsGroupRecord", b =>
+                {
+                    b.HasOne("server.Datainfo.Chat", null)
+                        .WithOne()
+                        .HasForeignKey("server.Datainfo.MlsGroupRecord", "ChatId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("server.Datainfo.MlsKeyPackage", b =>
+                {
+                    b.HasOne("server.Datainfo.user", null)
+                        .WithMany()
+                        .HasForeignKey("ClaimedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("server.Datainfo.user", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("server.Datainfo.RefreshToken", b =>
