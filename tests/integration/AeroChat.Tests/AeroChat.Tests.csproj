@@ -24,4 +24,8 @@
     <ProjectReference Include="../../../server/server.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+  <Compile Include="../../../client/Crypto/AttachmentCryptoService.cs" Link="Crypto/AttachmentCryptoService.cs" />
+  </ItemGroup>
+
 </Project>

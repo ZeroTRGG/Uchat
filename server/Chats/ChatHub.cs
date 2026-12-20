@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using AeroChat.Shared.Crypto;
 using server.Datainfo;
-
 
 namespace server.Chats;
 
@@ -9,6 +9,20 @@ namespace server.Chats;
 public sealed partial class ChatHub(ChatService chats, CallService calls, SipEndpointRegistry sipEndpoints) : Hub<IChatClient>
 {
     private int UserId => int.Parse(Context.UserIdentifier!);
+    private Guid DeviceId
+    {
+        get
+        {
+            var value = Context.User?.FindFirst("device_id")?.Value;
+
+            if (!Guid.TryParse(value, out var deviceId) || deviceId == Guid.Empty)
+            {
+                throw new HubException("Invalid device identity.");
+            }
+
+            return deviceId;
+        }
+    }
 
     public override async Task OnConnectedAsync()
     {
@@ -34,18 +48,33 @@ public sealed partial class ChatHub(ChatService chats, CallService calls, SipEnd
         await base.OnDisconnectedAsync(exception);
     }
 
-    public Task SendMessage(int chatId, string body) =>
-        PublishAsync(() => chats.SendAsync(UserId, chatId, body));
-
-    public Task SendMessageWithAttachments(int chatId,string? body,
-        IReadOnlyList<AttachmentDto> attachments)
+    public async Task<MessageAcknowledgement> SendMessage(SendEncryptedMessageRequest request)
+    {
+        try
         {
-            return PublishAsync(() =>
-                chats.SendAsync(UserId, chatId, body, attachments));
-        }
+            var (message, created) = await chats.SendAsync(UserId, DeviceId, request, Context.ConnectionAborted);
 
-    public Task EditMessage(int messageId, string body) =>
-        PublishAsync(() => chats.EditAsync(UserId, messageId, body));
+            if (created)
+            {
+                var members = await chats.GetMemberIdsAsync(message.ChatId);
+
+                await Clients.Users(members).MessageChanged(message);
+            }
+
+            return new MessageAcknowledgement(message.Id, request.ClientMessageId, message.Version);
+        }
+        catch (ChatException exception) when (exception.Message is "MLS_EPOCH_OUTDATED" or "MLS_MEMBERSHIP_OUTDATED")
+        {
+            return new MessageAcknowledgement(0, request.ClientMessageId, 0)
+            {
+                RequiresMlsSync = true
+            };
+        }
+        catch (ChatException exception)
+        {
+            throw new HubException(exception.Message);
+        }
+    }
 
     public Task DeleteMessage(int messageId) =>
         PublishAsync(() => chats.DeleteAsync(UserId, messageId));

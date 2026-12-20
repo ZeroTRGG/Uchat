@@ -99,11 +99,36 @@ public partial class MainViewModel
 
     private void ApplyAttachments(Message message, MessageDto dto, bool loadMedia)
     {
-        foreach (var data in dto.Attachments ?? [])
+        var attachments = dto.Attachments ?? [];
+
+        foreach (var data in attachments)
         {
-            if (message.Attachments.Any(f => f.Id == data.Id))
+            var encryption = data.Encryption;
+
+            if (encryption is null)
             {
                 continue;
+            }
+
+            var existing = message.Attachments.FirstOrDefault(file => file.Id == data.Id);
+
+            if (existing is not null)
+            {
+                if (existing.Encryption is not null &&
+                    existing.Encryption.FileId == encryption.FileId &&
+                    existing.FileName == data.file_name &&
+                    existing.MimeType == data.mime_type &&
+                    existing.FileSize == data.file_size &&
+                    string.Equals(
+                        existing.FileHash,
+                        encryption.EncryptedHash,
+                        StringComparison.OrdinalIgnoreCase) &&
+                    System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(existing.Encryption.Key, encryption.Key))
+                {
+                    continue;
+                }
+
+                message.Attachments.Remove(existing);
             }
 
             var file = new Attachment
@@ -111,21 +136,27 @@ public partial class MainViewModel
                 Id = data.Id,
                 MessageId = dto.Id,
                 FileName = data.file_name,
-                FileSize = data.file_size,
-                FileHash = data.file_hash,
-                MimeType = data.mime_type
+                FileSize = encryption.OriginalSize,
+                FileHash = encryption.EncryptedHash,
+                MimeType = data.mime_type,
+                Encryption = encryption
             };
-            var path = LocalAttachmentStore.GetPath(_currentUserId, file.FileHash, message.IsOutgoing);
-            if (File.Exists(path))
-            {
-                file.LocalPath = path;
-                file.IsDownloaded = true;
-            }
 
             message.Attachments.Add(file);
-            if (loadMedia && file.IsMedia && !file.IsDownloaded)
+
+            if (loadMedia && file.IsMedia)
             {
                 _ = FetchAsync(file, automatic: true);
+            }
+        }
+
+        foreach (var existing in message.Attachments.ToArray())
+        {
+            if (!attachments.Any(data =>
+                data.Id == existing.Id &&
+                data.Encryption is not null))
+            {
+                message.Attachments.Remove(existing);
             }
         }
     }
@@ -145,18 +176,49 @@ public partial class MainViewModel
             return;
         }
 
-        file.IsDownloading = true;
-        file.Progress = 0;
-        try
-        {
-            file.LocalPath = await _chatConnection.DownloadAsync(_currentUserId, file);
-            file.IsDownloaded = true;
-        }
-        catch (Exception ex) when (IsChatFailure(ex) || ex is UnauthorizedAccessException or InvalidDataException or OperationCanceledException)
+        if (file.Encryption is null)
         {
             if (!automatic)
             {
-                ShowToast("Download failed. Try again when the sender is online.");
+                ShowToast("Attachment encryption data is missing.");
+            }
+
+            return;
+        }
+
+        var userId = _currentUserId;
+
+        file.IsDownloading = true;
+        file.Progress = 0;
+
+        try
+        {
+            var path = await _chatConnection.DownloadAsync(userId, file);
+
+            if (_currentUserId != userId)
+            {
+                return;
+            }
+
+            file.LocalPath = path;
+            file.IsDownloaded = true;
+        }
+        catch (System.Security.Cryptography.CryptographicException)
+        {
+            if (!automatic)
+            {
+                ShowToast("Attachment verification failed.");
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+        catch (Exception exception) when (IsChatFailure(exception) || exception is UnauthorizedAccessException)
+        {
+            if (!automatic)
+            {
+                ShowToast("Failed to download attachment.");
             }
         }
         finally

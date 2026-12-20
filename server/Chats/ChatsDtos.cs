@@ -12,9 +12,19 @@ public record UpdateProfileRequest(string Username, string? DisplayName);
 public record ChatDto(int Id, string? Title, IReadOnlyList<UserDto> Members, string? AvatarUrl = null);
 
 public record MessageDto(
-    int Id, int ChatId, int SenderId, string SenderName, string Body,
-    DateTimeOffset SentAt, DateTimeOffset? EditedAt, bool IsDeleted, long Version, int? CallId,
-    IReadOnlyList<AttachmentDto> Attachments,
+    int Id,
+    int ChatId,
+    int SenderId,
+    string SenderName,
+    string Body,
+    DateTimeOffset SentAt,
+    DateTimeOffset? EditedAt,
+    bool IsDeleted,
+    long Version,
+    int? CallId = null,
+    Guid? ClientMessageId = null,
+    Guid? SenderDeviceId = null,
+    IReadOnlyList<AttachmentDto>? Attachments = null,
     List<ReactionDto>? Reactions = null
 );
 
