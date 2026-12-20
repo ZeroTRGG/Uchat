@@ -24,6 +24,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Uchat-fishing.txt" LogicalName="Uchat-fishing.txt" />
     <InternalsVisibleTo Include="AeroChat.Tests" />
   </ItemGroup>
 

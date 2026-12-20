@@ -23,6 +23,7 @@ public partial class MainViewModel : ObservableObject
     private static readonly string[] AvatarColors = ["#4FA8E8", "#F07FB0", "#E8A93C", "#63C46B", "#8A7BE8", "#37BDB4"];
 
     private readonly IAuthService _authService;
+    private readonly Dictionary<int, PresenceDto> _presence = new();
     private readonly ChatConnection _chatConnection;
     private readonly ISoundService _soundService;
     private readonly SipCallService _sipCallService;
@@ -78,10 +79,23 @@ public partial class MainViewModel : ObservableObject
                 ApplyFilter();
             }
         });
+        _chatConnection.PresenceChanged += change => Dispatcher.UIThread.Post(() =>
+        {
+            var online = TrackPresence(change);
+            foreach (var chat in Chats.Where(c => c.PeerId == change.UserId))
+                chat.IsOnline = online;
+            NotifyPresence();
+        });
         _chatConnection.ChatRemoved += chatId => Dispatcher.UIThread.Post(() => RemoveChat(chatId));
         _chatConnection.OnlineChanged += online => Dispatcher.UIThread.Post(() =>
         {
             IsServerOnline = online;
+            if (!online)
+            {
+                _presence.Clear();
+                foreach (var chat in Chats) chat.IsOnline = false;
+                NotifyPresence();
+            }
             if (online)
             {
                 _ = SettingsViewModel.LoadProfileAsync();
@@ -297,6 +311,7 @@ public partial class MainViewModel : ObservableObject
 
         _initialized = true;
 
+        _presence.Clear();
         Chats.Clear();
 
         LoginViewModel.IsLoading = true;
@@ -355,6 +370,7 @@ public partial class MainViewModel : ObservableObject
         _callLog.Clear();
         CallHistory.Clear();
         OnPropertyChanged(nameof(HasCallHistory));
+        _presence.Clear();
         Chats.Clear();
         VisibleChats.Clear();
         OnPropertyChanged(nameof(HasVisibleChats));
@@ -1041,6 +1057,23 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ToggleReactionAsync(MessageReactionItem? item)
+    {
+        if (item is null || !int.TryParse(item.Message.Id, out var id))
+            return;
+
+        item.Message.IsReactionPickerOpen = false;
+        try
+        {
+            await _chatConnection.ToggleReactionAsync(id, item.Emoji);
+        }
+        catch (Exception e) when (IsChatFailure(e))
+        {
+            ShowToast("Could not update reaction.");
+        }
+    }
+
     private static bool IsChatFailure(Exception e) => e is HttpRequestException or IOException
         or InvalidOperationException or OperationCanceledException or TimeoutException or HubException
         or System.Text.Json.JsonException or System.Net.WebSockets.WebSocketException
@@ -1095,6 +1128,7 @@ public partial class MainViewModel : ObservableObject
         CloseMessageSearch();
         _loadedChats.Clear();
         _senderCache.Clear();
+        _presence.Clear();
         Chats.Clear();
         SelectedChat = null;
         ApplyFilter();
@@ -1215,9 +1249,24 @@ public partial class MainViewModel : ObservableObject
         return chat;
     }
 
+    private bool TrackPresence(PresenceDto change)
+    {
+        if (_presence.TryGetValue(change.UserId, out var current) && current.Revision > change.Revision)
+            return current.Online;
+        _presence[change.UserId] = change;
+        return change.Online;
+    }
+
+    private void NotifyPresence()
+    {
+        OnPropertyChanged(nameof(IsSelectedChatOnline));
+        OnPropertyChanged(nameof(IsSelectedChatOffline));
+    }
+
     private void UpdatePeer(Chat chat, UserDto peer)
     {
         chat.PeerId = peer.Id;
+        if (peer.Presence is { } presence) chat.IsOnline = TrackPresence(presence);
         chat.PeerUsername = peer.Username;
         chat.DisplayName = peer.DisplayName ?? peer.Username;
         chat.AvatarInitials = UserProfile.ComputeInitials(chat.DisplayName);
@@ -1258,6 +1307,7 @@ public partial class MainViewModel : ObservableObject
         }
 
         var displayName = string.IsNullOrWhiteSpace(user.DisplayName) ? user.Username : user.DisplayName;
+        cached.Username = user.Username;
         cached.DisplayName = displayName;
         cached.Initials = UserProfile.ComputeInitials(displayName);
 
@@ -1311,6 +1361,7 @@ public partial class MainViewModel : ObservableObject
                     {
                         msg.SenderName = cached.DisplayName;
                     }
+                    msg.SenderUsername = cached.Username;
                     msg.SenderAvatar = cached.Avatar;
                     msg.SenderAvatarInitials = cached.Initials;
                     msg.SenderAvatarColor = cached.Color;
@@ -1327,12 +1378,14 @@ public partial class MainViewModel : ObservableObject
             {
                 message.SenderName = cached.DisplayName;
             }
+            message.SenderUsername = cached.Username;
             message.SenderAvatar = cached.Avatar;
             message.SenderAvatarInitials = cached.Initials;
             message.SenderAvatarColor = cached.Color;
         }
         else
         {
+            message.SenderUsername = fallbackSenderName.Contains('@') ? null : fallbackSenderName;
             message.SenderAvatarInitials = UserProfile.ComputeInitials(fallbackSenderName);
             message.SenderAvatarColor = AvatarColors[Math.Abs(senderId) % AvatarColors.Length];
         }
@@ -1340,6 +1393,7 @@ public partial class MainViewModel : ObservableObject
 
     private sealed class CachedSender
     {
+        public string? Username { get; set; }
         public string DisplayName { get; set; } = string.Empty;
         public string Initials { get; set; } = string.Empty;
         public string Color { get; set; } = AvatarColors[0];
@@ -1357,6 +1411,22 @@ public partial class MainViewModel : ObservableObject
             return outgoing ? "📞 No answer" : "📞 Missed call";
 
         return dto.Body.Replace("📞 Call", outgoing ? "📞 Outgoing call" : "📞 Incoming call");
+    }
+
+    private void SyncReactions(Message message, IReadOnlyList<ReactionDto>? reactions)
+    {
+        message.Reactions.Clear();
+        if (reactions is null || reactions.Count == 0)
+            return;
+
+        foreach (var group in reactions.GroupBy(r => r.Emoji))
+        {
+            message.Reactions.Add(new MessageReactionItem(
+                message,
+                group.Key,
+                group.Count(),
+                group.Any(r => r.UserId == _currentUserId)));
+        }
     }
 
     private void ApplyMessage(MessageDto dto, bool isLive)
@@ -1404,6 +1474,7 @@ public partial class MainViewModel : ObservableObject
             existing.Body = MessageBody(dto);
             existing.IsEdited = dto.EditedAt is not null;
             existing.Version = dto.Version;
+            SyncReactions(existing, dto.Reactions);
         }
         else
         {
@@ -1420,6 +1491,7 @@ public partial class MainViewModel : ObservableObject
                 Version = dto.Version,
                 IsCall = dto.CallId is not null
             };
+            SyncReactions(message, dto.Reactions);
             PopulateSenderInfo(message, dto.SenderId, dto.SenderName);
 
             var index = 0;

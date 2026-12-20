@@ -19,21 +19,21 @@ jobs:
 
       - name: Restore dependencies
         run: |
-          dotnet restore client/AeroChat.csproj
+          dotnet restore client/Uchat.csproj
           dotnet restore server/server.csproj
           dotnet restore tests/unit/AeroChat.Tests/AeroChat.Tests.csproj
           dotnet restore tests/integration/AeroChat.Tests/AeroChat.Tests.csproj
 
       - name: Format
         run: |
-          dotnet format client/AeroChat.csproj --no-restore
+          dotnet format client/Uchat.csproj --no-restore
           dotnet format server/server.csproj --no-restore
           dotnet format tests/unit/AeroChat.Tests/AeroChat.Tests.csproj --no-restore
           dotnet format tests/integration/AeroChat.Tests/AeroChat.Tests.csproj --no-restore
 
       - name: Build
         run: |
-          dotnet build client/AeroChat.csproj --no-restore
+          dotnet build client/Uchat.csproj --no-restore
           dotnet build server/server.csproj --no-restore
 
       - name: Run unit tests
