@@ -209,6 +209,7 @@ app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+app.MapGet("/fishing", server.Fishing.StreamAsync).AllowAnonymous();
 
 app.MapGet("/hello", () =>
 {
