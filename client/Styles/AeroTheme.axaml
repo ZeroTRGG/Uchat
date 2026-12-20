@@ -6,7 +6,7 @@
     <converters:HexToBrushConverter x:Key="AvatarBrushConverter" />
     <SolidColorBrush x:Key="ButtonTextBrush" Color="White" />
     <!-- ============================ Typography ============================ -->
-    <FontFamily x:Key="AeroFontFamily">avares://Uchat/Assets/Fonts#Open Sans</FontFamily>
+    <FontFamily x:Key="AeroFontFamily">avares://uchat/Assets/Fonts#Open Sans</FontFamily>
 
     <!-- ============================ Palette =============================== -->
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#142B40" />
@@ -718,10 +718,10 @@
     <Setter Property="Foreground" Value="#36597E" />
   </Style>
   <Style Selector="Image.aeroWallpaper">
-    <Setter Property="Source" Value="avares://Uchat/Assets/bliss.jpg" />
+    <Setter Property="Source" Value="avares://uchat/Assets/bliss.jpg" />
   </Style>
   <Style Selector="Window.tea Image.aeroWallpaper">
-    <Setter Property="Source" Value="avares://Uchat/Assets/tea-garden.jpg" />
+    <Setter Property="Source" Value="avares://uchat/Assets/tea-garden.jpg" />
   </Style>
   <Style Selector="Window.tea Button.jelly.blue TextBlock, Window.tea Button.jelly.green TextBlock, Window.tea Button.jelly.red TextBlock">
     <Setter Property="Foreground" Value="White" />

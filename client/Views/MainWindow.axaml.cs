@@ -13,17 +13,17 @@ namespace AeroChat.Views;
 public partial class MainWindow : Window
 {
     private MainViewModel? _viewModel;
-    private readonly ResourceInclude _classicBlue = new(new Uri("avares://Uchat/"))
+    private readonly ResourceInclude _classicBlue = new(new Uri("avares://uchat/"))
     {
-        Source = new Uri("avares://Uchat/Styles/ClassicBlue.axaml")
+        Source = new Uri("avares://uchat/Styles/ClassicBlue.axaml")
     };
-    private readonly ResourceInclude _midnight = new(new Uri("avares://Uchat/"))
+    private readonly ResourceInclude _midnight = new(new Uri("avares://uchat/"))
     {
-        Source = new Uri("avares://Uchat/Styles/Midnight.axaml")
+        Source = new Uri("avares://uchat/Styles/Midnight.axaml")
     };
-    private readonly ResourceInclude _teaGarden = new(new Uri("avares://Uchat/"))
+    private readonly ResourceInclude _teaGarden = new(new Uri("avares://uchat/"))
     {
-        Source = new Uri("avares://Uchat/Styles/TeaGarden.axaml")
+        Source = new Uri("avares://uchat/Styles/TeaGarden.axaml")
     };
     private GridLength _directoryWidth = new(280);
     private ResourceInclude? _activePalette;
