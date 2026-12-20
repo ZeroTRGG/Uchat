@@ -88,6 +88,12 @@ public partial class Message : ObservableObject
     [ObservableProperty]
     private bool _showSenderName;
 
+    [ObservableProperty]
+    private bool _isSearchMatch;
+
+    [ObservableProperty]
+    private bool _isCurrentSearchMatch;
+
     public bool IsCall { get; set; }
 
     [ObservableProperty]
