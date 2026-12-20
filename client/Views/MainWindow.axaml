@@ -114,6 +114,7 @@
     <DataTemplate x:Key="MessageTemplate" DataType="models:Message">
       <!-- Messages of one author in a row sit close together (see MessageLayout) -->
       <StackPanel Classes="messageRow" Classes.joined="{Binding JoinsPrevious}">
+        
         <!-- Date separator above the first message of each day -->
         <Border Classes="messageDate dateSeparator"
                 IsVisible="{Binding ShowDateHeader}"
@@ -128,7 +129,7 @@
                      Foreground="{DynamicResource TextSecondaryBrush}" />
         </Border>
         <Grid ColumnDefinitions="Auto,*,Auto">
-          <Border Grid.Column="0"
+          <Border Tapped="OnProfileTapped" Cursor="Hand" Grid.Column="0"
                   IsVisible="{Binding !IsOutgoing}"
                   Width="32"
                   Height="32"
@@ -157,6 +158,8 @@
                 Classes.outgoing="{Binding IsOutgoing}"
                 Classes.joinTop="{Binding JoinsPrevious}"
                 Classes.joinBottom="{Binding JoinsNext}"
+                Classes.searchMatch="{Binding IsSearchMatch}"
+                Classes.currentSearchMatch="{Binding IsCurrentSearchMatch}"
                 Padding="0">
           <Grid>
             <Border CornerRadius="{Binding $parent[Border].CornerRadius}" IsHitTestVisible="False" Opacity="{DynamicResource GlossOpacity}">
@@ -182,8 +185,21 @@
                 <Style Selector="Button.delete">
                   <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
                 </Style>
+                <Style Selector="Button.reactionPill">
+                  <Setter Property="CornerRadius" Value="10" />
+                  <Setter Property="Padding" Value="6,2" />
+                  <Setter Property="Margin" Value="0,2,4,0" />
+                  <Setter Property="Background" Value="#26FFFFFF" />
+                  <Setter Property="BorderBrush" Value="#59FFFFFF" />
+                  <Setter Property="BorderThickness" Value="1" />
+                  <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                </Style>
+                <Style Selector="Button.reactionPill.mine">
+                  <Setter Property="Background" Value="#4D4FA8E8" />
+                  <Setter Property="BorderBrush" Value="{DynamicResource ActionLink}" />
+                </Style>
               </StackPanel.Styles>
-              <TextBlock Classes="bubbleTime messageSender" FontWeight="SemiBold" Text="{Binding SenderName}" TextWrapping="Wrap"
+              <TextBlock Tapped="OnProfileTapped" Cursor="Hand" Classes="bubbleTime messageSender" FontWeight="SemiBold" Text="{Binding SenderName}" TextWrapping="Wrap"
                          IsVisible="{Binding ShowSenderName}" />
               <ItemsControl ItemsSource="{Binding Attachments}" IsVisible="{Binding Attachments.Count, Converter={StaticResource CountToBool}}">
                 <ItemsControl.ItemTemplate>
@@ -208,6 +224,24 @@
                   </StackPanel>
                 </StackPanel>
               </StackPanel>
+
+              <!-- Active reactions on this message -->
+              <ItemsControl ItemsSource="{Binding Reactions}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="models:MessageReactionItem">
+                    <Button Classes="reactionPill"
+                            Classes.mine="{Binding IsMine}"
+                            Content="{Binding Label}"
+                            Command="{Binding $parent[Window].DataContext.ToggleReactionCommand}"
+                            CommandParameter="{Binding}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
               <StackPanel Orientation="Horizontal"
                           Spacing="4"
                           HorizontalAlignment="Right">
@@ -224,7 +258,7 @@
             </StackPanel>
           </Grid>
         </Border>
-        <Border Grid.Column="2"
+        <Border Tapped="OnProfileTapped" Cursor="Hand" Grid.Column="2"
                 IsVisible="{Binding IsOutgoing}"
                 Width="32"
                 Height="32"
@@ -252,9 +286,10 @@
     </DataTemplate>
   </Window.Resources>
 
-  <!-- Esc closes the topmost popup: new chat, group editor, emoji picker, chat menu -->
+  <!-- Esc closes the topmost popup: new chat, group editor, emoji picker, chat menu, search -->
   <Window.KeyBindings>
     <KeyBinding Gesture="Escape" Command="{Binding DismissCommand}" />
+    <KeyBinding Gesture="Ctrl+F" Command="{Binding OpenMessageSearchCommand}" />
   </Window.KeyBindings>
 
   <Grid x:Name="RootLayout" Margin="14">
@@ -601,7 +636,7 @@
                       BorderThickness="0,0,0,1">
                 <Grid Classes="conversationHeading" ColumnDefinitions="Auto,*,Auto">
 
-                  <Grid Classes="headingAvatar" Width="42" Height="42" VerticalAlignment="Center">
+                  <Grid Tapped="OnProfileTapped" Cursor="Hand" Classes="headingAvatar" Width="42" Height="42" VerticalAlignment="Center">
                     <Border CornerRadius="{DynamicResource Radius21}"
                             ClipToBounds="True" Classes="selectedAvatar"
                             BorderBrush="#99FFFFFF"
@@ -641,7 +676,7 @@
                   <StackPanel Classes="headingDetails" Grid.Column="1"
                               Margin="12,0,12,0"
                               Spacing="1">
-                    <TextBlock Classes="headerName"
+                    <TextBlock Tapped="OnProfileTapped" Cursor="Hand" Classes="headerName"
                                Text="{Binding SelectedChat.DisplayName}"
                                TextTrimming="CharacterEllipsis" />
                     <StackPanel Orientation="Horizontal" Spacing="5">
@@ -700,6 +735,18 @@
                             Width="32"
                             Height="32"
                             Padding="0"
+                            Command="{Binding ToggleMessageSearchCommand}"
+                            ToolTip.Tip="Search in conversation (Ctrl+F)">
+                      <PathIcon Data="{StaticResource IconSearch}"
+                                Width="15"
+                                Height="15"
+                                Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </Button>
+
+                    <Button Classes="jelly glass"
+                            Width="32"
+                            Height="32"
+                            Padding="0"
                             Command="{Binding OpenConversationMenuCommand}"
                             ToolTip.Tip="Conversation options">
                       <PathIcon Data="{StaticResource IconMore}"
@@ -713,14 +760,96 @@
 
               <!-- Message canvas -->
               <Panel Grid.Row="1">
-                <ScrollViewer x:Name="MessagesScrollViewer" IsVisible="{Binding IsServerOnline}"
-                              VerticalScrollBarVisibility="Auto"
-                              HorizontalScrollBarVisibility="Disabled">
-                  <StackPanel Classes="messageCanvas">
-                    <ItemsControl ItemsSource="{Binding SelectedChat.Messages}"
-                                  ItemTemplate="{StaticResource MessageTemplate}" />
-                  </StackPanel>
-                </ScrollViewer>
+                <DockPanel>
+                  <Border DockPanel.Dock="Top"
+                          IsVisible="{Binding IsMessageSearchOpen}"
+                          Background="{DynamicResource ChatHeaderBrush}"
+                          BorderBrush="{DynamicResource GlassBorderBrush}"
+                          BorderThickness="0,0,0,1"
+                          Padding="14,8">
+                    <Grid ColumnDefinitions="*,Auto">
+                      <Border Classes="searchWrap" Padding="10,0">
+                        <Grid ColumnDefinitions="Auto,*">
+                          <PathIcon Data="{StaticResource IconSearch}"
+                                    Width="13"
+                                    Height="13"
+                                    Foreground="{DynamicResource TextSecondaryBrush}"
+                                    VerticalAlignment="Center"
+                                    Margin="0,0,8,0" />
+                          <TextBox x:Name="MessageSearchBox"
+                                   Grid.Column="1"
+                                   Classes="search"
+                                   Watermark="Search messages in this chat…"
+                                   Text="{Binding MessageSearchQuery, Mode=TwoWay}">
+                            <TextBox.KeyBindings>
+                              <KeyBinding Gesture="Enter" Command="{Binding PreviousMessageSearchMatchCommand}" />
+                              <KeyBinding Gesture="Shift+Enter" Command="{Binding NextMessageSearchMatchCommand}" />
+                            </TextBox.KeyBindings>
+                          </TextBox>
+                        </Grid>
+                      </Border>
+
+                      <StackPanel Grid.Column="1"
+                                  Orientation="Horizontal"
+                                  Spacing="6"
+                                  Margin="8,0,0,0"
+                                  VerticalAlignment="Center">
+                        <TextBlock Text="{Binding MessageSearchCountLabel}"
+                                   FontSize="12"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   VerticalAlignment="Center"
+                                   Margin="2,0"
+                                   IsVisible="{Binding MessageSearchCountLabel, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+
+                        <Button Classes="jelly glass"
+                                Width="28"
+                                Height="28"
+                                Padding="0"
+                                Command="{Binding PreviousMessageSearchMatchCommand}"
+                                ToolTip.Tip="Previous match">
+                          <PathIcon Data="{StaticResource IconChevronUp}"
+                                    Width="14"
+                                    Height="14"
+                                    Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </Button>
+
+                        <Button Classes="jelly glass"
+                                Width="28"
+                                Height="28"
+                                Padding="0"
+                                Command="{Binding NextMessageSearchMatchCommand}"
+                                ToolTip.Tip="Next match">
+                          <PathIcon Data="{StaticResource IconChevronDown}"
+                                    Width="14"
+                                    Height="14"
+                                    Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </Button>
+
+                        <Button Classes="jelly glass"
+                                Width="28"
+                                Height="28"
+                                Padding="0"
+                                Command="{Binding CloseMessageSearchCommand}"
+                                ToolTip.Tip="Close search">
+                          <PathIcon Data="{StaticResource IconClose}"
+                                    Width="11"
+                                    Height="11"
+                                    Foreground="{DynamicResource TextPrimaryBrush}" />
+                        </Button>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+
+                  <ScrollViewer x:Name="MessagesScrollViewer" IsVisible="{Binding IsServerOnline}"
+                                VerticalScrollBarVisibility="Auto"
+                                HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Classes="messageCanvas">
+                      <ItemsControl x:Name="MessagesItemsControl"
+                                    ItemsSource="{Binding SelectedChat.Messages}"
+                                    ItemTemplate="{StaticResource MessageTemplate}" />
+                    </StackPanel>
+                  </ScrollViewer>
+                </DockPanel>
 
                 <!-- "Scroll to newest" button with the number of messages that came in meanwhile -->
                 <Panel IsVisible="{Binding IsServerOnline}">
@@ -1176,7 +1305,7 @@
                                  FontWeight="SemiBold"
                                  HorizontalAlignment="Center" />
                       <!-- Fixed width: Avalonia shifts and cuts centred text in a block sized to its content -->
-                      <TextBlock Text="Start a voice or video call from any conversation."
+                      <TextBlock Text="{DynamicResource CallHistoryHint}"
                                  Width="300"
                                  HorizontalAlignment="Center"
                                  FontSize="12"
@@ -1504,5 +1633,25 @@
             Background="Transparent"
             Cursor="BottomRightCorner"
             PointerPressed="OnResizeHandlePressed" />
+    <Popup x:Name="MiniProfile" Placement="Bottom" VerticalOffset="6" IsLightDismissEnabled="True">
+      <Border Background="{DynamicResource FloatingSurface}" BorderBrush="{DynamicResource GlassBorderBrush}"
+              BorderThickness="1" CornerRadius="{DynamicResource Radius12}" Classes="miniProfile">
+        <Grid RowDefinitions="Auto,Auto" Classes="miniIdentity">
+          <Border Classes="miniAvatar" HorizontalAlignment="Center" CornerRadius="{DynamicResource Radius16}" ClipToBounds="True">
+            <Grid>
+              <TextBlock Text="{Binding Initials}" Classes="miniInitials"
+                         FontWeight="Bold" HorizontalAlignment="Center" VerticalAlignment="Center"
+                         IsVisible="{Binding Avatar, Converter={x:Static ObjectConverters.IsNull}}" />
+              <Image Source="{Binding Avatar}" Stretch="UniformToFill" />
+            </Grid>
+          </Border>
+          <StackPanel Grid.Row="1" Classes="miniDetails" HorizontalAlignment="Stretch" Spacing="3">
+            <TextBlock Text="{Binding Name}" Classes="miniName" HorizontalAlignment="Stretch" TextAlignment="Center" TextWrapping="Wrap" />
+            <SelectableTextBlock Text="{Binding Handle}" Classes="miniHandle" HorizontalAlignment="Stretch" TextAlignment="Center"
+                                 TextWrapping="Wrap" IsVisible="{Binding Handle, Converter={x:Static ObjectConverters.IsNotNull}}" />
+          </StackPanel>
+        </Grid>
+      </Border>
+    </Popup>
   </Grid>
 </Window>

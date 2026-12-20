@@ -23,6 +23,7 @@ public partial class MainViewModel : ObservableObject
     private static readonly string[] AvatarColors = ["#4FA8E8", "#F07FB0", "#E8A93C", "#63C46B", "#8A7BE8", "#37BDB4"];
 
     private readonly IAuthService _authService;
+    private readonly Dictionary<int, PresenceDto> _presence = new();
     private readonly ChatConnection _chatConnection;
     private readonly ISoundService _soundService;
     private readonly SipCallService _sipCallService;
@@ -78,10 +79,23 @@ public partial class MainViewModel : ObservableObject
                 ApplyFilter();
             }
         });
+        _chatConnection.PresenceChanged += change => Dispatcher.UIThread.Post(() =>
+        {
+            var online = TrackPresence(change);
+            foreach (var chat in Chats.Where(c => c.PeerId == change.UserId))
+                chat.IsOnline = online;
+            NotifyPresence();
+        });
         _chatConnection.ChatRemoved += chatId => Dispatcher.UIThread.Post(() => RemoveChat(chatId));
         _chatConnection.OnlineChanged += online => Dispatcher.UIThread.Post(() =>
         {
             IsServerOnline = online;
+            if (!online)
+            {
+                _presence.Clear();
+                foreach (var chat in Chats) chat.IsOnline = false;
+                NotifyPresence();
+            }
             if (online)
             {
                 _ = SettingsViewModel.LoadProfileAsync();
@@ -127,7 +141,10 @@ public partial class MainViewModel : ObservableObject
 
     public event EventHandler? ScrollToBottomRequested;
 
-   
+    public event EventHandler<Message>? ScrollToMessageRequested;
+
+    public event EventHandler? MessageSearchFocusRequested;
+
     public event EventHandler? IncomingMessageShown;
 
     public IAuthService AuthService => _authService;
@@ -212,6 +229,23 @@ public partial class MainViewModel : ObservableObject
     private bool _isChatSettingsOpen;
 
     [ObservableProperty]
+    private bool _isMessageSearchOpen;
+
+    [ObservableProperty]
+    private string _messageSearchQuery = string.Empty;
+
+    [ObservableProperty]
+    private string _messageSearchCountLabel = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(NextMessageSearchMatchCommand))]
+    [NotifyCanExecuteChangedFor(nameof(PreviousMessageSearchMatchCommand))]
+    private bool _hasMessageSearchMatches;
+
+    private readonly List<Message> _messageSearchMatches = [];
+    private int _messageSearchIndex = -1;
+
+    [ObservableProperty]
     private bool _isEmojiPickerOpen;
 
     [ObservableProperty]
@@ -277,6 +311,7 @@ public partial class MainViewModel : ObservableObject
 
         _initialized = true;
 
+        _presence.Clear();
         Chats.Clear();
 
         LoginViewModel.IsLoading = true;
@@ -335,6 +370,7 @@ public partial class MainViewModel : ObservableObject
         _callLog.Clear();
         CallHistory.Clear();
         OnPropertyChanged(nameof(HasCallHistory));
+        _presence.Clear();
         Chats.Clear();
         VisibleChats.Clear();
         OnPropertyChanged(nameof(HasVisibleChats));
@@ -363,6 +399,7 @@ public partial class MainViewModel : ObservableObject
 
     partial void OnSelectedChatChanged(Chat? value)
     {
+        CloseMessageSearch();
         PendingAttachments.Clear();
         ListSelection = value;
         CloseGroupEditor();
@@ -447,6 +484,177 @@ public partial class MainViewModel : ObservableObject
     private void CloseConversationMenu() => IsChatSettingsOpen = false;
 
     [RelayCommand]
+    private void ToggleMessageSearch()
+    {
+        if (SelectedChat is null)
+        {
+            return;
+        }
+
+        if (IsMessageSearchOpen)
+        {
+            CloseMessageSearch();
+            return;
+        }
+
+        IsChatSettingsOpen = false;
+        IsEmojiPickerOpen = false;
+        IsMessageSearchOpen = true;
+        MessageSearchFocusRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void OpenMessageSearch()
+    {
+        if (!IsAuthenticated || !IsChatsTab || SelectedChat is null)
+        {
+            return;
+        }
+
+        IsChatSettingsOpen = false;
+        IsEmojiPickerOpen = false;
+        IsMessageSearchOpen = true;
+        MessageSearchFocusRequested?.Invoke(this, EventArgs.Empty);
+    }
+
+    [RelayCommand]
+    private void CloseMessageSearch()
+    {
+        IsMessageSearchOpen = false;
+        if (!string.IsNullOrEmpty(MessageSearchQuery))
+        {
+            MessageSearchQuery = string.Empty;
+        }
+        else
+        {
+            ClearMessageSearchState();
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(HasMessageSearchMatches))]
+    private void PreviousMessageSearchMatch()
+    {
+        if (_messageSearchMatches.Count == 0)
+        {
+            return;
+        }
+
+        var nextIndex = _messageSearchIndex <= 0
+            ? _messageSearchMatches.Count - 1
+            : _messageSearchIndex - 1;
+        SelectMessageSearchMatch(nextIndex, scroll: true);
+    }
+
+    [RelayCommand(CanExecute = nameof(HasMessageSearchMatches))]
+    private void NextMessageSearchMatch()
+    {
+        if (_messageSearchMatches.Count == 0)
+        {
+            return;
+        }
+
+        var nextIndex = (_messageSearchIndex + 1) % _messageSearchMatches.Count;
+        SelectMessageSearchMatch(nextIndex, scroll: true);
+    }
+
+    partial void OnMessageSearchQueryChanged(string value)
+    {
+        UpdateMessageSearch(scrollToCurrent: true);
+    }
+
+    private void UpdateMessageSearch(bool scrollToCurrent)
+    {
+        var previousCurrent = _messageSearchIndex >= 0 && _messageSearchIndex < _messageSearchMatches.Count
+            ? _messageSearchMatches[_messageSearchIndex]
+            : null;
+
+        ClearMessageSearchHighlights();
+        _messageSearchMatches.Clear();
+        _messageSearchIndex = -1;
+
+        var query = MessageSearchQuery.Trim();
+        var chat = SelectedChat;
+        if (chat is null || query.Length == 0)
+        {
+            HasMessageSearchMatches = false;
+            MessageSearchCountLabel = string.Empty;
+            return;
+        }
+
+        foreach (var message in chat.Messages)
+        {
+            if (message.IsCall || string.IsNullOrWhiteSpace(message.Body))
+            {
+                continue;
+            }
+
+            if (!RichBody.Parse(message.Body).IsText)
+            {
+                continue;
+            }
+
+            if (message.Body.Contains(query, StringComparison.OrdinalIgnoreCase))
+            {
+                message.IsSearchMatch = true;
+                _messageSearchMatches.Add(message);
+            }
+        }
+
+        HasMessageSearchMatches = _messageSearchMatches.Count > 0;
+        if (!HasMessageSearchMatches)
+        {
+            MessageSearchCountLabel = "No results";
+            return;
+        }
+
+        var targetIndex = previousCurrent is not null
+            ? _messageSearchMatches.IndexOf(previousCurrent)
+            : -1;
+        if (targetIndex < 0)
+        {
+            targetIndex = _messageSearchMatches.Count - 1;
+        }
+
+        SelectMessageSearchMatch(targetIndex, scroll: scrollToCurrent);
+    }
+
+    private void SelectMessageSearchMatch(int index, bool scroll)
+    {
+        if (_messageSearchIndex >= 0 && _messageSearchIndex < _messageSearchMatches.Count)
+        {
+            _messageSearchMatches[_messageSearchIndex].IsCurrentSearchMatch = false;
+        }
+
+        _messageSearchIndex = index;
+        var current = _messageSearchMatches[index];
+        current.IsCurrentSearchMatch = true;
+        MessageSearchCountLabel = $"{index + 1} / {_messageSearchMatches.Count}";
+
+        if (scroll)
+        {
+            ScrollToMessageRequested?.Invoke(this, current);
+        }
+    }
+
+    private void ClearMessageSearchState()
+    {
+        ClearMessageSearchHighlights();
+        _messageSearchMatches.Clear();
+        _messageSearchIndex = -1;
+        HasMessageSearchMatches = false;
+        MessageSearchCountLabel = string.Empty;
+    }
+
+    private void ClearMessageSearchHighlights()
+    {
+        foreach (var match in _messageSearchMatches)
+        {
+            match.IsSearchMatch = false;
+            match.IsCurrentSearchMatch = false;
+        }
+    }
+
+    [RelayCommand]
     private void AddContact() => OpenNewChatDialog(false);
 
     [RelayCommand]
@@ -484,6 +692,10 @@ public partial class MainViewModel : ObservableObject
         else if (IsChatSettingsOpen)
         {
             IsChatSettingsOpen = false;
+        }
+        else if (IsMessageSearchOpen)
+        {
+            CloseMessageSearch();
         }
     }
 
@@ -845,6 +1057,23 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    [RelayCommand(AllowConcurrentExecutions = true)]
+    private async Task ToggleReactionAsync(MessageReactionItem? item)
+    {
+        if (item is null || !int.TryParse(item.Message.Id, out var id))
+            return;
+
+        item.Message.IsReactionPickerOpen = false;
+        try
+        {
+            await _chatConnection.ToggleReactionAsync(id, item.Emoji);
+        }
+        catch (Exception e) when (IsChatFailure(e))
+        {
+            ShowToast("Could not update reaction.");
+        }
+    }
+
     private static bool IsChatFailure(Exception e) => e is HttpRequestException or IOException
         or InvalidOperationException or OperationCanceledException or TimeoutException or HubException
         or System.Text.Json.JsonException or System.Net.WebSockets.WebSocketException
@@ -896,8 +1125,10 @@ public partial class MainViewModel : ObservableObject
     {
         if (IsInCall)
             EndCall();
+        CloseMessageSearch();
         _loadedChats.Clear();
         _senderCache.Clear();
+        _presence.Clear();
         Chats.Clear();
         SelectedChat = null;
         ApplyFilter();
@@ -1018,9 +1249,24 @@ public partial class MainViewModel : ObservableObject
         return chat;
     }
 
+    private bool TrackPresence(PresenceDto change)
+    {
+        if (_presence.TryGetValue(change.UserId, out var current) && current.Revision > change.Revision)
+            return current.Online;
+        _presence[change.UserId] = change;
+        return change.Online;
+    }
+
+    private void NotifyPresence()
+    {
+        OnPropertyChanged(nameof(IsSelectedChatOnline));
+        OnPropertyChanged(nameof(IsSelectedChatOffline));
+    }
+
     private void UpdatePeer(Chat chat, UserDto peer)
     {
         chat.PeerId = peer.Id;
+        if (peer.Presence is { } presence) chat.IsOnline = TrackPresence(presence);
         chat.PeerUsername = peer.Username;
         chat.DisplayName = peer.DisplayName ?? peer.Username;
         chat.AvatarInitials = UserProfile.ComputeInitials(chat.DisplayName);
@@ -1061,6 +1307,7 @@ public partial class MainViewModel : ObservableObject
         }
 
         var displayName = string.IsNullOrWhiteSpace(user.DisplayName) ? user.Username : user.DisplayName;
+        cached.Username = user.Username;
         cached.DisplayName = displayName;
         cached.Initials = UserProfile.ComputeInitials(displayName);
 
@@ -1114,6 +1361,7 @@ public partial class MainViewModel : ObservableObject
                     {
                         msg.SenderName = cached.DisplayName;
                     }
+                    msg.SenderUsername = cached.Username;
                     msg.SenderAvatar = cached.Avatar;
                     msg.SenderAvatarInitials = cached.Initials;
                     msg.SenderAvatarColor = cached.Color;
@@ -1130,12 +1378,14 @@ public partial class MainViewModel : ObservableObject
             {
                 message.SenderName = cached.DisplayName;
             }
+            message.SenderUsername = cached.Username;
             message.SenderAvatar = cached.Avatar;
             message.SenderAvatarInitials = cached.Initials;
             message.SenderAvatarColor = cached.Color;
         }
         else
         {
+            message.SenderUsername = fallbackSenderName.Contains('@') ? null : fallbackSenderName;
             message.SenderAvatarInitials = UserProfile.ComputeInitials(fallbackSenderName);
             message.SenderAvatarColor = AvatarColors[Math.Abs(senderId) % AvatarColors.Length];
         }
@@ -1143,6 +1393,7 @@ public partial class MainViewModel : ObservableObject
 
     private sealed class CachedSender
     {
+        public string? Username { get; set; }
         public string DisplayName { get; set; } = string.Empty;
         public string Initials { get; set; } = string.Empty;
         public string Color { get; set; } = AvatarColors[0];
@@ -1160,6 +1411,22 @@ public partial class MainViewModel : ObservableObject
             return outgoing ? "📞 No answer" : "📞 Missed call";
 
         return dto.Body.Replace("📞 Call", outgoing ? "📞 Outgoing call" : "📞 Incoming call");
+    }
+
+    private void SyncReactions(Message message, IReadOnlyList<ReactionDto>? reactions)
+    {
+        message.Reactions.Clear();
+        if (reactions is null || reactions.Count == 0)
+            return;
+
+        foreach (var group in reactions.GroupBy(r => r.Emoji))
+        {
+            message.Reactions.Add(new MessageReactionItem(
+                message,
+                group.Key,
+                group.Count(),
+                group.Any(r => r.UserId == _currentUserId)));
+        }
     }
 
     private void ApplyMessage(MessageDto dto, bool isLive)
@@ -1207,6 +1474,7 @@ public partial class MainViewModel : ObservableObject
             existing.Body = MessageBody(dto);
             existing.IsEdited = dto.EditedAt is not null;
             existing.Version = dto.Version;
+            SyncReactions(existing, dto.Reactions);
         }
         else
         {
@@ -1223,6 +1491,7 @@ public partial class MainViewModel : ObservableObject
                 Version = dto.Version,
                 IsCall = dto.CallId is not null
             };
+            SyncReactions(message, dto.Reactions);
             PopulateSenderInfo(message, dto.SenderId, dto.SenderName);
 
             var index = 0;
@@ -1246,6 +1515,11 @@ public partial class MainViewModel : ObservableObject
         }
 
         UpdateChatSummary(chat);
+
+        if (IsMessageSearchOpen && chat == SelectedChat && !string.IsNullOrWhiteSpace(MessageSearchQuery))
+        {
+            UpdateMessageSearch(scrollToCurrent: false);
+        }
 
         // Only new messages move the view: an edit or a deletion leaves the reader where they are.
         if (added is not null && chat == SelectedChat)
