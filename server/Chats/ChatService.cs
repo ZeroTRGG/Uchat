@@ -11,7 +11,7 @@ namespace server.Chats;
 public sealed class ChatException(string message) : Exception(message);
 
 
-public sealed class ChatService(ApplicationDbContext db,AttachmentService attachmentService)
+public sealed class ChatService(ApplicationDbContext db, AttachmentService attachmentService, SipEndpointRegistry endpoints)
 {
     private const int MaxBodyLength = 4000;
     private const int MaxPageSize = 100;
@@ -54,6 +54,11 @@ public sealed class ChatService(ApplicationDbContext db,AttachmentService attach
         await db.SaveChangesAsync();
         return await GetUserAsync(userId);
     }
+
+    public Task<List<string>> DirectPeersAsync(int userId) =>
+        db.ChatMembers.Where(m => m.UserId != userId && m.Chat.Title == null &&
+            m.Chat.Members.Count == 2 && m.Chat.Members.Any(other => other.UserId == userId))
+            .Select(m => m.UserId.ToString()).Distinct().ToListAsync();
 
     public async Task NotifyProfileAsync(UserDto profile, IHubContext<ChatHub, IChatClient> hub)
     {
@@ -372,7 +377,7 @@ public sealed class ChatService(ApplicationDbContext db,AttachmentService attach
 
 
 
-    private static ChatDto ToChatDto(Chat chat)
+    private ChatDto ToChatDto(Chat chat)
     {
         string? avatarUrl = null;
 
@@ -389,7 +394,8 @@ public sealed class ChatService(ApplicationDbContext db,AttachmentService attach
                 m.User.Username ?? m.User.Email,
                 m.User.Email,
                 AvatarService.GetAvatarUrl(m.UserId, false),
-                m.User.DisplayName)),
+                m.User.DisplayName,
+                chat.Title is null && chat.Members.Count == 2 ? endpoints.Snapshot(m.UserId) : null)),
             avatarUrl);
     }
 

@@ -39,8 +39,13 @@ shot-*.png
 aero-headless.png
 
 # Local launch scripts
+/run-client.sh
+/run-server.sh
 /client.sh
 /server.sh
+/client/start.sh
+/server/start.sh
+/server/Properties/launchSettings.json
 
 # Certificates and private keys
 *.pem
@@ -49,3 +54,5 @@ aero-headless.png
 *.key
 *.pfx
 *.p12
+
+*.sh

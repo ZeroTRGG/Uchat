@@ -10,7 +10,7 @@ namespace AeroChat.Services;
 /// </summary>
 public static class StickerCatalog
 {
-    private const string Root = "avares://AeroChat/Assets/Stickers/";
+    private const string Root = "avares://Uchat/Assets/Stickers/";
 
     private static readonly Lazy<IReadOnlyList<string>> Ids = new(Discover);
     private static readonly Dictionary<string, Bitmap?> Cache = new(StringComparer.Ordinal);
