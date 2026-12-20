@@ -173,6 +173,8 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.MapGet("/fishing", server.Fishing.StreamAsync).AllowAnonymous();
+
 app.MapGet("/hello", () =>
 {
     return Results.Ok(new { message = "test!" });

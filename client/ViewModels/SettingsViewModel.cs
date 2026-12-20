@@ -21,6 +21,7 @@ public partial class SettingsViewModel : ObservableObject
     private readonly ChatConnection _chatConnection;
     private readonly Action? _navigateBackToChats;
     private readonly Action<string>? _showToast;
+    private readonly Action<UserDto>? _onProfileUpdated;
     private readonly DispatcherTimer _saveTimer;
     private bool _hasPendingSave;
     private bool _suppressAutoSave;
@@ -29,12 +30,14 @@ public partial class SettingsViewModel : ObservableObject
         IAuthService authService,
         ChatConnection chatConnection,
         Action? navigateBackToChats = null,
-        Action<string>? showToast = null)
+        Action<string>? showToast = null,
+        Action<UserDto>? onProfileUpdated = null)
     {
         _authService = authService;
         _chatConnection = chatConnection;
         _navigateBackToChats = navigateBackToChats;
         _showToast = showToast;
+        _onProfileUpdated = onProfileUpdated;
 
         _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
         _saveTimer.Tick += (_, _) => FlushPendingSave();
@@ -191,6 +194,7 @@ public partial class SettingsViewModel : ObservableObject
                 Profile?.Bio));
 
             ApplyProfile(updated);
+            _onProfileUpdated?.Invoke(updated);
             ProfileMessage = "Profile saved.";
         }
         catch (Exception e) when (e is HttpRequestException or InvalidOperationException or TaskCanceledException)

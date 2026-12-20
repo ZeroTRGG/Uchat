@@ -14,6 +14,7 @@ public sealed partial class ChatConnection : IAsyncDisposable
     private long _lastVersion;
     private long? _syncFrom;
 
+    public event Action<PresenceDto>? PresenceChanged;
     public event Action<UserDto>? ProfileChanged;
     public event Action<MessageDto, bool>? MessageChanged;
     public event Action<ChatDto>? ChatCreated;
@@ -35,6 +36,7 @@ public sealed partial class ChatConnection : IAsyncDisposable
             options.AccessTokenProvider = () => authService.GetAccessTokenAsync();
         }).WithAutomaticReconnect(new RetryForever()).Build();
 
+        _hub.On<PresenceDto>("PresenceChanged", change => PresenceChanged?.Invoke(change));
         _hub.On<UserDto>("ProfileChanged", profile => ProfileChanged?.Invoke(profile));
         _hub.On<MessageDto>("MessageChanged", message => Apply(message, isLive: true));
         _hub.On<ChatDto>("ChatCreated", chat => ChatCreated?.Invoke(chat));

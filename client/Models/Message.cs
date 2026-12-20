@@ -69,6 +69,7 @@ public partial class Message : ObservableObject
     public long Version { get; set; }
 
     public int SenderId { get; init; }
+    public string? SenderUsername { get; set; }
 
     public DateTimeOffset SentAt { get; init; }
 
