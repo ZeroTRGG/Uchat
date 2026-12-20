@@ -3,18 +3,14 @@ using System.Net;
 using System.Text.RegularExpressions;
 using AeroChat.Models;
 using AeroChat.Services;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
-using Avalonia.Threading;
 using Latchkey;
 
 
 namespace AeroChat.ViewModels;
 
-/// <summary>
-/// ViewModel managing the Telegram-style profile (photo, name, @username),
-/// Aero preferences, sound levels, and logout.
-/// </summary>
 public partial class SettingsViewModel : ObservableObject
 {
     private int _avatarRevision;
@@ -25,18 +21,28 @@ public partial class SettingsViewModel : ObservableObject
     private readonly ChatConnection _chatConnection;
     private readonly Action? _navigateBackToChats;
     private readonly Action<string>? _showToast;
+    private readonly Action<UserDto>? _onProfileUpdated;
+    private readonly DispatcherTimer _saveTimer;
+    private bool _hasPendingSave;
+    private bool _suppressAutoSave;
 
     public SettingsViewModel(
         IAuthService authService,
         ChatConnection chatConnection,
         Action? navigateBackToChats = null,
-        Action<string>? showToast = null)
+        Action<string>? showToast = null,
+        Action<UserDto>? onProfileUpdated = null)
     {
         _authService = authService;
         _chatConnection = chatConnection;
         _navigateBackToChats = navigateBackToChats;
         _showToast = showToast;
+        _onProfileUpdated = onProfileUpdated;
 
+        _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
+        _saveTimer.Tick += (_, _) => FlushPendingSave();
+
+        LocalSettingsStore.LoadInto(Settings);
         Settings.PropertyChanged += OnSettingsPropertyChanged;
 
         _authService.AuthStateChanged += (_, user) =>
@@ -46,8 +52,6 @@ public partial class SettingsViewModel : ObservableObject
                 _avatarRevision++;
 
                 Profile = null;
-
-                SyncUserStatus(user);
 
                 OnPropertyChanged(nameof(CurrentUser));
                 OnPropertyChanged(nameof(ProfileTitle));
@@ -190,6 +194,7 @@ public partial class SettingsViewModel : ObservableObject
                 Profile?.Bio));
 
             ApplyProfile(updated);
+            _onProfileUpdated?.Invoke(updated);
             ProfileMessage = "Profile saved.";
         }
         catch (Exception e) when (e is HttpRequestException or InvalidOperationException or TaskCanceledException)
@@ -243,37 +248,60 @@ public partial class SettingsViewModel : ObservableObject
         if (e.PropertyName == nameof(AppSettings.SoundVolume))
         {
             OnPropertyChanged(nameof(VolumeLabel));
+            if (!_suppressAutoSave)
+            {
+                ScheduleSave();
+            }
+            return;
         }
-        else if (e.PropertyName == nameof(AppSettings.ShowOnlineStatus))
+
+        if (!_suppressAutoSave && e.PropertyName is nameof(AppSettings.ThemeName) or nameof(AppSettings.PlaySoundOnMessage))
         {
-            SyncUserStatus(CurrentUser);
-            OnPropertyChanged(nameof(CurrentUser));
+            SaveSettingsNow();
         }
     }
 
-    private void SyncUserStatus(UserProfile? user)
+    private void ScheduleSave()
     {
-        if (user is not null)
-        {
-            user.StatusMessage = Settings.ShowOnlineStatus ? "Online" : "Appear Offline";
-        }
+        _hasPendingSave = true;
+        _saveTimer.Stop();
+        _saveTimer.Start();
     }
 
-    [RelayCommand]
-    private void Save()
+    private void SaveSettingsNow()
     {
-        SyncUserStatus(CurrentUser);
-        OnPropertyChanged(nameof(CurrentUser));
-        _showToast?.Invoke("Preferences saved.");
+        _saveTimer.Stop();
+        _hasPendingSave = false;
+        LocalSettingsStore.Save(Settings);
+    }
+
+    public void FlushPendingSave()
+    {
+        _saveTimer.Stop();
+        if (!_hasPendingSave)
+        {
+            return;
+        }
+
+        _hasPendingSave = false;
+        LocalSettingsStore.Save(Settings);
     }
 
     [RelayCommand]
     private void ResetDefaults()
     {
-        Settings.ResetToDefaults();
-        SyncUserStatus(CurrentUser);
+        _suppressAutoSave = true;
+        try
+        {
+            Settings.ResetToDefaults();
+        }
+        finally
+        {
+            _suppressAutoSave = false;
+        }
+
+        SaveSettingsNow();
         OnPropertyChanged(nameof(VolumeLabel));
-        OnPropertyChanged(nameof(CurrentUser));
         _showToast?.Invoke("Default preferences restored.");
     }
 

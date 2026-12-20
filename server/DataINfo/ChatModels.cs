@@ -29,8 +29,10 @@ public class Message
     public user Sender { get; set; } = null!;
 
     public string Body { get; set; } = string.Empty;
+
     public DateTimeOffset SentAt { get; set; }
     public DateTimeOffset? EditedAt { get; set; }
+
     public bool IsDeleted { get; set; }
 
     public long Version { get; set; }
@@ -39,6 +41,8 @@ public class Message
 
     public Guid? ClientMessageId { get; set; }
     public Guid? SenderDeviceId { get; set; }
+
+    public ICollection<Attachment> Attachments { get; set; } = [];
 }
 
 public sealed class MessageOperation
@@ -56,4 +60,21 @@ public sealed class MessageOperation
     public Message Message { get; set; } = null!;
 
     public required byte[] RequestHash { get; set; }
+}
+
+public class Attachment
+{
+    public int Id { get; set; }
+
+    public int MessageId { get; set; }
+
+    public string file_name { get; set; } = null!;
+
+    public long FileSize { get; set; }
+
+    public string mime_type { get; set; } = null!;
+
+    public string file_hash { get; set; } = null!;
+
+    public Message Message { get; set; } = null!;
 }

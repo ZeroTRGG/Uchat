@@ -31,6 +31,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        AttachmentComposer.Connect(ConversationBody, AttachButton);
 
         DataContextChanged += OnDataContextChanged;
         Loaded += OnLoaded;
@@ -123,6 +124,7 @@ public partial class MainWindow : Window
     {
         if (_viewModel is not null)
         {
+            _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel.ScrollToBottomRequested -= OnScrollToBottomRequested;
             _viewModel.IncomingMessageShown -= OnIncomingMessageShown;
             _viewModel.SettingsViewModel.Settings.PropertyChanged -= OnAppearanceChanged;
@@ -132,6 +134,7 @@ public partial class MainWindow : Window
 
         if (_viewModel is not null)
         {
+            _viewModel.PropertyChanged += OnViewModelPropertyChanged;
             _viewModel.ScrollToBottomRequested += OnScrollToBottomRequested;
             _viewModel.IncomingMessageShown += OnIncomingMessageShown;
             _viewModel.SettingsViewModel.Settings.PropertyChanged += OnAppearanceChanged;
@@ -139,6 +142,12 @@ public partial class MainWindow : Window
 
         ApplyTheme();
         ScrollMessagesToEnd();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(MainViewModel.ActiveTab) or nameof(MainViewModel.IsChatsTab))
+            UpdateDirectoryVisibility();
     }
 
     private void OnAppearanceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
@@ -177,21 +186,36 @@ public partial class MainWindow : Window
         WindowBody.RowDefinitions[0].Height = new GridLength(vk2010 ? 42 : 32);
         WindowBody.RowDefinitions[2].Height = new GridLength(midnight ? 24 : 0);
         MainShell.ColumnDefinitions[0].Width = new GridLength(vk2010 ? 150 : 64);
-        var directory = MainShell.ColumnDefinitions[1];
-        if (vk2010 && DirectoryPage.IsVisible)
-            _directoryWidth = directory.Width;
-        directory.MinWidth = vk2010 ? 0 : 200;
-        if (vk2010 || !DirectoryPage.IsVisible)
-            directory.Width = vk2010 ? new GridLength(0) : _directoryWidth;
-        MainShell.ColumnDefinitions[2].Width = new GridLength(vk2010 ? 0 : 5);
-        DirectorySplitter.IsVisible = !vk2010;
-        DirectoryPage.IsVisible = !vk2010;
+        UpdateDirectoryVisibility();
         StandardChatHost.IsVisible = !vk2010;
         ClassicChatHost.IsVisible = vk2010;
         Classes.Set("tea", teaGarden);
         Classes.Set("classic", classic);
         Classes.Set("midnight", midnight);
         UpdateWindowStateVisuals();
+    }
+
+    private void UpdateDirectoryVisibility()
+    {
+        var vk2010 = _viewModel?.SettingsViewModel.Settings.ThemeName == Models.AppSettings.ClassicBlue;
+        var showDirectory = !vk2010 && (_viewModel?.IsChatsTab ?? true);
+
+        var directory = MainShell.ColumnDefinitions[1];
+        if (!showDirectory && DirectoryPage.IsVisible && directory.Width.Value > 0)
+            _directoryWidth = directory.Width;
+
+        directory.MinWidth = showDirectory ? 200 : 0;
+        if (!showDirectory)
+            directory.Width = new GridLength(0);
+        else if (!DirectoryPage.IsVisible)
+            directory.Width = _directoryWidth;
+
+        MainShell.ColumnDefinitions[2].Width = new GridLength(showDirectory ? 5 : 0);
+        DirectorySplitter.IsVisible = showDirectory;
+        DirectoryPage.IsVisible = showDirectory;
+
+        if (showDirectory && MainShell.Bounds.Width > 0)
+            ApplyChatListLimit(MainShell.Bounds.Width);
     }
 
     private void OnClassicBackToChats(object? sender, RoutedEventArgs e)
