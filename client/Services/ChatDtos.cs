@@ -3,11 +3,16 @@ namespace AeroChat.Services;
 using AeroChat.Crypto;
 using System.Text.Json.Serialization;
 
+public record ReactionDto(string Emoji, int UserId);
+
+
 public record UserDto(
     int Id, string Username, string Email,
     string? DisplayName = null,
     string? Bio = null,
-    string? AvatarUrl = null);
+    string? AvatarUrl = null, PresenceDto? Presence = null);
+
+public record PresenceDto(int UserId, bool Online, long Revision);
 
 public record UpdateProfileRequest(string? DisplayName, string Username, string? Bio);
 
@@ -26,7 +31,8 @@ public record MessageDto(
     int? CallId = null,
     Guid? ClientMessageId = null,
     Guid? SenderDeviceId = null,
-    IReadOnlyList<AttachmentDto>? Attachments = null
+    IReadOnlyList<AttachmentDto>? Attachments = null,
+    List<ReactionDto>? Reactions = null
 );
 
 public record CreateChatRequest(string? Title, List<string> Usernames);
