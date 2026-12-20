@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 
 public class ApplicationDbContext : DbContext
 {
+    public DbSet<MessageReaction> MessageReactions { get; set; } = null!;
     public DbSet<user> users { get; set; } = null!;
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Chat> chats { get; set; } = null!;
@@ -33,6 +34,18 @@ public class ApplicationDbContext : DbContext
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<MessageReaction>(reaction =>
+        {
+            reaction.HasKey(r => new { r.MessageId, r.UserId, r.Emoji });
+            reaction.HasOne(r => r.Message)
+                .WithMany(m => m.Reactions)
+                .HasForeignKey(r => r.MessageId)
+                .OnDelete(DeleteBehavior.Cascade);
+            reaction.HasOne(r => r.User)
+                .WithMany()
+                .HasForeignKey(r => r.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
         modelBuilder.Entity<user>()
             .HasIndex(x => x.Email)
             .IsUnique();
@@ -73,5 +86,6 @@ public class ApplicationDbContext : DbContext
             call.HasIndex(c => new { c.CallerId, c.StartedAt });
             call.HasIndex(c => new { c.CalleeId, c.StartedAt });
         });
+        
     }
 }
