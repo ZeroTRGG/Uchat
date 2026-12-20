@@ -31,6 +31,8 @@ internal static class MlsEndpoints
         groups.MapPost("/reserve", ReserveGroupAsync);
         groups.MapPost("/publish", PublishGroupAsync);
         groups.MapGet("", GetGroupAsync);
+        groups.MapPost("/updates", PublishUpdateAsync);
+        groups.MapGet("/updates", GetNextUpdateAsync);
     }
 
     private static bool TryGetIdentity(ClaimsPrincipal user, out int userId, out Guid deviceId)
@@ -259,5 +261,75 @@ internal static class MlsEndpoints
         var group = await service.GetAsync(chatId, userId, deviceId, cancellationToken);
 
         return group is null ? Results.NotFound() : Results.Ok(group);
+    }
+
+    private static async Task<IResult> PublishUpdateAsync(
+        int chatId,
+        PublishMlsGroupUpdateRequest request,
+        ClaimsPrincipal user,
+        MlsGroupService service,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!TryGetIdentity(user, out var userId, out var deviceId))
+        {
+            return Results.Unauthorized();
+        }
+
+        try
+        {
+            var published = await service.PublishUpdateAsync(chatId, userId, deviceId, request, cancellationToken);
+
+            return published ? Results.NoContent() : Results.NotFound();
+        }
+        catch (InvalidDataException)
+        {
+            return Results.BadRequest();
+        }
+        catch (System.Text.Json.JsonException)
+        {
+            return Results.BadRequest();
+        }
+        catch (MlsMembershipChangedException)
+        {
+            return Results.UnprocessableEntity(new { code = "MLS_UPDATE_REJECTED" });
+        }
+        catch (MlsConflictException)
+        {
+            return Results.Conflict();
+        }
+    }
+
+    private static async Task<IResult> GetNextUpdateAsync(
+        int chatId,
+        long after,
+        ClaimsPrincipal user,
+        MlsGroupService service,
+        HttpContext httpContext,
+        CancellationToken cancellationToken
+    )
+    {
+        if (!TryGetIdentity(user, out var userId, out var deviceId))
+        {
+            return Results.Unauthorized();
+        }
+
+        if (after < 0)
+        {
+            return Results.BadRequest();
+        }
+
+        httpContext.Response.Headers.CacheControl = "no-store";
+
+        try
+        {
+            var update = await service.GetNextUpdateAsync(chatId, userId, deviceId, after, cancellationToken);
+
+            return update is null ? Results.NoContent() : Results.Ok(update);
+        }
+        catch (UnauthorizedAccessException)
+        {
+            return Results.Forbid();
+        }
     }
 }

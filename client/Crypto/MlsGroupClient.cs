@@ -5,6 +5,8 @@ using AeroChat.Shared.Crypto;
 
 namespace AeroChat.Crypto;
 
+internal sealed class MlsUpdateRejectedException() : Exception("MLS update was rejected.");
+
 internal sealed class MlsGroupClient(HttpClient httpClient)
 {
     private const int MaxResponseSizeBytes = 1024 * 1024;
@@ -52,5 +54,54 @@ internal sealed class MlsGroupClient(HttpClient httpClient)
         await response.Content.LoadIntoBufferAsync(MaxResponseSizeBytes, cancellationToken);
 
         return await response.Content.ReadFromJsonAsync<MlsGroupResponse>(cancellationToken) ?? throw new InvalidDataException("Missing MLS invitation.");
+    }
+
+    public async Task<bool> PublishUpdateAsync(int chatId, PublishMlsGroupUpdateRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(chatId);
+
+        using var response = await httpClient.PostAsJsonAsync($"mls/groups/{chatId}/updates", request, cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.Conflict)
+        {
+            return false;
+        }
+
+        if (response.StatusCode == HttpStatusCode.UnprocessableEntity)
+        {
+            var error = await response.Content.ReadFromJsonAsync<Dictionary<string, string>>(cancellationToken);
+
+            if (error is not null && error.TryGetValue("code", out var code) && code == "MLS_UPDATE_REJECTED")
+            {
+                throw new MlsUpdateRejectedException();
+            }
+        }
+
+        response.EnsureSuccessStatusCode();
+
+        return true;
+    }
+
+    public async Task<MlsGroupUpdateResponse?> GetNextUpdateAsync(int chatId, ulong afterEpoch, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(chatId);
+
+        var after = checked((long)afterEpoch);
+
+        var url = FormattableString.Invariant($"mls/groups/{chatId}/updates?after={after}");
+
+        using var response = await httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
+        if (response.StatusCode == HttpStatusCode.NoContent)
+        {
+            return null;
+        }
+
+        response.EnsureSuccessStatusCode();
+
+        await response.Content.LoadIntoBufferAsync(MaxResponseSizeBytes, cancellationToken);
+
+        return await response.Content.ReadFromJsonAsync<MlsGroupUpdateResponse>(cancellationToken)
+            ?? throw new InvalidDataException("Missing MLS group update.");
     }
 }

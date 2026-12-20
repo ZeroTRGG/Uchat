@@ -1,18 +1,63 @@
+using AeroChat.Crypto;
 using AeroChat.Models;
-using Microsoft.AspNetCore.SignalR.Client;
+using System.Security.Cryptography;
 
 namespace AeroChat.Services;
 
 public sealed partial class ChatConnection
 {
+    private const int DownloadBufferSize = 81920;
+
     private int _attachmentUser;
+
     private readonly SemaphoreSlim _downloads = new(3);
 
-    
-
-    public async Task<string> DownloadAsync(int user, Attachment file)
+    private async Task<MlsAttachment> UploadEncryptedAsync(int chatId, Attachment attachment, CancellationToken cancellationToken)
     {
-        await _downloads.WaitAsync();
+        if (string.IsNullOrWhiteSpace(attachment.LocalPath))
+        {
+            throw new FileNotFoundException("Attachment not found.");
+        }
+
+        var tempPath = Path.Combine(Path.GetTempPath(), $"{Guid.NewGuid():N}.encrypted");
+
+        EncryptedAttachmentInfo? encryption = null;
+
+        var completed = false;
+
+        try
+        {
+            encryption = await AttachmentCryptoService.EncryptAsync(attachment.LocalPath, tempPath, cancellationToken);
+
+            await using var stream = File.OpenRead(tempPath);
+
+            using var content = new StreamContent(stream);
+
+            using var response = await _http.PutAsync($"chats/{chatId}/attachments/{encryption.EncryptedHash}", content, cancellationToken);
+
+            response.EnsureSuccessStatusCode();
+
+            var result = new MlsAttachment(attachment.FileName, attachment.MimeType, encryption);
+
+            completed = true;
+
+            return result;
+        }
+        finally
+        {
+            if (!completed && encryption is not null)
+            {
+                CryptographicOperations.ZeroMemory(encryption.Key);
+            }
+
+            File.Delete(tempPath);
+        }
+    }
+
+    public async Task<string> DownloadAsync(int user, Attachment file, CancellationToken cancellationToken = default)
+    {
+        await _downloads.WaitAsync(cancellationToken);
+
         try
         {
             if (_attachmentUser != user)
@@ -20,30 +65,37 @@ public sealed partial class ChatConnection
                 throw new OperationCanceledException();
             }
 
-            var path = LocalAttachmentStore.GetPath(user, file.FileHash, sent: false);
-            if (File.Exists(path))
-            {
-                return path;
-            }
+            var encryption = file.Encryption ?? throw new InvalidDataException("Missing attachment encryption metadata.");
+
+            var path = LocalAttachmentStore.GetPath(user, encryption.EncryptedHash, sent: false);
 
             Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-            var temp = path + "." + Guid.NewGuid().ToString("N");
+
+            var tempPath = $"{path}.{Guid.NewGuid():N}.encrypted";
+
             try
             {
                 var progress = new Progress<double>(value => file.Progress = value);
-                await ReceiveAsync(temp, file, progress).ConfigureAwait(false);
-                var hash = await LocalAttachmentStore.ComputeHashAsync(temp);
-                if (!hash.Equals(file.FileHash, StringComparison.OrdinalIgnoreCase))
+
+                await ReceiveAsync(tempPath, file.Id, encryption.EncryptedSize, progress, cancellationToken);
+
+                if (_attachmentUser != user)
                 {
-                    throw new InvalidDataException();
+                    throw new OperationCanceledException();
                 }
 
-                File.Move(temp, path, overwrite: true);
+                await AttachmentCryptoService.DecryptAsync(tempPath, path, encryption, cancellationToken);
+
+                if (_attachmentUser != user)
+                {
+                    throw new OperationCanceledException();
+                }
+
                 return path;
             }
             finally
             {
-                File.Delete(temp);
+                File.Delete(tempPath);
             }
         }
         finally
@@ -52,51 +104,53 @@ public sealed partial class ChatConnection
         }
     }
 
-    public async Task UploadAsync(int chatId, Attachment attachment)
+    private async Task ReceiveAsync(
+        string destinationPath,
+        int attachmentId,
+        long expectedSize,
+        IProgress<double> progress,
+        CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(attachment.LocalPath))
+        using var response = await _http.GetAsync($"attachments/{attachmentId}", HttpCompletionOption.ResponseHeadersRead, cancellationToken);
+
+        response.EnsureSuccessStatusCode();
+
+        if (response.Content.Headers.ContentLength is long length && length != expectedSize)
         {
-            throw new FileNotFoundException("Attachment not found.");
+            throw new InvalidDataException("Invalid attachment size.");
         }
 
-        await using var stream = File.OpenRead(attachment.LocalPath);
+        await using var input = await response.Content.ReadAsStreamAsync(cancellationToken);
 
-        using var content = new StreamContent(stream);
-
-        using var response = await _http.PutAsync(
-            $"chats/{chatId}/attachments/{attachment.FileHash}",
-            content
+        await using var output = new FileStream(
+            destinationPath,
+            FileMode.CreateNew,
+            FileAccess.Write,
+            FileShare.None,
+            bufferSize: DownloadBufferSize,
+            useAsync: true
         );
 
-        response.EnsureSuccessStatusCode();
-    }
+        var buffer = new byte[DownloadBufferSize];
 
-    private async Task ReceiveAsync(string temp,Attachment file,IProgress<double> progress)
-    {
-        using var response = await _http.GetAsync(
-            $"attachments/{file.Id}",
-            HttpCompletionOption.ResponseHeadersRead
-        );
-
-        response.EnsureSuccessStatusCode();
-
-        await using var input = await response.Content.ReadAsStreamAsync();
-        await using var output = File.Create(temp);
-
-        var buffer = new byte[81920];
         var percent = 0;
-        int bytesRead;
 
-        while ((bytesRead = await input.ReadAsync(buffer)) > 0)
+        while (true)
         {
-            if (bytesRead > file.FileSize - output.Position)
+            var bytesRead = await input.ReadAsync(buffer.AsMemory(), cancellationToken);
+            if (bytesRead == 0)
             {
-                throw new InvalidDataException("Invalid file size");
+                break;
             }
 
-            await output.WriteAsync(buffer.AsMemory(0, bytesRead));
+            if (bytesRead > expectedSize - output.Position)
+            {
+                throw new InvalidDataException("Invalid attachment size.");
+            }
 
-            var next = (int)(100d * output.Position / file.FileSize);
+            await output.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken);
+
+            var next = (int)(100d * output.Position / expectedSize);
 
             if (next != percent)
             {
@@ -105,10 +159,9 @@ public sealed partial class ChatConnection
             }
         }
 
-        if (output.Position != file.FileSize)
+        if (output.Position != expectedSize)
         {
-            throw new InvalidDataException("Incomplete file");
+            throw new InvalidDataException("Incomplete attachment.");
         }
     }
-
 }

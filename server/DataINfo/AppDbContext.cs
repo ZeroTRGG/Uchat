@@ -13,6 +13,7 @@ public class ApplicationDbContext : DbContext
     public DbSet<MlsKeyPackage> MlsKeyPackages => Set<MlsKeyPackage>();
     public DbSet<MlsDevice> MlsDevices => Set<MlsDevice>();
     public DbSet<MlsGroupRecord> MlsGroups => Set<MlsGroupRecord>();
+    public DbSet<MlsGroupUpdate> MlsGroupUpdates => Set<MlsGroupUpdate>();
 
     public DbSet<Attachment> attachments { get; set; } = null!;
 
@@ -106,6 +107,18 @@ public class ApplicationDbContext : DbContext
             group.HasOne<Chat>().WithOne().HasForeignKey<MlsGroupRecord>(x => x.ChatId).OnDelete(DeleteBehavior.Cascade);
 
             group.HasIndex(x => x.OperationId).IsUnique();
+        });
+        modelBuilder.Entity<MlsGroupUpdate>(update =>
+        {
+            update.HasKey(x => new
+            {
+                x.ChatId,
+                x.Epoch
+            });
+
+            update.HasIndex(x => x.OperationId).IsUnique();
+
+            update.HasOne<MlsGroupRecord>().WithMany().HasForeignKey(x => x.ChatId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<ChatMember>()
             .HasKey(m => new { m.ChatId, m.UserId });

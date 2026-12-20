@@ -1,4 +1,5 @@
 using CommunityToolkit.Mvvm.ComponentModel;
+using AeroChat.Crypto;
 
 namespace AeroChat.Models;
 
@@ -15,6 +16,8 @@ public partial class Attachment : ObservableObject
     public string MimeType { get; set; } = string.Empty;
 
     public string FileHash { get; set; } = string.Empty;
+    internal EncryptedAttachmentInfo? Encryption { get; set; }
+
 
     [ObservableProperty]
     private string? _localPath;

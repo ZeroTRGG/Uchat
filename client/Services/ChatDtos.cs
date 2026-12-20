@@ -1,5 +1,8 @@
 namespace AeroChat.Services;
 
+using AeroChat.Crypto;
+using System.Text.Json.Serialization;
+
 public record UserDto(
     int Id, string Username, string Email,
     string? DisplayName = null,
@@ -42,4 +45,8 @@ public record AttachmentDto(
     long file_size,
     string mime_type,
     string file_hash
-);
+)
+{
+    [JsonIgnore]
+    internal EncryptedAttachmentInfo? Encryption { get; init; }
+}

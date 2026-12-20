@@ -7,6 +7,8 @@ using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.AspNetCore.SignalR;
+using AeroChat.Shared.Crypto;
+
 
 namespace AeroChat.ViewModels;
 
@@ -780,24 +782,11 @@ public partial class MainViewModel : ObservableObject
             }
             else
             {
-                var chatId = int.Parse(chat.Id);
-                foreach (var file in files)
-                {
-                    await _chatConnection.UploadAsync(chatId, file);
-                }
-
-                var attachments = files.Select(f => new AttachmentDto(
-                    0, 0, f.FileName, f.FileSize, f.MimeType, f.FileHash)).ToList();
-                await _chatConnection.SendWithAttachmentsAsync(chatId, attachments);
+                await _chatConnection.SendWithAttachmentsAsync(int.Parse(chat.Id), body, files);
 
                 foreach (var file in files)
                 {
                     PendingAttachments.Remove(file);
-                }
-
-                if (!string.IsNullOrWhiteSpace(body))
-                {
-                    await _chatConnection.SendAsync(chatId, body);
                 }
             }
 
@@ -824,9 +813,9 @@ public partial class MainViewModel : ObservableObject
         if (!deleting)
         {
             if (!message.IsEditing) return;
-            if (body.Length is 0 or > 4000)
+            if (body.Length > MlsMessageDefaults.MaxBodyLength || (body.Length == 0 && message.Attachments.Count == 0))
             {
-                ShowToast("Enter a message with 1–4000 characters.");
+                ShowToast("Enter a valid message.");
                 return;
             }
             if (body == message.Body)
@@ -842,7 +831,7 @@ public partial class MainViewModel : ObservableObject
             if (deleting)
                 await _chatConnection.DeleteAsync(id);
             else
-                await _chatConnection.EditAsync(int.Parse(SelectedChat!.Id), id, message.Version, body);
+                await _chatConnection.EditAsync(int.Parse(SelectedChat!.Id), id, message.Version, body, message.Attachments.ToArray());
             message.CancelAction();
         }
         catch (Exception e) when (IsChatFailure(e))
