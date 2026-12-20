@@ -9,7 +9,7 @@ namespace AeroChat.Tests;
 public sealed class MlsTests
 {
     [Fact]
-    public void TwoClients_CanExchangeMessages_AfterRestart()
+    public void ThreeClients_CanSynchronizeMissedEpochs_AfterRestart()
     {
         var cipherSuite = new CipherSuite0x0001();
 
@@ -57,6 +57,54 @@ public sealed class MlsTests
 
         SendAndVerify(restoredAlice, restoredBob, "After restart!");
         SendAndVerify(restoredBob, restoredAlice, "Still working!");
+
+
+        var offlineBobState = restoredBob.Export();
+        var previousEpoch = restoredAlice.Epoch;
+
+        var (stevePrivateKey, stevePublicKey) = cipherSuite.GenerateSignatureKeyPair();
+
+        var stevePackage = MlsGroup.CreateKeyPackage(cipherSuite, "Steve"u8.ToArray(), stevePrivateKey, stevePublicKey, out var steveInitKey, out var steveHpkeKey);
+
+        var (addCommit, steveWelcome) = restoredAlice.Commit(restoredAlice.ProposeAdd([stevePackage]));
+
+        Assert.NotNull(steveWelcome);
+
+        restoredAlice.MergePendingCommit();
+
+        var steve = MlsGroup.ProcessWelcome(cipherSuite, steveWelcome, stevePackage, steveInitKey, steveHpkeKey, stevePrivateKey);
+
+        Assert.Equal(restoredAlice.Epoch, steve.Epoch);
+
+        SendAndVerify(restoredAlice, steve, "Welcome Steve!");
+        SendAndVerify(steve, restoredAlice, "Hello everyone!");
+
+        var (removeCommit, _) = restoredAlice.Commit([restoredAlice.ProposeRemove(steve.MyLeafIndex)]);
+
+        restoredAlice.MergePendingCommit();
+
+        Assert.Equal(previousEpoch + 2, restoredAlice.Epoch);
+
+
+        var onlineBob = MlsGroup.Import(offlineBobState, cipherSuite);
+
+        Assert.Equal(previousEpoch, onlineBob.Epoch);
+
+
+        foreach (var commit in new[] { addCommit, removeCommit })
+        {
+            var serialized = TlsCodec.Serialize(commit.WriteTo);
+
+            var received = PrivateMessage.ReadFrom(new TlsReader(serialized));
+
+            onlineBob.ProcessCommit(received);
+        }
+
+        Assert.Equal(restoredAlice.Epoch, onlineBob.Epoch);
+        Assert.Equal(restoredAlice.GroupId, onlineBob.GroupId);
+
+        SendAndVerify(restoredAlice, onlineBob, "Steve has left.");
+        SendAndVerify(onlineBob, restoredAlice, "I'm back online!");
     }
 
     private static void SendAndVerify(
