@@ -14,7 +14,11 @@ using AeroChat.Shared.Auth;
 using server.path;
 using server.Avatars;
 using server.attachments;
-
+using server.Crypto;
+using System.Security.Claims;
+using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.RateLimiting;
+using AeroChat.Shared.Crypto;
 
 /* This is the important CAMEL, he is important and that's it
  _______\\__
@@ -136,8 +140,18 @@ builder.Services.AddSingleton<SipEndpointRegistry>();
 builder.Services.AddScoped<AvatarService>();
 builder.Services.AddScoped<AttachmentService>();
 
+// MLS Swag
+builder.Services.AddScoped<MlsKeyPackageService>();
+builder.Services.AddScoped<MlsDeviceService>();
+builder.Services.AddSingleton<MlsDeviceChallenges>();
+builder.Services.AddScoped<MlsGroupService>();
 
-builder.Services.AddSignalR();
+builder.Services.AddSignalR()
+    .AddHubOptions<ChatHub>(options =>
+    {
+        options.MaximumReceiveMessageSize =
+            MlsMessageDefaults.MaxHubMessageSize;
+    });
 
 builder.Services.AddDataProtection();
 
@@ -147,6 +161,24 @@ builder.Services.AddSingleton<SigningKeyProvider>();
 builder.Services.AddSingleton<JwtTokenService>();
 
 builder.Services.AddHostedService<KeyRotationService>();
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddPolicy("MlsDeviceRegistration", context =>
+    {
+        var userId = context.User.FindFirstValue(ClaimTypes.NameIdentifier);
+
+        return RateLimitPartition.GetFixedWindowLimiter(partitionKey: userId ?? "anonymous", factory: _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = 20,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        });
+    });
+});
 
 var app = builder.Build();
 
@@ -173,6 +205,10 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
+app.UseRouting();
+app.UseAuthentication();
+app.UseAuthorization();
+app.UseRateLimiter();
 app.MapGet("/fishing", server.Fishing.StreamAsync).AllowAnonymous();
 
 app.MapGet("/hello", () =>
@@ -250,6 +286,7 @@ app.MapPost("/auth/logout", async (
 
 app.MapChatEndpoints();
 app.MapAvatarEndpoints();
+app.MapMlsEndpoints();
 app.MapAttachmentEndpoints();
 
 

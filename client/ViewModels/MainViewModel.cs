@@ -7,6 +7,8 @@ using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.AspNetCore.SignalR;
+using AeroChat.Shared.Crypto;
+
 
 namespace AeroChat.ViewModels;
 
@@ -40,6 +42,7 @@ public partial class MainViewModel : ObservableObject
     private int? _activeCallLogId;
     private readonly Dictionary<int, CallDto> _callLog = new();
     public ObservableCollection<Attachment> PendingAttachments { get; } = new();
+    private CancellationTokenSource? _mlsInitializationCts;
 
     public MainViewModel(IAuthService authService, ChatConnection chatConnection, SipCallService sipCallService, ISoundService? soundService = null)
     {
@@ -330,6 +333,9 @@ public partial class MainViewModel : ObservableObject
     {
         void Update()
         {
+            _mlsInitializationCts?.Cancel();
+            _mlsInitializationCts = null;
+
             CurrentUser = user;
             IsAuthenticated = user is not null;
 
@@ -988,24 +994,17 @@ public partial class MainViewModel : ObservableObject
             }
             else
             {
-                var chatId = int.Parse(chat.Id);
+                await _chatConnection.SendWithAttachmentsAsync(int.Parse(chat.Id), body, files);
+
                 foreach (var file in files)
                 {
-                    await _chatConnection.UploadAsync(chatId, file);
+                    PendingAttachments.Remove(file);
                 }
-
-                var attachments = files.Select(f => new AttachmentDto(
-                    0, 0, f.FileName, f.FileSize, f.MimeType, f.FileHash)).ToList();
-                await _chatConnection.SendWithAttachmentsAsync(chatId, body, attachments);
             }
 
             if (SelectedChat == chat && MessageText.Trim() == body)
             {
                 MessageText = string.Empty;
-            }
-            foreach (var file in files)
-            {
-                PendingAttachments.Remove(file);
             }
         }
         catch (Exception e) when (IsChatFailure(e))
@@ -1026,9 +1025,9 @@ public partial class MainViewModel : ObservableObject
         if (!deleting)
         {
             if (!message.IsEditing) return;
-            if (body.Length is 0 or > 4000)
+            if (body.Length > MlsMessageDefaults.MaxBodyLength || (body.Length == 0 && message.Attachments.Count == 0))
             {
-                ShowToast("Enter a message with 1–4000 characters.");
+                ShowToast("Enter a valid message.");
                 return;
             }
             if (body == message.Body)
@@ -1044,7 +1043,7 @@ public partial class MainViewModel : ObservableObject
             if (deleting)
                 await _chatConnection.DeleteAsync(id);
             else
-                await _chatConnection.EditAsync(id, body);
+                await _chatConnection.EditAsync(int.Parse(SelectedChat!.Id), id, message.Version, body, message.Attachments.ToArray());
             message.CancelAction();
         }
         catch (Exception e) when (IsChatFailure(e))
@@ -1057,6 +1056,21 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
+    private static bool IsChatFailure(Exception e) => e is
+    HttpRequestException
+    or IOException
+    or InvalidOperationException
+    or OperationCanceledException
+    or TimeoutException
+    or HubException
+    or InvalidDataException
+    or FormatException
+    or System.Security.Cryptography.CryptographicException
+    or Latchkey.LatchkeyException
+    or System.Text.Json.JsonException
+    or System.Net.WebSockets.WebSocketException
+    || e is AggregateException aggregate &&
+        aggregate.InnerExceptions.All(IsChatFailure);
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ToggleReactionAsync(MessageReactionItem? item)
     {
@@ -1073,11 +1087,6 @@ public partial class MainViewModel : ObservableObject
             ShowToast("Could not update reaction.");
         }
     }
-
-    private static bool IsChatFailure(Exception e) => e is HttpRequestException or IOException
-        or InvalidOperationException or OperationCanceledException or TimeoutException or HubException
-        or System.Text.Json.JsonException or System.Net.WebSockets.WebSocketException
-        || e is AggregateException aggregate && aggregate.InnerExceptions.All(IsChatFailure);
 
     [ObservableProperty]
     private bool _isServerOnline = true;
@@ -1106,8 +1115,51 @@ public partial class MainViewModel : ObservableObject
 
             _ = SettingsViewModel.LoadProfileAsync();
 
-            await RefreshChatsAsync();
-            await LoadCallHistoryAsync();
+
+            if (!ReferenceEquals(_authService.CurrentUser, user))
+            {
+                return;
+            }
+
+            using var initializationCts = new CancellationTokenSource();
+
+            _mlsInitializationCts = initializationCts;
+
+            try
+            {
+                await _chatConnection.InitializeMlsAsync(me.Id, initializationCts.Token);
+
+                if (!ReferenceEquals(_authService.CurrentUser, user))
+                {
+                    return;
+                }
+
+                await RefreshChatsAsync();
+
+                await LoadCallHistoryAsync();
+            }
+            catch (OperationCanceledException) when (initializationCts.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Exception exception) when (IsChatFailure(exception) ||
+                exception is Latchkey.LatchkeyException
+                or System.Security.Cryptography.CryptographicException
+                or InvalidDataException
+                or UnauthorizedAccessException)
+            {
+                if (ReferenceEquals(_authService.CurrentUser, user))
+                {
+                    ShowToast("Failed to initialize encryption keys.");
+                }
+            }
+            finally
+            {
+                if (ReferenceEquals(_mlsInitializationCts, initializationCts))
+                {
+                    _mlsInitializationCts = null;
+                }
+            }
         }
         catch (Exception exception) when (IsChatFailure(exception))
         {
