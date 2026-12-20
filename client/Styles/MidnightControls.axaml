@@ -7,7 +7,7 @@
     <Setter Property="IsVisible" Value="True" />
   </Style>
   <Style Selector="Window.midnight TextBlock, Window.midnight TextBox, Window.midnight Button, Window.midnight CheckBox, Window.midnight ComboBox">
-    <Setter Property="TextElement.FontFamily" Value="avares://Uchat/Assets/Fonts/JetBrainsMono#JetBrains Mono" />
+    <Setter Property="TextElement.FontFamily" Value="avares://uchat/Assets/Fonts/JetBrainsMono#JetBrains Mono" />
   </Style>
   <Style Selector="Window.midnight TextBlock.terminalPrompt, Window.midnight TextBlock.online, Window.midnight TextBlock.titleBrand, Window.midnight TextBlock.headerName, Window.midnight TextBlock.chatName, Window.midnight TextBlock.bubbleText">
     <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />

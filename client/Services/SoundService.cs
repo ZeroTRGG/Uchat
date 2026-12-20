@@ -18,8 +18,8 @@ public sealed class SoundService : ISoundService
     private static readonly IReadOnlyDictionary<SoundEffect, Uri> EffectAssets =
         new Dictionary<SoundEffect, Uri>
         {
-            [SoundEffect.MessageReceived] = new Uri("avares://Uchat/Assets/Sound/messege_recieived.wav"),
-            [SoundEffect.IncomingCall] = new Uri("avares://Uchat/Assets/Sound/ringtone.wav")
+            [SoundEffect.MessageReceived] = new Uri("avares://uchat/Assets/Sound/messege_recieived.wav"),
+            [SoundEffect.IncomingCall] = new Uri("avares://uchat/Assets/Sound/ringtone.wav")
         };
 
     private readonly object _sync = new();
