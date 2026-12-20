@@ -6,7 +6,7 @@ using server.Datainfo;
 
 namespace server.Crypto;
 
-internal sealed class MlsGroupService(ApplicationDbContext context, MlsDeviceService deviceService, TimeProvider timeProvider)
+internal sealed partial class MlsGroupService(ApplicationDbContext context, MlsDeviceService deviceService, TimeProvider timeProvider)
 {
     private static readonly TimeSpan ReservationLifetime = TimeSpan.FromMinutes(5);
 

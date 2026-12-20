@@ -52,10 +52,7 @@ public static class LocalAttachmentStore
 
             var key = Convert.ToHexString(hash.GetHashAndReset());
             var destination = GetPath(user, key, sent: true);
-            if (!File.Exists(destination))
-            {
-                File.Move(temp, destination, overwrite: true);
-            }
+            File.Move(temp, destination, overwrite: true);
             return (key, destination);
         }
         finally

@@ -7,6 +7,9 @@ using AeroChat.Shared.Crypto;
 using System.Security.Cryptography;
 using System.Text;
 using server.attachments;
+using server.Crypto;
+using DotnetMls.Codec;
+using DotnetMls.Types;
 
 namespace server.Chats;
 
@@ -17,8 +20,6 @@ public sealed class ChatService(ApplicationDbContext db, AttachmentService attac
 {
     private const int MaxPageSize = 100;
     private const int MaxGroupTitleLength = 50;
-
-    private const int MaxAttachments = 20;
 
     private static readonly SemaphoreSlim WriteLock = new(1, 1);
 
@@ -162,7 +163,11 @@ public sealed class ChatService(ApplicationDbContext db, AttachmentService attac
             throw new ChatException("Invalid message identifiers.");
         }
 
-        ValidateEncryptedBody(request.Body);
+        var encryptedMessage = ValidateEncryptedBody(request.Body);
+
+        var attachments = request.Attachments ?? [];
+
+        ValidateAttachmentReferences(attachments);
 
         if (request.EditMessageId.HasValue !=
             request.ExpectedVersion.HasValue ||
@@ -174,6 +179,14 @@ public sealed class ChatService(ApplicationDbContext db, AttachmentService attac
 
         var requestData = FormattableString
             .Invariant($"Uchat.Message.v1\n{request.ChatId}\n{request.EditMessageId}\n{request.ExpectedVersion}\n{request.Body}");
+
+        if (attachments.Count > 0)
+        {
+            var attachmentData = string.Join("\n", attachments.Select(attachment =>
+                FormattableString.Invariant($"{attachment.EncryptedHash.ToUpperInvariant()}:{attachment.EncryptedSize}")));
+
+            requestData += "\n" + attachmentData;
+        }
 
         var requestHash = SHA256.HashData(Encoding.UTF8.GetBytes(requestData));
 
@@ -204,18 +217,13 @@ public sealed class ChatService(ApplicationDbContext db, AttachmentService attac
                 return (existing, false);
             }
 
-            var published = await db.MlsGroups.AnyAsync(group => group.ChatId == request.ChatId && group.PublishedAt != null, cancellationToken);
-
-            if (!published)
-            {
-                throw new ChatException("MLS group is not initialized.");
-            }
+            await ValidateMessageEpochAsync(request.ChatId, userId, deviceId, encryptedMessage, cancellationToken);
 
             Message message;
 
             if (request.EditMessageId is int editMessageId)
             {
-                message = await db.messages.SingleOrDefaultAsync(
+                message = await db.messages.Include(item => item.Attachments).SingleOrDefaultAsync(
                     item =>
                         item.Id == editMessageId &&
                         item.ChatId == request.ChatId &&
@@ -230,6 +238,8 @@ public sealed class ChatService(ApplicationDbContext db, AttachmentService attac
                     throw new ChatException("Message has already been modified.");
                 }
 
+                ValidateExistingAttachments(message.Attachments, attachments);
+
                 message.EditedAt = DateTimeOffset.UtcNow;
             }
             else
@@ -238,7 +248,8 @@ public sealed class ChatService(ApplicationDbContext db, AttachmentService attac
                 {
                     ChatId = request.ChatId,
                     SenderId = userId,
-                    SentAt = DateTimeOffset.UtcNow
+                    SentAt = DateTimeOffset.UtcNow,
+                    Attachments = CreateAttachments(userId, attachments)
                 };
 
                 db.messages.Add(message);
@@ -294,100 +305,73 @@ public sealed class ChatService(ApplicationDbContext db, AttachmentService attac
             .SingleOrDefaultAsync(cancellation);
     }
 
-    public async Task<MessageDto> SendWithAttachmentsAsync(int userId, int chatId, string? body, IReadOnlyList<AttachmentDto> attachments)
+    private static void ValidateAttachmentReferences(IReadOnlyList<EncryptedAttachmentReference> attachments)
     {
-        if (!string.IsNullOrEmpty(body))
+        if (attachments.Count > MlsMessageDefaults.MaxAttachments)
         {
-            throw new ChatException("Attachment captions must be encrypted.");
+            throw new ChatException("Too many attachments.");
         }
 
-        if (attachments is null || attachments.Count == 0)
-        {
-            throw new ChatException("Attachments are required.");
-        }
-
-        await EnsureMemberAsync(userId, chatId);
-
-        CheckAttachments(userId, attachments);
-
-        var message = new Message
-        {
-            ChatId = chatId,
-            SenderId = userId,
-            Body = string.Empty,
-            SentAt = DateTimeOffset.UtcNow,
-
-            Attachments = attachments.Select(attachment => new Attachment
-            {
-                file_name = attachment.file_name!,
-                FileSize = attachment.file_size,
-                mime_type = attachment.mime_type,
-                file_hash = attachment.file_hash
-            }).ToList()
-        };
-
-        db.messages.Add(message);
-
-        return await SaveAsync(message);
-    }
-
-    private void CheckAttachments(int userId, IReadOnlyList<AttachmentDto>? attachments)
-    {
-        if (attachments is null)
-        {
-            return;
-        }
-
-        if (attachments.Count > MaxAttachments)
-        {
-            throw new ChatException($"Maximum {MaxAttachments} attachments allowed.");
-        }
+        var hashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
         foreach (var attachment in attachments)
         {
-            if (attachment is null)
+            if (attachment is null ||
+                attachment.EncryptedHash is not { Length: 64 } ||
+                !attachment.EncryptedHash.All(char.IsAsciiHexDigit) ||
+                !hashes.Add(attachment.EncryptedHash) ||
+                attachment.EncryptedSize is <= 0 or > 500_000_000)
             {
-                throw new ChatException("Invalid attachment.");
-            }
-
-            if (string.IsNullOrWhiteSpace(attachment.file_name))
-            {
-                throw new ChatException("File name is required.");
-            }
-
-            if (attachment.file_size <= 0)
-            {
-                throw new ChatException("Invalid file size.");
-            }
-
-            if (string.IsNullOrWhiteSpace(attachment.mime_type))
-            {
-                throw new ChatException("MIME type is required.");
-            }
-
-            if (!IsValidHash(attachment.file_hash))
-            {
-                throw new ChatException("Invalid file hash.");
-            }
-
-            var path = attachmentService.GetPath(userId, attachment.file_hash);
-            var file = new FileInfo(path);
-
-            if (!file.Exists)
-            {
-                throw new ChatException("Attachment not found.");
-            }
-
-            if (file.Length != attachment.file_size)
-            {
-                throw new ChatException("Invalid attachment size.");
+                throw new ChatException("Invalid encrypted attachment reference.");
             }
         }
     }
 
-    private static bool IsValidHash(string? hash)
+    private List<Attachment> CreateAttachments(int userId, IReadOnlyList<EncryptedAttachmentReference> references)
     {
-        return hash is { Length: 64 } && hash.All(Uri.IsHexDigit);
+        var attachments = new List<Attachment>(references.Count);
+
+        foreach (var reference in references)
+        {
+            var path = attachmentService.GetPath(userId, reference.EncryptedHash);
+
+            var file = new FileInfo(path);
+
+            if (!file.Exists || file.Length != reference.EncryptedSize)
+            {
+                throw new ChatException("Encrypted attachment is missing or corrupted.");
+            }
+
+            attachments.Add(new Attachment
+            {
+                file_name = "encrypted.bin",
+                mime_type = "application/octet-stream",
+                file_hash = reference.EncryptedHash.ToUpperInvariant(),
+                FileSize = reference.EncryptedSize
+            });
+        }
+
+        return attachments;
+    }
+
+    private static void ValidateExistingAttachments(ICollection<Attachment> existing, IReadOnlyList<EncryptedAttachmentReference> requested)
+    {
+        if (existing.Count != requested.Count)
+        {
+            throw new ChatException("Message attachments cannot be changed.");
+        }
+
+        foreach (var reference in requested)
+        {
+            var found = existing.Any(attachment =>
+                attachment.FileSize == reference.EncryptedSize &&
+                string.Equals(attachment.file_hash, reference.EncryptedHash, StringComparison.OrdinalIgnoreCase));
+
+            if (!found)
+            {
+                throw new ChatException("Message attachments cannot be changed.");
+            }
+        }
     }
 
     public async Task<MessageDto> DeleteAsync(int userId, int messageId)
@@ -532,11 +516,11 @@ public sealed class ChatService(ApplicationDbContext db, AttachmentService attac
         await hub.Clients.Users(members).ChatUpdated(dto);
     }
 
-    private static void ValidateEncryptedBody(string? body)
+    private static PrivateMessage ValidateEncryptedBody(string? body)
     {
         if (string.IsNullOrEmpty(body) ||
-        body.Length > MlsMessageDefaults.MaxEncodedLength ||
-        !body.StartsWith(MlsMessageDefaults.Prefix, StringComparison.Ordinal))
+            body.Length > MlsMessageDefaults.MaxEncodedLength ||
+            !body.StartsWith(MlsMessageDefaults.Prefix, StringComparison.Ordinal))
         {
             throw new ChatException("Invalid encrypted message format.");
         }
@@ -547,14 +531,74 @@ public sealed class ChatService(ApplicationDbContext db, AttachmentService attac
         {
             var bytes = Convert.FromBase64String(encoded);
 
-            if (bytes.Length == 0 || !string.Equals(Convert.ToBase64String(bytes), encoded, StringComparison.Ordinal))
+            if (bytes.Length == 0 ||
+                !string.Equals(Convert.ToBase64String(bytes), encoded, StringComparison.Ordinal))
             {
                 throw new ChatException("Invalid encrypted message encoding.");
             }
+
+            var reader = new TlsReader(bytes);
+
+            var message = PrivateMessage.ReadFrom(reader);
+
+            if (!reader.IsEmpty ||
+                message.ContentType != DotnetMls.Types.ContentType.Application ||
+                message.GroupId.Length == 0 ||
+                message.Epoch > long.MaxValue)
+            {
+                throw new ChatException("Invalid MLS message header.");
+            }
+
+            return message;
         }
-        catch (FormatException)
+        catch (Exception ex) when (
+            ex is FormatException or
+            ArgumentException or
+            InvalidDataException or
+            EndOfStreamException or
+            OverflowException)
         {
-            throw new ChatException("Invalid encrypted message encoding.");
+            throw new ChatException("Invalid MLS message encoding.");
+        }
+    }
+
+    private async Task ValidateMessageEpochAsync(int chatId, int userId, Guid deviceId, PrivateMessage message, CancellationToken cancellationToken)
+    {
+        var head = await MlsGroupService.GetHeadAsync(db, chatId, cancellationToken);
+
+        if (head is null)
+        {
+            throw new ChatException("MLS group is not initialized.");
+        }
+
+        if (message.Epoch != head.Epoch || !message.GroupId.SequenceEqual(head.GroupId))
+        {
+            throw new ChatException("MLS_EPOCH_OUTDATED");
+        }
+
+        if (!head.Owners.TryGetValue(deviceId, out var ownerId) || ownerId != userId)
+        {
+            throw new ChatException("Device is not an MLS member.");
+        }
+
+        var memberIds = await db.ChatMembers.Where(member => member.ChatId == chatId).Select(member => member.UserId).ToListAsync(cancellationToken);
+
+        var devices = await db.MlsDevices.AsNoTracking()
+            .Where(device => device.RevokedAt == null && memberIds.Contains(device.UserId))
+            .Select(device => new
+            {
+                device.DeviceId,
+                device.UserId
+            })
+            .ToListAsync(cancellationToken);
+
+        if (!memberIds.ToHashSet().SetEquals(head.Owners.Values) ||
+            devices.Count != head.Owners.Count ||
+            devices.Any(device => !head.Owners.TryGetValue(device.DeviceId, out var owner) ||
+            owner != device.UserId)
+        )
+        {
+            throw new ChatException("MLS_MEMBERSHIP_OUTDATED");
         }
     }
 

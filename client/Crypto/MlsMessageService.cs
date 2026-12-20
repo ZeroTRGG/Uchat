@@ -5,6 +5,7 @@ using DotnetMls.Codec;
 using DotnetMls.Crypto;
 using DotnetMls.Group;
 using DotnetMls.Types;
+using AeroChat.Shared.Crypto;
 
 namespace AeroChat.Crypto;
 
@@ -13,7 +14,8 @@ internal sealed record DecryptedMlsMessage(
     Guid SenderDeviceId,
     string Body,
     int? EditMessageId = null,
-    long? ExpectedVersion = null
+    long? ExpectedVersion = null,
+    MlsAttachment[]? Attachments = null
 );
 
 internal sealed record MlsMessagePayload(
@@ -21,16 +23,21 @@ internal sealed record MlsMessagePayload(
     int ChatId,
     string Body,
     int? EditMessageId = null,
-    long? ExpectedVersion = null
+    long? ExpectedVersion = null,
+    MlsAttachment[]? Attachments = null
 );
 
 internal sealed class MlsMessageService(MlsGroupStore groupStore, Guid deviceId, TimeProvider timeProvider)
 {
-    private const int MaxBodyLength = 4000;
+    private const int MaxBodyLength = MlsMessageDefaults.MaxBodyLength;
 
-    private const int MaxEncodedLength = 128 * 1024;
+    private const int MaxEncodedLength = MlsMessageDefaults.MaxEncodedLength;
 
-    private const string MessagePrefix = "mls:v1:";
+    private const string MessagePrefix = MlsMessageDefaults.Prefix;
+
+    private const int MaxFileNameLength = 255;
+
+    private const int MaxMimeTypeLength = 127;
 
     private Task<TResult> UpdateGroupAsync<TResult>(int chatId, Func<MlsGroup, MlsLocalGroupState, TResult> operation, CancellationToken cancellationToken)
     {
@@ -79,6 +86,10 @@ internal sealed class MlsMessageService(MlsGroupStore groupStore, Guid deviceId,
                 }
                 finally
                 {
+                    if (state.PendingUpdate is not null)
+                    {
+                        CryptographicOperations.ZeroMemory(state.PendingUpdate.NextGroupState);
+                    }
                     CryptographicOperations.ZeroMemory(state.GroupState);
                 }
             },
@@ -91,11 +102,10 @@ internal sealed class MlsMessageService(MlsGroupStore groupStore, Guid deviceId,
         string body,
         CancellationToken cancellationToken = default,
         int? editMessageId = null,
-        long? expectedVersion = null
-    )
+        long? expectedVersion = null,
+        MlsAttachment[]? attachments = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(chatId);
-        ArgumentException.ThrowIfNullOrWhiteSpace(body);
 
         if (messageId == Guid.Empty)
         {
@@ -106,18 +116,23 @@ internal sealed class MlsMessageService(MlsGroupStore groupStore, Guid deviceId,
             throw new ArgumentException("Invalid edit metadata.");
         }
 
-        if (body.Length > MaxBodyLength)
-        {
-            throw new ArgumentException("Message is too long.");
-        }
+        ValidateContent(body, attachments);
 
         return UpdateGroupAsync(chatId, (group, state) =>
             {
+                if (state.PendingUpdate is not null)
+                {
+                    throw new InvalidOperationException("MLS membership update is pending.");
+                }
+
                 var existing = state.Messages.SingleOrDefault(message => message.MessageId == messageId && message.SenderDeviceId == deviceId);
 
                 if (existing is not null)
                 {
-                    if (existing.Body != body || existing.EditMessageId != editMessageId || existing.ExpectedVersion != expectedVersion)
+                    if (existing.Body != body ||
+                        existing.EditMessageId != editMessageId ||
+                        existing.ExpectedVersion != expectedVersion ||
+                        !AttachmentsEqual(existing.Attachments, attachments))
                     {
                         throw new InvalidOperationException("Message identifier has already been used.");
                     }
@@ -125,19 +140,19 @@ internal sealed class MlsMessageService(MlsGroupStore groupStore, Guid deviceId,
                     return existing.EncryptedBody;
                 }
 
-                var payload = new MlsMessagePayload(messageId, chatId, body, editMessageId, expectedVersion);
+                var payload = new MlsMessagePayload(messageId, chatId, body, editMessageId, expectedVersion, attachments);
 
                 var plaintext = JsonSerializer.SerializeToUtf8Bytes(payload);
 
                 try
                 {
-                    var enrypted = group.EncryptApplicationMessage(plaintext);
+                    var encrypted = group.EncryptApplicationMessage(plaintext);
 
-                    var serialized = TlsCodec.Serialize(enrypted.WriteTo);
+                    var serialized = TlsCodec.Serialize(encrypted.WriteTo);
 
-                    var encode = MessagePrefix + Convert.ToBase64String(serialized);
+                    var encoded = MessagePrefix + Convert.ToBase64String(serialized);
 
-                    if (encode.Length > MaxEncodedLength)
+                    if (encoded.Length > MaxEncodedLength)
                     {
                         throw new InvalidDataException("Encrypted message is too large.");
                     }
@@ -146,14 +161,14 @@ internal sealed class MlsMessageService(MlsGroupStore groupStore, Guid deviceId,
                         messageId,
                         deviceId,
                         body,
-                        encode,
+                        encoded,
                         timeProvider.GetUtcNow().UtcDateTime,
                         Pending: true,
                         EditMessageId: editMessageId,
-                        ExpectedVersion: expectedVersion)
-                    );
+                        ExpectedVersion: expectedVersion,
+                        Attachments: attachments));
 
-                    return encode;
+                    return encoded;
                 }
                 finally
                 {
@@ -182,7 +197,14 @@ internal sealed class MlsMessageService(MlsGroupStore groupStore, Guid deviceId,
 
                 if (existing is not null)
                 {
-                    return new DecryptedMlsMessage(existing.MessageId, existing.SenderDeviceId, existing.Body, existing.EditMessageId, existing.ExpectedVersion);
+                    return new DecryptedMlsMessage(
+                        existing.MessageId,
+                        existing.SenderDeviceId,
+                        existing.Body,
+                        existing.EditMessageId,
+                        existing.ExpectedVersion,
+                        existing.Attachments
+                    );
                 }
 
                 var reader = new TlsReader(serialized);
@@ -203,15 +225,14 @@ internal sealed class MlsMessageService(MlsGroupStore groupStore, Guid deviceId,
 
                     if (payload.ChatId != chatId ||
                         payload.MessageId == Guid.Empty ||
-                        string.IsNullOrWhiteSpace(payload.Body) ||
-                        payload.Body.Length > MaxBodyLength ||
                         payload.EditMessageId.HasValue != payload.ExpectedVersion.HasValue ||
                         payload.EditMessageId is <= 0 ||
-                        payload.ExpectedVersion is <= 0
-                    )
+                        payload.ExpectedVersion is <= 0)
                     {
                         throw new InvalidDataException("Invalid decrypted message.");
                     }
+
+                    ValidateContent(payload.Body, payload.Attachments);
 
                     var leaf = group.Tree.GetLeaf(senderIndex) ?? throw new CryptographicException("Unknown MLS sender.");
 
@@ -243,10 +264,19 @@ internal sealed class MlsMessageService(MlsGroupStore groupStore, Guid deviceId,
                         timeProvider.GetUtcNow().UtcDateTime,
                         Pending: false,
                         EditMessageId: payload.EditMessageId,
-                        ExpectedVersion: payload.ExpectedVersion)
+                        ExpectedVersion: payload.ExpectedVersion,
+                        Attachments: payload.Attachments
+                        )
                     );
 
-                    return new DecryptedMlsMessage(payload.MessageId, senderDeviceId, payload.Body, payload.EditMessageId, payload.ExpectedVersion);
+                    return new DecryptedMlsMessage(
+                        payload.MessageId,
+                        senderDeviceId,
+                        payload.Body,
+                        payload.EditMessageId,
+                        payload.ExpectedVersion,
+                        payload.Attachments
+                    );
                 }
                 finally
                 {
@@ -315,6 +345,154 @@ internal sealed class MlsMessageService(MlsGroupStore groupStore, Guid deviceId,
                 finally
                 {
                     CryptographicOperations.ZeroMemory(state.GroupState);
+                }
+            },
+            cancellationToken);
+    }
+
+    private static void ValidateAttachments(MlsAttachment[]? attachments)
+    {
+        if (attachments is null)
+        {
+            return;
+        }
+
+        if (attachments.Length > MlsMessageDefaults.MaxAttachments)
+        {
+            throw new InvalidDataException("Too many attachments.");
+        }
+
+        var fileIds = new HashSet<Guid>();
+
+        var hashes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        foreach (var attachment in attachments)
+        {
+            if (attachment is null ||
+                string.IsNullOrWhiteSpace(attachment.FileName) ||
+                attachment.FileName.Length > MaxFileNameLength ||
+                attachment.FileName is "." or ".." ||
+                attachment.FileName.Contains('/') ||
+                attachment.FileName.Contains('\\') ||
+                attachment.FileName.Any(char.IsControl) ||
+                string.IsNullOrWhiteSpace(attachment.MimeType) ||
+                attachment.MimeType.Length > MaxMimeTypeLength ||
+                attachment.MimeType.Any(char.IsControl))
+            {
+                throw new InvalidDataException("Invalid attachment metadata.");
+            }
+
+            var encryption = attachment.Encryption;
+
+            if (encryption is null ||
+                encryption.FileId == Guid.Empty ||
+                !fileIds.Add(encryption.FileId) ||
+                encryption.Key is not { Length: 32 } ||
+                encryption.EncryptedHash is not { Length: 64 } ||
+                !encryption.EncryptedHash.All(char.IsAsciiHexDigit) ||
+                !hashes.Add(encryption.EncryptedHash))
+            {
+                throw new InvalidDataException("Invalid attachment encryption metadata.");
+            }
+
+            var expectedSize = AttachmentCryptoService.GetEncryptedSize(encryption.OriginalSize);
+
+            if (encryption.EncryptedSize != expectedSize)
+            {
+                throw new InvalidDataException("Invalid encrypted attachment size.");
+            }
+        }
+    }
+
+    private static void ValidateContent(string body, MlsAttachment[]? attachments)
+    {
+        if (body is null || body.Length > MaxBodyLength)
+        {
+            throw new InvalidDataException("Invalid message body.");
+        }
+
+        if (string.IsNullOrWhiteSpace(body) && attachments is not { Length: > 0 })
+        {
+            throw new InvalidDataException("Message cannot be empty.");
+        }
+
+        ValidateAttachments(attachments);
+    }
+
+    private static bool AttachmentsEqual(MlsAttachment[]? first, MlsAttachment[]? second)
+    {
+        first ??= [];
+        second ??= [];
+
+        if (first.Length != second.Length)
+        {
+            return false;
+        }
+
+        for (var i = 0; i < first.Length; i++)
+        {
+            var left = first[i];
+            var right = second[i];
+
+            var leftInfo = left.Encryption;
+            var rightInfo = right.Encryption;
+
+            if (left.FileName != right.FileName ||
+                left.MimeType != right.MimeType ||
+                leftInfo.FileId != rightInfo.FileId ||
+                leftInfo.OriginalSize != rightInfo.OriginalSize ||
+                leftInfo.EncryptedSize != rightInfo.EncryptedSize ||
+                leftInfo.EncryptedHash != rightInfo.EncryptedHash ||
+                !CryptographicOperations.FixedTimeEquals(leftInfo.Key, rightInfo.Key))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public async Task DiscardRejectedMessageAsync(int chatId, Guid messageId, string encryptedBody, CancellationToken cancellationToken = default)
+    {
+        await groupStore.UpdateAsync<bool>(chatId, data =>
+            {
+                if (data is null)
+                {
+                    throw new InvalidOperationException("MLS group is not initialized.");
+                }
+
+                var state = JsonSerializer.Deserialize<MlsLocalGroupState>(data)
+                        ?? throw new InvalidDataException("Invalid local MLS state.");
+
+                try
+                {
+                    var index = state.Messages.FindIndex(message => message.MessageId == messageId && message.SenderDeviceId == deviceId);
+
+                    if (index < 0)
+                    {
+                        throw new InvalidOperationException("Missing rejected message.");
+                    }
+
+                    var message = state.Messages[index];
+
+                    if (!message.Pending ||
+                        !string.Equals(message.EncryptedBody, encryptedBody, StringComparison.Ordinal))
+                    {
+                        throw new InvalidOperationException("Outgoing message state changed.");
+                    }
+
+                    state.Messages.RemoveAt(index);
+
+                    return (JsonSerializer.SerializeToUtf8Bytes(state), true);
+                }
+                finally
+                {
+                    CryptographicOperations.ZeroMemory(state.GroupState);
+
+                    if (state.PendingUpdate is not null)
+                    {
+                        CryptographicOperations.ZeroMemory(state.PendingUpdate.NextGroupState);
+                    }
                 }
             },
             cancellationToken);

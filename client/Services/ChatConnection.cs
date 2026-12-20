@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.SignalR.Client;
 using System.Security.Cryptography;
 using AeroChat.Shared.Crypto;
 using AeroChat.Crypto;
+using AeroChat.Models;
 
 namespace AeroChat.Services;
 
@@ -177,8 +178,19 @@ public sealed partial class ChatConnection : IAsyncDisposable
     public Task<ChatDto> CreateGroupAsync(string title, List<string> usernames) =>
         PostChatAsync("chats", new CreateChatRequest(title, usernames));
 
-    public Task<ChatDto> AddMembersAsync(int chatId, List<string> usernames) =>
-        PostChatAsync($"chats/{chatId}/members", new AddMembersRequest(usernames));
+    public async Task<ChatDto> AddMembersAsync(int chatId, List<string> usernames)
+    {
+        var groups = _mlsGroupService ?? throw new InvalidOperationException("MLS is not initialized.");
+
+        var chat = await PostChatAsync($"chats/{chatId}/members", new AddMembersRequest(usernames));
+
+        if (!await groups.SynchronizeGroupAsync(chat))
+        {
+            throw new InvalidOperationException("Members were added, but MLS synchronization is pending.");
+        }
+
+        return chat;
+    }
 
     public async Task LeaveAsync(int chatId)
     {
@@ -231,7 +243,7 @@ public sealed partial class ChatConnection : IAsyncDisposable
 
         var result = new List<MessageDto>(page.Count);
 
-        foreach (var message in page)
+        foreach (var message in page.OrderBy(message => message.Version))
         {
             if (message.ChatId != chatId)
             {
@@ -245,7 +257,7 @@ public sealed partial class ChatConnection : IAsyncDisposable
             result.Add(decrypted);
         }
 
-        return result;
+        return result.OrderBy(message => message.Id).ToList();
     }
 
     public Task SendAsync(int chatId, string body, CancellationToken cancellationToken = default)
@@ -267,9 +279,47 @@ public sealed partial class ChatConnection : IAsyncDisposable
         }
     }
 
-    public Task SendWithAttachmentsAsync(int chatId, IReadOnlyList<AttachmentDto> attachments)
+    public async Task SendWithAttachmentsAsync(int chatId, string body, IReadOnlyList<Attachment> files, CancellationToken cancellationToken = default)
     {
-        return _hub.InvokeAsync("SendMessageWithAttachments", chatId, string.Empty, attachments);
+        if (files.Count is 0 or > MlsMessageDefaults.MaxAttachments)
+        {
+            throw new InvalidDataException("Invalid attachment count.");
+        }
+
+        var messageService = _mlsMessageService ?? throw new InvalidOperationException("MLS is not initialized.");
+
+        var attachments = new List<MlsAttachment>(files.Count);
+
+        try
+        {
+            foreach (var file in files)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+
+                if (!ReferenceEquals(messageService, _mlsMessageService))
+                {
+                    throw new OperationCanceledException("Account changed.");
+                }
+
+                var attachment = await UploadEncryptedAsync(chatId, file, cancellationToken);
+
+                attachments.Add(attachment);
+            }
+
+            if (!ReferenceEquals(messageService, _mlsMessageService))
+            {
+                throw new OperationCanceledException("Account changed.");
+            }
+
+            await WriteMessageAsync(chatId, body, null, null, cancellationToken, attachments.ToArray());
+        }
+        finally
+        {
+            foreach (var attachment in attachments)
+            {
+                CryptographicOperations.ZeroMemory(attachment.Encryption.Key);
+            }
+        }
     }
 
     public Task<Dictionary<int, string>> GetSipDestinationsAsync(int chatId)
@@ -289,9 +339,29 @@ public sealed partial class ChatConnection : IAsyncDisposable
 
     public Task<CallDto?> GetIncomingCallAsync() => _hub.InvokeAsync<CallDto?>("GetIncomingCall");
 
-    public Task EditAsync(int chatId, int messageId, long expectedVersion, string body, CancellationToken cancellationToken = default)
+    public Task EditAsync(
+        int chatId,
+        int messageId,
+        long expectedVersion,
+        string body,
+        IReadOnlyList<Attachment> files,
+        CancellationToken cancellationToken = default
+    )
     {
-        return WriteMessageAsync(chatId, body, messageId, expectedVersion, cancellationToken);
+        var attachments = new List<MlsAttachment>(files.Count);
+
+        foreach (var file in files)
+        {
+            if (file.MessageId != messageId || file.Encryption is null)
+            {
+                throw new InvalidDataException("Invalid attachment metadata.");
+            }
+
+            attachments.Add(new MlsAttachment(file.FileName, file.MimeType, file.Encryption));
+        }
+
+        return WriteMessageAsync(chatId, body, messageId, expectedVersion, cancellationToken,
+            attachments.Count == 0 ? null : attachments.ToArray());
     }
 
     public Task DeleteAsync(int messageId) => _hub.InvokeAsync("DeleteMessage", messageId);
@@ -389,8 +459,20 @@ public sealed partial class ChatConnection : IAsyncDisposable
             var mlsGroupStore = new MlsGroupStore(serverAddress, deviceId);
             var mlsGroupClient = new MlsGroupClient(_http);
 
-            _mlsGroupService = new MlsGroupService(serverAddress, userId, deviceId, _deviceClient, _keyPackageClient, _deviceKeyStore,
-                    deviceTrustStore, mlsGroupStore, mlsGroupClient, store);
+            _mlsGroupService = new MlsGroupService(
+                serverAddress,
+                userId,
+                deviceId,
+                _deviceClient,
+                _keyPackageClient,
+                _deviceKeyStore,
+                deviceTrustStore,
+                mlsGroupStore,
+                mlsGroupClient,
+                store,
+                GetMlsChatAsync
+            );
+
             _mlsMessageService = new MlsMessageService(mlsGroupStore, deviceId, TimeProvider.System);
         }
         finally
@@ -403,7 +485,7 @@ public sealed partial class ChatConnection : IAsyncDisposable
     {
         var service = _mlsGroupService ?? throw new InvalidOperationException("MLS is not initialized.");
 
-        return service.EnsureGroupAsync(chat, cancellationToken);
+        return service.SynchronizeGroupAsync(chat, cancellationToken);
     }
 
     private async Task<ChatDto> GetMlsChatAsync(int chatId, CancellationToken cancellationToken)
@@ -414,26 +496,49 @@ public sealed partial class ChatConnection : IAsyncDisposable
             ?? throw new InvalidOperationException("Chat is unavailable.");
     }
 
-    private async Task SendEncryptedAsync(
+    private async Task<bool> SendEncryptedAsync(
         int chatId,
         Guid messageId,
         string encryptedBody,
         MlsMessageService messageService,
         CancellationToken cancellationToken,
         int? editMessageId = null,
-        long? expectedVersion = null
-    )
+        long? expectedVersion = null,
+        MlsAttachment[]? attachments = null)
     {
-        var request = new SendEncryptedMessageRequest(chatId, messageId, encryptedBody, editMessageId, expectedVersion);
+        var references = attachments?.Select(attachment =>
+            new EncryptedAttachmentReference(attachment.Encryption.EncryptedHash, attachment.Encryption.EncryptedSize))
+            .ToArray();
+
+        var request = new SendEncryptedMessageRequest(chatId, messageId, encryptedBody, editMessageId, expectedVersion, references);
 
         var ack = await _hub.InvokeAsync<MessageAcknowledgement>("SendMessage", request, cancellationToken);
 
-        if (ack.ClientMessageId != messageId || ack.MessageId <= 0 || editMessageId.HasValue && ack.MessageId != editMessageId.Value)
+        if (ack is null || ack.ClientMessageId != messageId)
         {
             throw new InvalidDataException("Invalid message acknowledgement.");
         }
 
-        await messageService.MarkAsSentAsync(chatId, messageId, cancellationToken);
+        if (ack.RequiresMlsSync)
+        {
+            if (ack.MessageId != 0 || ack.Version != 0)
+            {
+                throw new InvalidDataException("Invalid MLS rejection.");
+            }
+
+            await messageService.DiscardRejectedMessageAsync(chatId, messageId, encryptedBody, CancellationToken.None);
+
+            return false;
+        }
+
+        if (ack.MessageId <= 0 || ack.Version <= 0 || editMessageId.HasValue && ack.MessageId != editMessageId.Value)
+        {
+            throw new InvalidDataException("Invalid message acknowledgement.");
+        }
+
+        await messageService.MarkAsSentAsync(chatId, messageId, CancellationToken.None);
+
+        return true;
     }
 
     private async Task WriteMessageAsync(
@@ -441,56 +546,81 @@ public sealed partial class ChatConnection : IAsyncDisposable
         string body,
         int? editMessageId,
         long? expectedVersion,
-        CancellationToken cancellationToken
-    )
+        CancellationToken cancellationToken,
+        MlsAttachment[]? attachments = null)
     {
         var groups = _mlsGroupService ?? throw new InvalidOperationException("MLS is not initialized.");
 
         var messages = _mlsMessageService ?? throw new InvalidOperationException("MLS is not initialized.");
 
-        var chat = await GetMlsChatAsync(chatId, cancellationToken);
-
-        if (!await groups.EnsureGroupAsync(chat, cancellationToken))
-        {
-            throw new InvalidOperationException("MLS group is not ready.");
-        }
-
-        await groups.ValidateCurrentMembersAsync(chat, cancellationToken);
-
         var messageId = Guid.NewGuid();
 
-        var encrypted = await messages.EncryptAsync(chatId, messageId, body, cancellationToken, editMessageId, expectedVersion);
+        const int maxAttempts = 2;
 
-        if (!ReferenceEquals(messages, _mlsMessageService))
+        for (var attempt = 0; attempt < maxAttempts; attempt++)
         {
-            throw new OperationCanceledException("Account changed.");
+            cancellationToken.ThrowIfCancellationRequested();
+
+            if (!ReferenceEquals(messages, _mlsMessageService) || !ReferenceEquals(groups, _mlsGroupService))
+            {
+                throw new OperationCanceledException("Account changed.");
+            }
+
+            var chat = await GetMlsChatAsync(chatId, cancellationToken);
+
+            if (!await groups.SynchronizeGroupAsync(chat, cancellationToken))
+            {
+                throw new InvalidOperationException("MLS group is not ready.");
+            }
+
+            if (!ReferenceEquals(messages, _mlsMessageService) || !ReferenceEquals(groups, _mlsGroupService))
+            {
+                throw new OperationCanceledException("Account changed.");
+            }
+
+            var encrypted = await messages.EncryptAsync(chatId, messageId, body, cancellationToken, editMessageId, expectedVersion, attachments);
+
+            if (!ReferenceEquals(messages, _mlsMessageService))
+            {
+                throw new OperationCanceledException("Account changed.");
+            }
+
+            var accepted = await SendEncryptedAsync(chatId, messageId, encrypted, messages, cancellationToken, editMessageId, expectedVersion, attachments);
+
+            if (accepted)
+            {
+                return;
+            }
         }
 
-        await SendEncryptedAsync(chatId, messageId, encrypted, messages, cancellationToken, editMessageId, expectedVersion);
+        throw new InvalidOperationException("Group membership changed repeatedly. Please try again.");
     }
 
     private async Task<MessageDto> DecryptMessageAsync(MessageDto message, ChatDto? chat = null, CancellationToken cancellationToken = default)
     {
         if (message.IsDeleted)
         {
-            return message with { Body = string.Empty };
+            return message with
+            {
+                Body = string.Empty,
+                Attachments = []
+            };
         }
 
         if (message.CallId is not null)
         {
-            return message;
-        }
-
-        if (message.Attachments is { Count: > 0 } && message.ClientMessageId is null && message.SenderDeviceId is null && string.IsNullOrEmpty(message.Body))
-        {
-            return message;
+            return message with
+            {
+                Attachments = []
+            };
         }
 
         if (message.ClientMessageId is not Guid clientMessageId || message.SenderDeviceId is not Guid senderDeviceId)
         {
             return message with
             {
-                Body = "[Legacy message — not encrypted]"
+                Body = "[Legacy message — not encrypted]",
+                Attachments = []
             };
         }
 
@@ -500,19 +630,21 @@ public sealed partial class ChatConnection : IAsyncDisposable
 
         chat ??= await GetMlsChatAsync(message.ChatId, cancellationToken);
 
-        if (!await groups.EnsureGroupAsync(chat, cancellationToken))
+        var decrypted = await groups.ReadMessageAsync(chat, message, messages, cancellationToken);
+
+        if (!ReferenceEquals(messages, _mlsMessageService))
         {
-            throw new InvalidOperationException("MLS group is not ready.");
+            throw new OperationCanceledException("Account changed.");
         }
 
-        var owners = await groups.GetGroupOwnersAsync(message.ChatId, cancellationToken);
-
-        if (!owners.TryGetValue(senderDeviceId, out var ownerId) || ownerId != message.SenderId)
+        if (decrypted is null)
         {
-            throw new CryptographicException("Invalid sender identity.");
+            return message with
+            {
+                Body = "[Message unavailable on this device]",
+                Attachments = []
+            };
         }
-
-        var decrypted = await messages.DecryptAsync(message.ChatId, message.Body, cancellationToken);
 
         if (decrypted.MessageId != clientMessageId || decrypted.SenderDeviceId != senderDeviceId)
         {
@@ -524,8 +656,7 @@ public sealed partial class ChatConnection : IAsyncDisposable
             if (decrypted.EditMessageId.Value != message.Id ||
                 message.EditedAt is null ||
                 decrypted.ExpectedVersion is null ||
-                decrypted.ExpectedVersion.Value >= message.Version
-            )
+                decrypted.ExpectedVersion.Value >= message.Version)
             {
                 throw new CryptographicException("Invalid encrypted edit.");
             }
@@ -535,17 +666,77 @@ public sealed partial class ChatConnection : IAsyncDisposable
             throw new CryptographicException("Unexpected edit metadata.");
         }
 
-        if (!ReferenceEquals(messages, _mlsMessageService))
-        {
-            throw new OperationCanceledException("Account changed.");
-        }
+        var sender = chat.Members.SingleOrDefault(member => member.Id == message.SenderId);
 
-        var sender = chat.Members.SingleOrDefault(member => member.Id == ownerId);
+        var attachments = ResolveAttachments(message, decrypted.Attachments);
 
         return message with
         {
             Body = decrypted.Body,
-            SenderName = sender?.Username ?? "Unknown"
+            SenderName = sender?.Username ?? "Former member",
+            Attachments = attachments
         };
+    }
+
+    private static IReadOnlyList<AttachmentDto> ResolveAttachments(MessageDto message, MlsAttachment[]? decryptedAttachments)
+    {
+        var serverAttachments = message.Attachments ?? [];
+        var attachments = decryptedAttachments ?? [];
+
+        if (serverAttachments.Count != attachments.Length || attachments.Length > MlsMessageDefaults.MaxAttachments)
+        {
+            throw new CryptographicException("Attachment count mismatch.");
+        }
+
+        if (attachments.Length == 0)
+        {
+            return [];
+        }
+
+        var references = new Dictionary<string, AttachmentDto>(StringComparer.OrdinalIgnoreCase);
+
+        var attachmentIds = new HashSet<int>();
+
+        foreach (var attachment in serverAttachments)
+        {
+            if (attachment is null ||
+                attachment.Id <= 0 ||
+                attachment.message_id != message.Id ||
+                !attachmentIds.Add(attachment.Id) ||
+                attachment.file_hash is not { Length: 64 } ||
+                !attachment.file_hash.All(char.IsAsciiHexDigit) ||
+                !references.TryAdd(attachment.file_hash, attachment))
+            {
+                throw new CryptographicException("Invalid server attachment.");
+            }
+        }
+
+        var result = new List<AttachmentDto>(attachments.Length);
+
+        foreach (var attachment in attachments)
+        {
+            var encryption = attachment.Encryption;
+
+            if (!references.Remove(encryption.EncryptedHash, out var reference))
+            {
+                throw new CryptographicException("Attachment hash mismatch.");
+            }
+
+            if (reference.file_size != encryption.EncryptedSize)
+            {
+                throw new CryptographicException("Attachment size mismatch.");
+            }
+
+            result.Add(reference with
+            {
+                file_name = attachment.FileName,
+                mime_type = attachment.MimeType,
+                file_size = encryption.OriginalSize,
+                file_hash = encryption.EncryptedHash,
+                Encryption = encryption
+            });
+        }
+
+        return result;
     }
 }
