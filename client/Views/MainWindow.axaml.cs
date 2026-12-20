@@ -137,6 +137,8 @@ public partial class MainWindow : Window
         {
             _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
             _viewModel.ScrollToBottomRequested -= OnScrollToBottomRequested;
+            _viewModel.ScrollToMessageRequested -= OnScrollToMessageRequested;
+            _viewModel.MessageSearchFocusRequested -= OnMessageSearchFocusRequested;
             _viewModel.IncomingMessageShown -= OnIncomingMessageShown;
             _viewModel.SettingsViewModel.Settings.PropertyChanged -= OnAppearanceChanged;
         }
@@ -147,6 +149,8 @@ public partial class MainWindow : Window
         {
             _viewModel.PropertyChanged += OnViewModelPropertyChanged;
             _viewModel.ScrollToBottomRequested += OnScrollToBottomRequested;
+            _viewModel.ScrollToMessageRequested += OnScrollToMessageRequested;
+            _viewModel.MessageSearchFocusRequested += OnMessageSearchFocusRequested;
             _viewModel.IncomingMessageShown += OnIncomingMessageShown;
             _viewModel.SettingsViewModel.Settings.PropertyChanged += OnAppearanceChanged;
         }
@@ -339,6 +343,41 @@ public partial class MainWindow : Window
     {
         _unseenCount = 0;
         ScrollMessagesToEnd();
+    }
+
+    private void OnMessageSearchFocusRequested(object? sender, EventArgs e)
+    {
+        if (!StandardChatHost.IsVisible)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            MessageSearchBox.Focus();
+            MessageSearchBox.SelectAll();
+        }, DispatcherPriority.Input);
+    }
+
+    private void OnScrollToMessageRequested(object? sender, Models.Message message)
+    {
+        if (!StandardChatHost.IsVisible)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            var index = _viewModel?.SelectedChat?.Messages.IndexOf(message) ?? -1;
+            if (index < 0)
+            {
+                return;
+            }
+
+            MessagesItemsControl.UpdateLayout();
+            var container = MessagesItemsControl.ContainerFromIndex(index);
+            container?.BringIntoView();
+        }, DispatcherPriority.Background);
     }
 
     private void OnIncomingMessageShown(object? sender, EventArgs e)
