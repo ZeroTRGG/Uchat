@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
+    <AssemblyName>uchat</AssemblyName>
     <OutputType>WinExe</OutputType>
     <AudioRuntime Condition="'$(RuntimeIdentifier)' != ''">$(RuntimeIdentifier)</AudioRuntime>
     <AudioRuntime Condition="'$(AudioRuntime)' == ''">$(NETCoreSdkRuntimeIdentifier)</AudioRuntime>
@@ -9,7 +10,6 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <AssemblyName>AeroChat</AssemblyName>
     <RootNamespace>AeroChat</RootNamespace>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AvaloniaUseCompiledBindingsByDefault>false</AvaloniaUseCompiledBindingsByDefault>
