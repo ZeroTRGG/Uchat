@@ -4,7 +4,9 @@ using server.Datainfo;
 namespace server.Chats;
 
 public record ReactionDto(string Emoji, int UserId);
-public record UserDto(int Id, string Username, string Email, string? AvatarUrl = null, string? DisplayName = null);
+public record UserDto(int Id, string Username, string Email, string? AvatarUrl = null, string? DisplayName = null, PresenceDto? Presence = null);
+
+public record PresenceDto(int UserId, bool Online, long Revision);
 public record UpdateProfileRequest(string Username, string? DisplayName);
 
 public record ChatDto(int Id, string? Title, IReadOnlyList<UserDto> Members, string? AvatarUrl = null);
@@ -28,6 +30,7 @@ public record CallDto(
 
 public interface IChatClient
 {
+    Task PresenceChanged(PresenceDto presence);
     Task ProfileChanged(UserDto profile);
     Task MessageChanged(MessageDto message);
     Task ChatCreated(ChatDto chat);

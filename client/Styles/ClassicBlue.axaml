@@ -2,7 +2,7 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
   <SolidColorBrush x:Key="TextPrimaryBrush" Color="#000000" />
   <SolidColorBrush x:Key="TextSecondaryBrush" Color="#777777" />
-  <SolidColorBrush x:Key="OnlineBrush" Color="#8FA9BD" />
+  <SolidColorBrush x:Key="OnlineBrush" Color="#21954B" />
   <SolidColorBrush x:Key="GlassBorderBrush" Color="#D9E0E7" />
   <SolidColorBrush x:Key="SelectedChatBrush" Color="#EDF0F5" />
   <SolidColorBrush x:Key="IncomingBubbleBorderBrush" Color="#D5DFE8" />
@@ -46,6 +46,7 @@
   <SolidColorBrush x:Key="InputSurface" Color="#FFFFFF" />
   <SolidColorBrush x:Key="LoginSurface" Color="#58799A" />
   <SolidColorBrush x:Key="LoginAccent" Color="#476889" />
+  <x:String x:Key="CallHistoryHint">Start a voice call from a private conversation.</x:String>
   <x:Double x:Key="GlossOpacity">0</x:Double>
   <CornerRadius x:Key="Radius10">0</CornerRadius>
   <CornerRadius x:Key="Radius12">0</CornerRadius>

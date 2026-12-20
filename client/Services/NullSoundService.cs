@@ -11,6 +11,18 @@ public sealed class NullSoundService : ISoundService
     {
     }
 
+    public void StartLoop(SoundEffect effect)
+    {
+    }
+
+    public void StopLoop(SoundEffect effect)
+    {
+    }
+
+    public void StopAllLoops()
+    {
+    }
+
     public void Dispose()
     {
     }
