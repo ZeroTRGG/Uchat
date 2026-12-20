@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
+using AeroChat.Shared.Crypto;
 
 namespace server.Chats;
 
@@ -7,12 +8,41 @@ namespace server.Chats;
 public sealed class ChatHub(ChatService chats, CallService calls, SipEndpointRegistry sipEndpoints) : Hub<IChatClient>
 {
     private int UserId => int.Parse(Context.UserIdentifier!);
+    private Guid DeviceId
+    {
+        get
+        {
+            var value = Context.User?.FindFirst("device_id")?.Value;
 
-    public Task SendMessage(int chatId, string body) =>
-        PublishAsync(() => chats.SendAsync(UserId, chatId, body));
+            if (!Guid.TryParse(value, out var deviceId) || deviceId == Guid.Empty)
+            {
+                throw new HubException("Invalid device identity.");
+            }
 
-    public Task EditMessage(int messageId, string body) =>
-        PublishAsync(() => chats.EditAsync(UserId, messageId, body));
+            return deviceId;
+        }
+    }
+
+    public async Task<MessageAcknowledgement> SendMessage(SendEncryptedMessageRequest request)
+    {
+        try
+        {
+            var (message, created) = await chats.SendAsync(UserId, DeviceId, request, Context.ConnectionAborted);
+
+            if (created)
+            {
+                var members = await chats.GetMemberIdsAsync(message.ChatId);
+
+                await Clients.Users(members).MessageChanged(message);
+            }
+
+            return new MessageAcknowledgement(message.Id, request.ClientMessageId, message.Version);
+        }
+        catch (ChatException exception)
+        {
+            throw new HubException(exception.Message);
+        }
+    }
 
     public Task DeleteMessage(int messageId) =>
         PublishAsync(() => chats.DeleteAsync(UserId, messageId));

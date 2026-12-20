@@ -1,9 +1,11 @@
 using System.Linq.Expressions;
-using System.Runtime.InteropServices;
 using Microsoft.EntityFrameworkCore;
 using server.Datainfo;
 using server.Avatars;
 using Microsoft.AspNetCore.SignalR;
+using AeroChat.Shared.Crypto;
+using System.Security.Cryptography;
+using System.Text;
 
 namespace server.Chats;
 
@@ -11,16 +13,25 @@ public sealed class ChatException(string message) : Exception(message);
 
 public sealed class ChatService(ApplicationDbContext db)
 {
-    private const int MaxBodyLength = 4000;
     private const int MaxPageSize = 100;
     private const int MaxGroupTitleLength = 50;
 
     private static readonly SemaphoreSlim WriteLock = new(1, 1);
 
-    private static readonly Expression<Func<Message, MessageDto>> ToDto = m => new MessageDto(
-        m.Id, m.ChatId, m.SenderId, m.Sender.Username ?? m.Sender.Email, m.Body,
-        m.SentAt, m.EditedAt, m.IsDeleted, m.Version, m.CallId);
-
+    private static readonly Expression<Func<Message, MessageDto>> ToDto = message => new MessageDto(
+        message.Id,
+        message.ChatId,
+        message.SenderId,
+        message.Sender.Username ?? message.Sender.Email,
+        message.Body,
+        message.SentAt,
+        message.EditedAt,
+        message.IsDeleted,
+        message.Version,
+        message.CallId,
+        message.ClientMessageId,
+        message.SenderDeviceId
+    );
     public async Task<UserDto?> GetUserAsync(int userId)
     {
         var user = await db.users.Where(u => u.Id == userId)
@@ -121,29 +132,140 @@ public sealed class ChatService(ApplicationDbContext db)
             .Select(ToDto)
             .ToListAsync();
 
-    public async Task<MessageDto> SendAsync(int userId, int chatId, string? body)
+    public async Task<(MessageDto Message, bool Created)> SendAsync(
+        int userId,
+        Guid deviceId,
+        SendEncryptedMessageRequest request,
+        CancellationToken cancellationToken = default
+    )
     {
-        var text = CheckBody(body);
-        await EnsureMemberAsync(userId, chatId);
+        ArgumentNullException.ThrowIfNull(request);
 
-        var message = new Message
+        if (request.ChatId <= 0 || request.ClientMessageId == Guid.Empty || deviceId == Guid.Empty)
         {
-            ChatId = chatId,
-            SenderId = userId,
-            Body = text,
-            SentAt = DateTimeOffset.UtcNow
-        };
-        db.messages.Add(message);
-        return await SaveAsync(message);
-    }
+            throw new ChatException("Invalid message identifiers.");
+        }
 
-    public async Task<MessageDto> EditAsync(int userId, int messageId, string? body)
-    {
-        var text = CheckBody(body);
-        var message = await GetOwnMessageAsync(userId, messageId);
-        message.Body = text;
-        message.EditedAt = DateTimeOffset.UtcNow;
-        return await SaveAsync(message);
+        ValidateEncryptedBody(request.Body);
+
+        if (request.EditMessageId.HasValue !=
+            request.ExpectedVersion.HasValue ||
+            request.EditMessageId is <= 0 ||
+            request.ExpectedVersion is <= 0)
+        {
+            throw new ChatException("Invalid edit metadata.");
+        }
+
+        var requestData = FormattableString
+            .Invariant($"Uchat.Message.v1\n{request.ChatId}\n{request.EditMessageId}\n{request.ExpectedVersion}\n{request.Body}");
+
+        var requestHash = SHA256.HashData(Encoding.UTF8.GetBytes(requestData));
+
+        await WriteLock.WaitAsync(cancellationToken);
+
+        try
+        {
+            await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+            var authorized = await db.ChatMembers.AnyAsync(member =>
+                member.ChatId == request.ChatId &&
+                member.UserId == userId &&
+                db.MlsDevices.Any(device =>
+                    device.UserId == userId &&
+                    device.DeviceId == deviceId &&
+                    device.RevokedAt == null),
+                cancellationToken);
+
+            if (!authorized)
+            {
+                throw new ChatException("Chat or device is unavailable.");
+            }
+
+            var existing = await FindExistingOperationAsync(userId, deviceId, request.ClientMessageId, request.ChatId, requestHash, cancellationToken);
+
+            if (existing is not null)
+            {
+                return (existing, false);
+            }
+
+            var published = await db.MlsGroups.AnyAsync(group => group.ChatId == request.ChatId && group.PublishedAt != null, cancellationToken);
+
+            if (!published)
+            {
+                throw new ChatException("MLS group is not initialized.");
+            }
+
+            Message message;
+
+            if (request.EditMessageId is int editMessageId)
+            {
+                message = await db.messages.SingleOrDefaultAsync(
+                    item =>
+                        item.Id == editMessageId &&
+                        item.ChatId == request.ChatId &&
+                        item.SenderId == userId &&
+                        !item.IsDeleted &&
+                        item.CallId == null,
+                    cancellationToken)
+                    ?? throw new ChatException("Message not found.");
+
+                if (message.Version != request.ExpectedVersion)
+                {
+                    throw new ChatException("Message has already been modified.");
+                }
+
+                message.EditedAt = DateTimeOffset.UtcNow;
+            }
+            else
+            {
+                message = new Message
+                {
+                    ChatId = request.ChatId,
+                    SenderId = userId,
+                    SentAt = DateTimeOffset.UtcNow
+                };
+
+                db.messages.Add(message);
+            }
+
+            var version = await db.messages.MaxAsync(item => (long?)item.Version, cancellationToken) ?? 0;
+
+            message.SenderDeviceId = deviceId;
+            message.ClientMessageId = request.ClientMessageId;
+            message.Body = request.Body;
+            message.Version = checked(version + 1);
+
+            var operation = new MessageOperation
+            {
+                UserId = userId,
+                DeviceId = deviceId,
+                OperationId = request.ClientMessageId,
+                ChatId = request.ChatId,
+                Message = message,
+                RequestHash = requestHash
+            };
+
+            db.MessageOperations.Add(operation);
+
+            try
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                throw new ChatException("Message has already been modified.");
+            }
+
+            var result = await db.messages.AsNoTracking().Where(item => item.Id == message.Id).Select(ToDto).SingleAsync(cancellationToken);
+
+            await transaction.CommitAsync(cancellationToken);
+
+            return (result, true);
+        }
+        finally
+        {
+            WriteLock.Release();
+        }
     }
 
     public async Task<MessageDto> DeleteAsync(int userId, int messageId)
@@ -254,14 +376,6 @@ public sealed class ChatService(ApplicationDbContext db)
         return await db.messages.Where(m => m.Id == message.Id).Select(ToDto).SingleAsync();
     }
 
-    private static string CheckBody(string? body)
-    {
-        var text = body?.Trim() ?? string.Empty;
-        if (text.Length is 0 or > MaxBodyLength)
-            throw new ChatException($"A message must have 1-{MaxBodyLength} characters.");
-        return text;
-    }
-
     private static ChatDto ToChatDto(Chat chat)
     {
         string? avatarUrl = null;
@@ -295,6 +409,61 @@ public sealed class ChatService(ApplicationDbContext db)
         var members = dto.Members.Select(m => m.Id.ToString()).ToList();
 
         await hub.Clients.Users(members).ChatUpdated(dto);
+    }
+
+    private static void ValidateEncryptedBody(string? body)
+    {
+        if (string.IsNullOrEmpty(body) ||
+        body.Length > MlsMessageDefaults.MaxEncodedLength ||
+        !body.StartsWith(MlsMessageDefaults.Prefix, StringComparison.Ordinal))
+        {
+            throw new ChatException("Invalid encrypted message format.");
+        }
+
+        var encoded = body[MlsMessageDefaults.Prefix.Length..];
+
+        try
+        {
+            var bytes = Convert.FromBase64String(encoded);
+
+            if (bytes.Length == 0 || !string.Equals(Convert.ToBase64String(bytes), encoded, StringComparison.Ordinal))
+            {
+                throw new ChatException("Invalid encrypted message encoding.");
+            }
+        }
+        catch (FormatException)
+        {
+            throw new ChatException("Invalid encrypted message encoding.");
+        }
+    }
+
+    private async Task<MessageDto?> FindExistingOperationAsync(
+        int userId,
+        Guid deviceId,
+        Guid operationId,
+        int chatId,
+        byte[] requestHash,
+        CancellationToken cancellationToken
+    )
+    {
+        var operation = await db.MessageOperations.AsNoTracking().SingleOrDefaultAsync(operation =>
+            operation.UserId == userId &&
+            operation.DeviceId == deviceId &&
+            operation.OperationId == operationId,
+            cancellationToken
+        );
+
+        if (operation is null)
+        {
+            return null;
+        }
+
+        if (operation.ChatId != chatId || !CryptographicOperations.FixedTimeEquals(operation.RequestHash, requestHash))
+        {
+            throw new ChatException("Message identifier has already been used.");
+        }
+
+        return await db.messages.AsNoTracking().Where(message => message.Id == operation.MessageId).Select(ToDto).SingleAsync(cancellationToken);
     }
 
 }
