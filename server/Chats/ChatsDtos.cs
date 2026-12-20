@@ -1,5 +1,6 @@
 using server.Datainfo;
 
+
 namespace server.Chats;
 
 public record UserDto(int Id, string Username, string Email, string? AvatarUrl = null, string? DisplayName = null);
@@ -19,7 +20,8 @@ public record MessageDto(
     long Version,
     int? CallId = null,
     Guid? ClientMessageId = null,
-    Guid? SenderDeviceId = null
+    Guid? SenderDeviceId = null,
+    IReadOnlyList<AttachmentDto>? Attachments = null
 );
 
 public record CreateChatRequest(string? Title, List<string> Usernames);

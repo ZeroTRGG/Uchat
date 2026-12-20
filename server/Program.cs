@@ -11,8 +11,9 @@ using server.Auth;
 using Microsoft.EntityFrameworkCore;
 using server.Chats;
 using AeroChat.Shared.Auth;
-using server.Avatars;
 using server.path;
+using server.Avatars;
+using server.attachments;
 using server.Crypto;
 using System.Security.Claims;
 using System.Threading.RateLimiting;
@@ -48,10 +49,12 @@ ServerPaths.Initialize();
 
 builder.WebHost.ConfigureKestrel(options =>
 {
-    options.ListenAnyIP(port, endpoint =>
-    {
-        endpoint.UseHttps();
-    });
+    options.Limits.MaxRequestBodySize = 500_000_000;
+
+    if (Environment.GetEnvironmentVariable("UCHAT_BIND_IP") is { } address)
+        options.Listen(IPAddress.Parse(address), port, endpoint => endpoint.UseHttps());
+    else
+        options.ListenAnyIP(port, endpoint => endpoint.UseHttps());
 });
 
 builder.Services.AddAuthorization();
@@ -135,6 +138,8 @@ builder.Services.AddScoped<ChatService>();
 builder.Services.AddScoped<CallService>();
 builder.Services.AddSingleton<SipEndpointRegistry>();
 builder.Services.AddScoped<AvatarService>();
+builder.Services.AddScoped<AttachmentService>();
+
 // MLS Swag
 builder.Services.AddScoped<MlsKeyPackageService>();
 builder.Services.AddScoped<MlsDeviceService>();
@@ -277,9 +282,12 @@ app.MapPost("/auth/logout", async (
     return Results.NoContent();
 });
 
+
 app.MapChatEndpoints();
 app.MapAvatarEndpoints();
 app.MapMlsEndpoints();
+app.MapAttachmentEndpoints();
+
 
 try
 {

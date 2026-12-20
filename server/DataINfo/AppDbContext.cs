@@ -14,6 +14,8 @@ public class ApplicationDbContext : DbContext
     public DbSet<MlsDevice> MlsDevices => Set<MlsDevice>();
     public DbSet<MlsGroupRecord> MlsGroups => Set<MlsGroupRecord>();
 
+    public DbSet<Attachment> attachments { get; set; } = null!;
+
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
         if (!optionsBuilder.IsConfigured)

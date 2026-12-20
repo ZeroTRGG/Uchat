@@ -22,7 +22,8 @@ public record MessageDto(
     long Version,
     int? CallId = null,
     Guid? ClientMessageId = null,
-    Guid? SenderDeviceId = null
+    Guid? SenderDeviceId = null,
+    IReadOnlyList<AttachmentDto>? Attachments = null
 );
 
 public record CreateChatRequest(string? Title, List<string> Usernames);
@@ -32,3 +33,13 @@ public record AddMembersRequest(List<string> Usernames);
 public record CallDto(
     int Id, int ChatId, int CallerId, string CallerName, int CalleeId, string CalleeName,
     DateTimeOffset StartedAt, DateTimeOffset? AnsweredAt, DateTimeOffset? EndedAt, string Status);
+
+
+public record AttachmentDto(
+    int Id,
+    int message_id,
+    string file_name,
+    long file_size,
+    string mime_type,
+    string file_hash
+);

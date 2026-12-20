@@ -6,19 +6,24 @@ using Microsoft.AspNetCore.SignalR;
 using AeroChat.Shared.Crypto;
 using System.Security.Cryptography;
 using System.Text;
+using server.attachments;
 
 namespace server.Chats;
 
 public sealed class ChatException(string message) : Exception(message);
 
-public sealed class ChatService(ApplicationDbContext db)
+
+public sealed class ChatService(ApplicationDbContext db, AttachmentService attachmentService)
 {
     private const int MaxPageSize = 100;
     private const int MaxGroupTitleLength = 50;
 
+    private const int MaxAttachments = 20;
+
     private static readonly SemaphoreSlim WriteLock = new(1, 1);
 
-    private static readonly Expression<Func<Message, MessageDto>> ToDto = message => new MessageDto(
+    private static readonly Expression<Func<Message, MessageDto>> ToDto =
+    message => new MessageDto(
         message.Id,
         message.ChatId,
         message.SenderId,
@@ -30,8 +35,19 @@ public sealed class ChatService(ApplicationDbContext db)
         message.Version,
         message.CallId,
         message.ClientMessageId,
-        message.SenderDeviceId
+        message.SenderDeviceId,
+        message.Attachments.Select(attachment => new AttachmentDto
+        {
+            Id = attachment.Id,
+            message_id = attachment.MessageId,
+            file_name = attachment.file_name,
+            file_size = attachment.FileSize,
+            mime_type = attachment.mime_type,
+            file_hash = attachment.file_hash
+        }).ToList()
     );
+
+
     public async Task<UserDto?> GetUserAsync(int userId)
     {
         var user = await db.users.Where(u => u.Id == userId)
@@ -267,6 +283,112 @@ public sealed class ChatService(ApplicationDbContext db)
             WriteLock.Release();
         }
     }
+    public sealed record AttachmentSource(int SenderId, string Hash, long Size);
+
+    public Task<AttachmentSource?> FindAttachmentAsync(int userId, int id, CancellationToken cancellation)
+    {
+        return db.attachments
+            .Where(a => a.Id == id && !a.Message.IsDeleted &&
+                db.ChatMembers.Any(m => m.ChatId == a.Message.ChatId && m.UserId == userId))
+            .Select(a => new AttachmentSource(a.Message.SenderId, a.file_hash, a.FileSize))
+            .SingleOrDefaultAsync(cancellation);
+    }
+
+    public async Task<MessageDto> SendWithAttachmentsAsync(int userId, int chatId, string? body, IReadOnlyList<AttachmentDto> attachments)
+    {
+        if (!string.IsNullOrEmpty(body))
+        {
+            throw new ChatException("Attachment captions must be encrypted.");
+        }
+
+        if (attachments is null || attachments.Count == 0)
+        {
+            throw new ChatException("Attachments are required.");
+        }
+
+        await EnsureMemberAsync(userId, chatId);
+
+        CheckAttachments(userId, attachments);
+
+        var message = new Message
+        {
+            ChatId = chatId,
+            SenderId = userId,
+            Body = string.Empty,
+            SentAt = DateTimeOffset.UtcNow,
+
+            Attachments = attachments.Select(attachment => new Attachment
+            {
+                file_name = attachment.file_name!,
+                FileSize = attachment.file_size,
+                mime_type = attachment.mime_type,
+                file_hash = attachment.file_hash
+            }).ToList()
+        };
+
+        db.messages.Add(message);
+
+        return await SaveAsync(message);
+    }
+
+    private void CheckAttachments(int userId, IReadOnlyList<AttachmentDto>? attachments)
+    {
+        if (attachments is null)
+        {
+            return;
+        }
+
+        if (attachments.Count > MaxAttachments)
+        {
+            throw new ChatException($"Maximum {MaxAttachments} attachments allowed.");
+        }
+
+        foreach (var attachment in attachments)
+        {
+            if (attachment is null)
+            {
+                throw new ChatException("Invalid attachment.");
+            }
+
+            if (string.IsNullOrWhiteSpace(attachment.file_name))
+            {
+                throw new ChatException("File name is required.");
+            }
+
+            if (attachment.file_size <= 0)
+            {
+                throw new ChatException("Invalid file size.");
+            }
+
+            if (string.IsNullOrWhiteSpace(attachment.mime_type))
+            {
+                throw new ChatException("MIME type is required.");
+            }
+
+            if (!IsValidHash(attachment.file_hash))
+            {
+                throw new ChatException("Invalid file hash.");
+            }
+
+            var path = attachmentService.GetPath(userId, attachment.file_hash);
+            var file = new FileInfo(path);
+
+            if (!file.Exists)
+            {
+                throw new ChatException("Attachment not found.");
+            }
+
+            if (file.Length != attachment.file_size)
+            {
+                throw new ChatException("Invalid attachment size.");
+            }
+        }
+    }
+
+    private static bool IsValidHash(string? hash)
+    {
+        return hash is { Length: 64 } && hash.All(Uri.IsHexDigit);
+    }
 
     public async Task<MessageDto> DeleteAsync(int userId, int messageId)
     {
@@ -396,7 +518,6 @@ public sealed class ChatService(ApplicationDbContext db)
                 m.User.DisplayName)),
             avatarUrl);
     }
-
 
     public async Task NotifyGroupAsync(
         int userId,
