@@ -16,8 +16,12 @@ namespace server.Chats;
 public sealed class ChatException(string message) : Exception(message);
 
 
-public sealed class ChatService(ApplicationDbContext db, AttachmentService attachmentService)
+public sealed class ChatService(ApplicationDbContext db, AttachmentService attachmentService, SipEndpointRegistry endpoints)
 {
+    private static readonly HashSet<string> AllowedReactions =
+    [
+        "👍", "❤️", "😂", "🔥", "😮", "😢"
+    ];
     private const int MaxPageSize = 100;
     private const int MaxGroupTitleLength = 50;
 
@@ -45,10 +49,39 @@ public sealed class ChatService(ApplicationDbContext db, AttachmentService attac
             file_size = attachment.FileSize,
             mime_type = attachment.mime_type,
             file_hash = attachment.file_hash
-        }).ToList()
+        }).ToList(),
+        message.Reactions.Select(r => new ReactionDto(r.Emoji, r.UserId)).ToList()
     );
 
 
+    public async Task<MessageDto> ToggleReactionAsync(int userId, int messageId, string? emoji)
+    {
+        var value = emoji?.Trim() ?? string.Empty;
+        if (!AllowedReactions.Contains(value))
+            throw new ChatException("Invalid reaction.");
+
+        var message = await db.messages
+            .SingleOrDefaultAsync(m => m.Id == messageId
+                && !m.IsDeleted
+                && m.Chat.Members.Any(cm => cm.UserId == userId))
+            ?? throw new ChatException("Message not found.");
+
+        var existing = await db.MessageReactions.FindAsync(messageId, userId, value);
+        if (existing is not null)
+        {
+            db.MessageReactions.Remove(existing);
+        }
+        else
+        {
+            db.MessageReactions.Add(new MessageReaction
+            {
+                MessageId = messageId,
+                UserId = userId,
+                Emoji = value
+            });
+        }
+        return await SaveAsync(message);
+    }
     public async Task<UserDto?> GetUserAsync(int userId)
     {
         var user = await db.users.Where(u => u.Id == userId)
@@ -67,6 +100,11 @@ public sealed class ChatService(ApplicationDbContext db, AttachmentService attac
         await db.SaveChangesAsync();
         return await GetUserAsync(userId);
     }
+
+    public Task<List<string>> DirectPeersAsync(int userId) =>
+        db.ChatMembers.Where(m => m.UserId != userId && m.Chat.Title == null &&
+            m.Chat.Members.Count == 2 && m.Chat.Members.Any(other => other.UserId == userId))
+            .Select(m => m.UserId.ToString()).Distinct().ToListAsync();
 
     public async Task NotifyProfileAsync(UserDto profile, IHubContext<ChatHub, IChatClient> hub)
     {
@@ -482,7 +520,7 @@ public sealed class ChatService(ApplicationDbContext db, AttachmentService attac
         return await db.messages.Where(m => m.Id == message.Id).Select(ToDto).SingleAsync();
     }
 
-    private static ChatDto ToChatDto(Chat chat)
+    private ChatDto ToChatDto(Chat chat)
     {
         string? avatarUrl = null;
 
@@ -499,7 +537,8 @@ public sealed class ChatService(ApplicationDbContext db, AttachmentService attac
                 m.User.Username ?? m.User.Email,
                 m.User.Email,
                 AvatarService.GetAvatarUrl(m.UserId, false),
-                m.User.DisplayName)),
+                m.User.DisplayName,
+                chat.Title is null && chat.Members.Count == 2 ? endpoints.Snapshot(m.UserId) : null)),
             avatarUrl);
     }
 

@@ -38,7 +38,7 @@
                   </Border>
                   <StackPanel Grid.Column="1" Margin="8,2,10,0" Spacing="5">
                     <TextBlock Text="{Binding DisplayName}" Foreground="#2B587A" FontWeight="Bold" TextTrimming="CharacterEllipsis" />
-                    <TextBlock Text="Online" Foreground="#999999" IsVisible="{Binding ShowOnlineIndicator}" />
+                    <TextBlock Text="Online" Foreground="#22783C" FontWeight="SemiBold" IsVisible="{Binding ShowOnlineIndicator}" />
                     <TextBlock Text="{Binding MemberCountLabel}" Foreground="#999999" IsVisible="{Binding IsGroup}" />
                   </StackPanel>
                   <TextBlock Grid.Column="2" Text="{Binding PreviewText, Converter={x:Static converters:RichBodyConverters.Preview}}" TextTrimming="CharacterEllipsis" Foreground="#666666" Margin="6,2,12,0" />
@@ -59,15 +59,15 @@
       <Border Padding="14,10" BorderBrush="#E7EAED" BorderThickness="0,0,0,1">
         <Grid ColumnDefinitions="*,Auto">
           <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,0,16,0">
-            <Image Source="{Binding SelectedChat.Avatar}" Width="32" Height="32" Margin="0,0,8,0" Stretch="UniformToFill"
+            <Image Tapped="OnProfileTapped" Cursor="Hand" Source="{Binding SelectedChat.Avatar}" Width="32" Height="32" Margin="0,0,8,0" Stretch="UniformToFill"
                    IsVisible="{Binding SelectedChat.Avatar, Converter={x:Static ObjectConverters.IsNotNull}}" />
-            <TextBlock Grid.Column="1" Text="{Binding SelectedChat.DisplayName}" FontWeight="Bold" Foreground="#2B587A" TextTrimming="CharacterEllipsis" />
-            <TextBlock Grid.Column="2" Text="Online" Foreground="#999999" Margin="8,0,0,0" IsVisible="{Binding IsSelectedChatOnline}" />
+            <TextBlock Tapped="OnProfileTapped" Cursor="Hand" Grid.Column="1" Text="{Binding SelectedChat.DisplayName}" FontWeight="Bold" Foreground="#2B587A" TextTrimming="CharacterEllipsis" />
+            <TextBlock Grid.Column="2" Text="Online" Foreground="#22783C" FontWeight="SemiBold" Margin="8,0,0,0" IsVisible="{Binding IsSelectedChatOnline}" />
+            <TextBlock Grid.Column="2" Text="Offline" Foreground="#606D79" Margin="8,0,0,0" IsVisible="{Binding IsSelectedChatOffline}" />
             <TextBlock Grid.Column="2" Text="{Binding SelectedChatMemberCountLabel}" Foreground="#999999" Margin="8,0,0,0" IsVisible="{Binding IsSelectedChatGroup}" />
           </Grid>
           <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12">
             <Button x:Name="ClassicCallButton" Classes="jelly glass" Content="Call" Command="{Binding StartCallCommand}" IsVisible="{Binding !SelectedChat.IsGroup, FallbackValue=False}" />
-            <Button Classes="jelly glass" Content="Video" Command="{Binding StartVideoCallCommand}" IsVisible="{Binding !SelectedChat.IsGroup, FallbackValue=False}" />
             <Button x:Name="ConversationOptionsButton" Classes="jelly glass" Width="32" Height="30" Padding="0"
                     ToolTip.Tip="Conversation options" Command="{Binding OpenConversationMenuCommand}">
               <PathIcon Data="{StaticResource IconMore}" Width="16" Height="16" Foreground="{DynamicResource TextPrimaryBrush}" />
@@ -82,7 +82,7 @@
               <DataTemplate DataType="models:Message">
                 <Border Classes="classicMessage" Classes.outgoing="{Binding IsOutgoing}" Padding="8,10" BorderBrush="#EEEEEE" BorderThickness="0,0,0,1" ContextRequested="OnMessageContextRequested">
                   <Grid ColumnDefinitions="155,*,45">
-                    <Grid ColumnDefinitions="28,*" Margin="0,0,12,0" VerticalAlignment="Top">
+                    <Grid Tapped="OnProfileTapped" Cursor="Hand" ColumnDefinitions="28,*" Margin="0,0,12,0" VerticalAlignment="Top">
                       <Border Grid.Column="0" Width="26" Height="26" Background="#DCE3E9" ClipToBounds="True" VerticalAlignment="Top">
                         <Grid>
                           <TextBlock IsVisible="{Binding SenderAvatar, Converter={x:Static ObjectConverters.IsNull}}"
@@ -147,7 +147,7 @@
       </Grid>
       <Border Grid.Row="2" IsEnabled="{Binding IsServerOnline}" Background="#F7F7F7" BorderBrush="#D9E0E7" BorderThickness="0,1,0,0" Padding="20,14">
         <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="72,*">
-          <Border Width="50" Height="50" Background="#DCE3E9" VerticalAlignment="Top">
+          <Border Tapped="OnProfileTapped" Cursor="Hand" Tag="{Binding SettingsViewModel}" Width="50" Height="50" Background="#DCE3E9" VerticalAlignment="Top">
             <Grid>
               <TextBlock IsVisible="{Binding SettingsViewModel.AvatarPath, Converter={x:Static ObjectConverters.IsNull}}" Text="{Binding CurrentUser.AvatarInitials}" Foreground="#6C8298" FontWeight="Bold" FontSize="16" HorizontalAlignment="Center" VerticalAlignment="Center" />
               <Image Source="{Binding SettingsViewModel.AvatarPath, Converter={StaticResource PathToBitmap}}" Stretch="UniformToFill" />
