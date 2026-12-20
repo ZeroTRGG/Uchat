@@ -1,30 +1,47 @@
-using System.Collections.Concurrent;
-
 namespace server.Chats;
 
-
-public class SipEndpointRegistry
+public sealed class SipEndpointRegistry
 {
-    private readonly ConcurrentDictionary<int, string> addresses = new ConcurrentDictionary<int, string>();
+    private readonly Dictionary<int, Dictionary<string, string?>> connections = new();
+    private long revision;
 
-
-    public void Register(int userId, string sipadress)
+    public PresenceDto? Connect(int userId, string connectionId)
     {
-        addresses[userId] = sipadress;  
-    }
-
-    public string? getAdress(int userId)
-    {
-        
-        if (addresses.TryGetValue(userId, out var address))
+        lock (connections)
         {
-            return address;
+            if (!connections.TryGetValue(userId, out var devices))
+                connections[userId] = devices = new();
+            devices.Add(connectionId, null);
+            return devices.Count == 1 ? new(userId, true, ++revision) : null;
         }
-        return null;
     }
 
-    public void Remove(int userId)
+    public PresenceDto? Disconnect(int userId, string connectionId)
     {
-        addresses.TryRemove(userId, out _);
+        lock (connections)
+        {
+            if (!connections.TryGetValue(userId, out var devices) ||
+                !devices.Remove(connectionId) || devices.Count > 0) return null;
+            connections.Remove(userId);
+            return new(userId, false, ++revision);
+        }
+    }
+
+    public PresenceDto Snapshot(int userId)
+    {
+        lock (connections)
+            return new(userId, connections.ContainsKey(userId), revision);
+    }
+
+    public void Register(int userId, string connectionId, string address)
+    {
+        lock (connections)
+            connections[userId][connectionId] = address;
+    }
+
+    public string? GetAddress(int userId)
+    {
+        lock (connections)
+            return connections.GetValueOrDefault(userId)?.Values.LastOrDefault(address => address != null);
     }
 }

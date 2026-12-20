@@ -11,6 +11,9 @@ public partial class ClassicChatView : UserControl
 {
     private MainViewModel? _viewModel;
 
+    private void OnProfileTapped(object? sender, TappedEventArgs e) =>
+        (TopLevel.GetTopLevel(this) as MainWindow)?.OnProfileTapped(sender, e);
+
     public ClassicChatView()
     {
         InitializeComponent();

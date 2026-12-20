@@ -6,7 +6,7 @@
     <converters:HexToBrushConverter x:Key="AvatarBrushConverter" />
     <SolidColorBrush x:Key="ButtonTextBrush" Color="White" />
     <!-- ============================ Typography ============================ -->
-    <FontFamily x:Key="AeroFontFamily">avares://AeroChat/Assets/Fonts#Open Sans</FontFamily>
+    <FontFamily x:Key="AeroFontFamily">avares://Uchat/Assets/Fonts#Open Sans</FontFamily>
 
     <!-- ============================ Palette =============================== -->
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#142B40" />
@@ -128,6 +128,7 @@
     <SolidColorBrush x:Key="InputSurface" Color="#F7FBFF" />
     <SolidColorBrush x:Key="LoginSurface" Color="#00000000" />
     <SolidColorBrush x:Key="LoginAccent" Color="#E28C2B" />
+    <x:String x:Key="CallHistoryHint">Start a voice or video call from any conversation.</x:String>
     <x:Double x:Key="GlossOpacity">1</x:Double>
     <CornerRadius x:Key="Radius10">10</CornerRadius>
     <CornerRadius x:Key="Radius12">12</CornerRadius>
@@ -261,13 +262,13 @@
   </Style>
 
   <Style Selector="TextBlock.online">
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="13" />
     <Setter Property="FontWeight" Value="SemiBold" />
-    <Setter Property="Foreground" Value="#2FAE1F" />
+    <Setter Property="Foreground" Value="#197432" />
   </Style>
 
   <Style Selector="TextBlock.offline">
-    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontSize" Value="13" />
     <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
   </Style>
 
@@ -717,10 +718,10 @@
     <Setter Property="Foreground" Value="#36597E" />
   </Style>
   <Style Selector="Image.aeroWallpaper">
-    <Setter Property="Source" Value="avares://AeroChat/Assets/bliss.jpg" />
+    <Setter Property="Source" Value="avares://Uchat/Assets/bliss.jpg" />
   </Style>
   <Style Selector="Window.tea Image.aeroWallpaper">
-    <Setter Property="Source" Value="avares://AeroChat/Assets/tea-garden.jpg" />
+    <Setter Property="Source" Value="avares://Uchat/Assets/tea-garden.jpg" />
   </Style>
   <Style Selector="Window.tea Button.jelly.blue TextBlock, Window.tea Button.jelly.green TextBlock, Window.tea Button.jelly.red TextBlock">
     <Setter Property="Foreground" Value="White" />
