@@ -114,6 +114,7 @@
     <DataTemplate x:Key="MessageTemplate" DataType="models:Message">
       <!-- Messages of one author in a row sit close together (see MessageLayout) -->
       <StackPanel Classes="messageRow" Classes.joined="{Binding JoinsPrevious}">
+        
         <!-- Date separator above the first message of each day -->
         <Border Classes="messageDate dateSeparator"
                 IsVisible="{Binding ShowDateHeader}"
@@ -182,6 +183,19 @@
                 <Style Selector="Button.delete">
                   <Setter Property="Foreground" Value="{DynamicResource DangerText}" />
                 </Style>
+                <Style Selector="Button.reactionPill">
+                  <Setter Property="CornerRadius" Value="10" />
+                  <Setter Property="Padding" Value="6,2" />
+                  <Setter Property="Margin" Value="0,2,4,0" />
+                  <Setter Property="Background" Value="#26FFFFFF" />
+                  <Setter Property="BorderBrush" Value="#59FFFFFF" />
+                  <Setter Property="BorderThickness" Value="1" />
+                  <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+                </Style>
+                <Style Selector="Button.reactionPill.mine">
+                  <Setter Property="Background" Value="#4D4FA8E8" />
+                  <Setter Property="BorderBrush" Value="{DynamicResource ActionLink}" />
+                </Style>
               </StackPanel.Styles>
               <TextBlock Tapped="OnProfileTapped" Cursor="Hand" Classes="bubbleTime messageSender" FontWeight="SemiBold" Text="{Binding SenderName}" TextWrapping="Wrap"
                          IsVisible="{Binding ShowSenderName}" />
@@ -208,6 +222,24 @@
                   </StackPanel>
                 </StackPanel>
               </StackPanel>
+
+              <!-- Active reactions on this message -->
+              <ItemsControl ItemsSource="{Binding Reactions}">
+                <ItemsControl.ItemsPanel>
+                  <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                  </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate DataType="models:MessageReactionItem">
+                    <Button Classes="reactionPill"
+                            Classes.mine="{Binding IsMine}"
+                            Content="{Binding Label}"
+                            Command="{Binding $parent[Window].DataContext.ToggleReactionCommand}"
+                            CommandParameter="{Binding}" />
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
               <StackPanel Orientation="Horizontal"
                           Spacing="4"
                           HorizontalAlignment="Right">

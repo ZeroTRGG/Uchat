@@ -13,6 +13,10 @@ public sealed class ChatException(string message) : Exception(message);
 
 public sealed class ChatService(ApplicationDbContext db, AttachmentService attachmentService, SipEndpointRegistry endpoints)
 {
+    private static readonly HashSet<string> AllowedReactions =
+    [
+        "👍", "❤️", "😂", "🔥", "😮", "😢"
+    ];
     private const int MaxBodyLength = 4000;
     private const int MaxPageSize = 100;
     private const int MaxGroupTitleLength = 50;
@@ -32,10 +36,39 @@ public sealed class ChatService(ApplicationDbContext db, AttachmentService attac
             file_size = a.FileSize,
             mime_type = a.mime_type,
             file_hash = a.file_hash
-        }).ToList()
+        }).ToList(),
+        m.Reactions.Select(r => new ReactionDto(r.Emoji, r.UserId)).ToList()
     );
 
 
+    public async Task<MessageDto> ToggleReactionAsync(int userId, int messageId, string? emoji)
+    {
+        var value = emoji?.Trim() ?? string.Empty;
+        if (!AllowedReactions.Contains(value))
+            throw new ChatException("Invalid reaction.");
+
+        var message = await db.messages
+            .SingleOrDefaultAsync(m => m.Id == messageId
+                && !m.IsDeleted
+                && m.Chat.Members.Any(cm => cm.UserId == userId))
+            ?? throw new ChatException("Message not found.");
+
+        var existing = await db.MessageReactions.FindAsync(messageId, userId, value);
+        if (existing is not null)
+        {
+            db.MessageReactions.Remove(existing);
+        }
+        else
+        {
+            db.MessageReactions.Add(new MessageReaction
+            {
+                MessageId = messageId,
+                UserId = userId,
+                Emoji = value
+            });
+        }
+        return await SaveAsync(message);
+    }
     public async Task<UserDto?> GetUserAsync(int userId)
     {
         var user = await db.users.Where(u => u.Id == userId)
